@@ -55,17 +55,7 @@ jobs:
       - run: make gate-p5
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-      - run: npm --prefix web run build
-      - name: Browser replay
-        run: |
-          PYTHONPATH=backend:. uv run --frozen uvicorn campusmatch.api.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log > /tmp/campusmatch-api.log 2>&1 &
-          npm --prefix web run start > /tmp/campusmatch-web.log 2>&1 &
-          for _ in $(seq 1 30); do
-            if curl -fsS http://localhost:3000/v1/health/ready; then break; fi
-            sleep 1
-          done
-          curl -fsS http://localhost:3000/v1/health/ready
-          make test-e2e
+      - run: make gate-p6
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -76,5 +66,8 @@ jobs:
             .state/postgres-query-plan.md
             .state/ci-eval
             web/test-results
-            /tmp/campusmatch-api.log
-            /tmp/campusmatch-web.log
+            .state/p6-eval
+            .state/p5-smoke
+            .state/calibration.json
+            .state/gate-api.log
+            .state/gate-web.log

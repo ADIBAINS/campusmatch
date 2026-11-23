@@ -84,10 +84,55 @@ Details and confidence intervals are in the [real-encoder report](evals/reports/
 
 For the daily digest, send an explicit `digest_enabled: true` with a consented profile to `PUT /v1/me/profile`. Run `make digest` and visit the [session inbox](http://localhost:3000/v1/me/inbox). Digest generation uses the saved criteria and skips empty matches. Pass false to opt out.
 
-## Progress
+## Architecture and API
 
-- P1 passed on hosted run [45259404224](https://github.com/ADIBAINS/campusmatch/actions/runs/45259404224). Two seeds of nine, 20 tests passed. The later full-suite schema isolation failure was corrected in 05456ed. Local PostgreSQL gate passed and saved the [measured plan](docs/query-plan.md).
-- P2 passed on 73caa40. On PostgreSQL, `make gate-p2` passed 60 tests, TypeScript and both offline evals with zero failures. `make corpus` observed nine fixture listings and zero live postings. PENDING board allowlist and human grades.
-- Current phase P3. Fixture data, scripted chat, zero paid calls. PENDING live-provider credentials and pilot observations.
+```mermaid
+flowchart LR
+  Browser[Next.js chat and direct search] --> API[FastAPI sessions and typed tools]
+  API --> Search[Eligibility SQL and ranking]
+  Search --> DB[(PostgreSQL and pgvector)]
+  Worker[Source imports, embeddings and daily digests] --> DB
+  Eval[Isolated evaluation runner] --> Search
+```
+
+Run a direct search against the local demo. The response includes the current job IDs, revisions, unknown fields and employer evidence.
+
+```bash
+curl -s http://localhost:3000/v1/search -H 'Content-Type: application/json' \
+  -H 'X-CampusMatch: 1' -d '{"criteria":{"query":"backend","graduation_year":2028,"locations":[{"mode":"office","city":"Delhi NCR"}]}}'
+```
+
+The [PostgreSQL query plan](docs/query-plan.md) includes the exact fixture criteria, corpus size, buffer counts and execution time. For session creation, turns and feedback, see the [API examples](docs/architecture.md). For a public host, use the [deployment, restore and rollback runbook](docs/runbook.md).
+
+| Component | Skill demonstrated | Concrete evidence |
+|---|---|---|
+| Eligibility and revisions | SQL modeling and query analysis | [Plan and predicates](docs/query-plan.md) |
+| Agent | Validated tool calls, state transitions and evidence-backed claims | [Tests and review questions](docs/HUMAN_REVIEW.md) |
+| Retrieval | Lexical and vector ranking, graded relevance and uncertainty | [Experiments](docs/experiments.md) |
+| Imports and reliability | Idempotency, leases, recovery and dependency failure handling | [Runbook](docs/runbook.md) |
+
+The cross-encoder moved a strong result down on the Go paraphrase even as average synthetic scores increased. More independent grades and a serving-host latency budget are needed before promotion. Live coverage is also a constraint: an empty board allowlist produced zero live postings. Confirm boards before interpreting a student pilot. [Per-query results](evals/reports/v2/offline.json) · [Pilot task sheet](docs/pilot-tasks.md)
+
+## Running the phase gates
 
 For the offline gates, run `make setup`, start PostgreSQL, and run `make migrate` first. Set DATABASE_URL and TEST_DATABASE_URL to the disposable PostgreSQL service. Install Chromium with `cd web && npx playwright install chromium` or set CAMPUSMATCH_CHROMIUM to an installed binary. The browser gate builds the existing Next.js app and starts dedicated web and API processes on ports 3000 and 8000. GATE_WEB_PORT and GATE_API_PORT override those defaults. Live chat additionally requires a positive SPEND_CEILING_USD per process, with provider-level controls across restarts or replicas.
+
+
+```bash
+make gate-p1                      # disposable PostgreSQL migration and double seed
+make gate-p2                      # retrieval, preserved regression set and blinded pool
+make gate-p3                      # deterministic agent and Chromium replay
+make gate-p4                      # recorded sync, leases, verification and personalization
+uv pip install -r backend/requirements-benchmark.txt
+make gate-p5                      # baseline from origin/main and exact/HNSW smoke
+make gate-p6                      # fresh PostgreSQL acceptance and pilot status
+```
+
+P1 and P6 require the pinned image in the local Docker image cache. Fetch it with `docker pull pgvector/pgvector:0.8.1-pg16-bookworm`. BASE_REF overrides origin/main for P5. Pass PILOT_CSV to use private observations and JUDGMENTS for the blinded v2 CSV.
+
+## Progress
+
+- Last passing gate P5. P1 passed on [hosted run 45259404224](https://github.com/ADIBAINS/campusmatch/actions/runs/45259404224) at 294d8e2. The later full suite failed four tests; PostgreSQL schema isolation was fixed in 05456ed.
+- P2 (73caa40) passed 60 tests and both evaluations. P3 (7513f78) passed 61 tests and both browser replays. P4 (699d6b8) passed 63 tests. P5 passed the 63-test suite, baseline comparison, nine failure checks and the pgvector benchmark smoke. Full scale and model measurements are in the [experiment record](docs/experiments.md).
+- Current phase P6. Run `make gate-p6` for fresh-database acceptance. Fixture/scripted chat and fixture/synthetic ranking data. Zero paid model calls.
+- PENDING board allowlist, held-out human relevance and grounding judgments, verification calibration labels, live-provider credentials and budget, public hosting, and five campus pilot observations.

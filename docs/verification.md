@@ -1,8 +1,10 @@
 # Implementation and verification record
 
+For the current v2 phase gates and hosted CI, see [README Progress](../README.md#progress). The remainder preserves the earlier fixture-only environment and its outstanding checks at the time.
+
 The repository started with the build spec. The Git metadata directory was empty and read-only in this workspace. The authored corpora and implementation are present as workspace files. Reports use a source hash when a Git commit is unavailable.
 
-## Verified in this session
+## Earlier fixture-only session
 
 | Milestone | Verification |
 |---|---|

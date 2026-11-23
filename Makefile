@@ -80,7 +80,7 @@ fixture-close:
 
 .PHONY: gate-p1
 gate-p1:
-	bash scripts/gate-p1.sh
+	bash scripts/fresh-postgres.sh bash scripts/gate-p1.sh
 
 .PHONY: corpus models eval-label gate-p2
 corpus:
@@ -119,5 +119,13 @@ ci-eval:
 gate-p5:
 	$(MAKE) test
 	$(MAKE) ci-eval
-	$(RUN) pytest backend/tests/test_m5.py backend/tests/test_m4.py -q
+	TEST_DATABASE_URL="$(TEST_DATABASE_URL)" $(RUN) pytest backend/tests/test_m5.py backend/tests/test_m4.py -q
 	OPENBLAS_NUM_THREADS=1 $(MAKE) benchmark BENCHMARK_ARGS='--engine pgvector --sizes 1000 --queries 3 --output .state/p5-smoke'
+
+.PHONY: gate-p6 pilot
+gate-p6:
+	bash scripts/fresh-postgres.sh bash scripts/gate-p6.sh
+
+PILOT_CSV ?= docs/pilot-observations.csv
+pilot:
+	$(RUN) python -m evals.pilot "$(PILOT_CSV)"
