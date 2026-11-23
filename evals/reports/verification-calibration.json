@@ -1,0 +1,7 @@
+{
+  "threshold": 3,
+  "positive_class": "suspect",
+  "provenance": "human",
+  "status": "PENDING: 100\u2013200 hand-labeled posting revisions",
+  "reviewed": 0
+}

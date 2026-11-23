@@ -202,9 +202,15 @@ def embed_once(engine, encoder, now=None):
 
 
 def work(engine, settings, once=False):
+    from campusmatch.digests import generate
+
+    next_digest_day = -1
     next_nightly_poll = 0
     while True:
         now = epoch()
+        if now // 86400 != next_digest_day:
+            generate(engine, settings, now)
+            next_digest_day = now // 86400
         if settings.data_mode == "live" and now >= next_nightly_poll:
             for board in settings.boards:
                 try:

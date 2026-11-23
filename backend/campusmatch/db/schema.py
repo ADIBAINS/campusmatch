@@ -250,3 +250,12 @@ Index("ix_sync_source", sync_runs.c.source_id, sync_runs.c.started_at)
 Index("ix_weighted_search", revisions.c.search_vector, postgresql_using="gin").ddl_if(
     dialect="postgresql"
 )
+
+link_checks = table(
+    "apply_link_checks",
+    C("job_id", String(160), primary_key=True),
+    C("revision", Integer, primary_key=True),
+    C("status", String(12), nullable=False),
+    time("checked_at", nullable=False),
+    ForeignKeyConstraint(["job_id", "revision"], ["job_revisions.job_id", "job_revisions.revision"], ondelete="CASCADE"),
+)

@@ -105,3 +105,9 @@ gate-p3:
 	$(MAKE) eval EVAL_ARGS='--output .state/p3-agent'
 	$(RUN) python scripts/fixture_browser.py
 	@echo "PENDING: live-provider smoke requires credentials and authorization for paid calls."
+
+.PHONY: gate-p4
+gate-p4:
+	$(MAKE) test
+	$(RUN) python -m evals.calibration $(CALIBRATION_ARGS)
+	$(MAKE) corpus

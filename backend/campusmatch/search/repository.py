@@ -13,6 +13,7 @@ from campusmatch.db.schema import (
     skills,
     sources,
 )
+from campusmatch.search.verification import signals
 from campusmatch.search.contracts import NCR, SKILL_TOKENS, role_family, skill_id
 
 j, r, s = jobs.c, revisions.c, sources.c
@@ -22,6 +23,7 @@ current_jobs = jobs.join(
 columns = (
     j.id,
     j.active,
+    j.first_seen,
     j.last_seen,
     j.source_id,
     s.mode.label("source_mode"),
@@ -275,6 +277,7 @@ def card(connection, row, owner=None, year=None, search_now=None, freshness_hour
         "status": status,
         "role": row["role"],
         "source_mode": row["source_mode"],
+        **signals(connection, row, search_now if search_now is not None else epoch(), freshness_hours),
         "pay": pay,
         "pay_status": row["pay_status"],
         "pay_min": row["pay_min"],

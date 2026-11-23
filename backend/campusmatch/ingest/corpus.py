@@ -71,6 +71,8 @@ def main():
     for board in settings.boards:
         run_sync(engine, settings, board)
     boards = tuple(filter(None, (x.strip() for x in os.getenv("LEVER_BOARDS", "").split(","))))
+    if not settings.boards and not boards:
+        print("PENDING: confirmed board allowlist for live sync")
     with httpx2.Client(follow_redirects=False) as client:
         for board in boards:
             rows = list(lever(client, board, boards, settings.source_timeout))
