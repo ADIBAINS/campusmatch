@@ -16,7 +16,9 @@ metadata = run_path(str(Path(__file__).parent.parent.joinpath("schema_v1.py")))[
 def upgrade():
     if op.get_bind().dialect.name == "postgresql":
         op.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    metadata.create_all(op.get_bind())
+    # Alembic already guards this revision. Searching for existing tables
+    # would also see the caller's public schema on PostgreSQL's search_path.
+    metadata.create_all(op.get_bind(), checkfirst=False)
 
 
 def downgrade():

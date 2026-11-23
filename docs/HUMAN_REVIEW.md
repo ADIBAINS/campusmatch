@@ -46,3 +46,7 @@ Interview questions
 3. How could a high cosine score expose a stale revision if the vector branch ignored the shared predicate?
 
 Read `backend/campusmatch/search/repository.py` and `backend/tests/test_p1.py`. Human review pending. The PostgreSQL query-plan review awaits a real gate run.
+
+### PostgreSQL query plan | P1
+
+The nine-row fixture plan records the bound search criteria, the eligibility predicates and the evidence that PostgreSQL used to order the survivors. Walk through the current revision join, filters and final sort in docs/query-plan.md. Why can scanning nine rows be cheaper than using an index? What do shared hits measure? Which estimate would you revisit with a larger corpus? PENDING human review.
