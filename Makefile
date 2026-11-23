@@ -90,6 +90,9 @@ models: fetch-model
 
 eval-label:
 	$(MAKE) eval EVAL_ARGS='--gold --ranker keyword --ranker vector --ranker hybrid --output .state/p2-label $(EVAL_ARGS)'
+ifdef ANNOTATE
+	$(RUN) python -m evals.annotate .state/p2-label/review/review-relevance.csv "$(ANNOTATE)"
+endif
 
 gate-p2:
 	$(MAKE) test
