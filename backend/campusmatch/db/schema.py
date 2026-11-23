@@ -185,6 +185,11 @@ profiles = table(
     fk("owner", "sessions.id", primary_key=True),
     C("preferences", JSON, nullable=False),
     time("consented_at", nullable=False),
+    C("digest_enabled", Boolean, nullable=False, server_default="false"),
+)
+digests = table(
+    "digests", fk("owner", "sessions.id", primary_key=True),
+    C("day", Integer, primary_key=True), C("matches", JSON, nullable=False),
 )
 conversations = table(
     "conversations",

@@ -95,3 +95,13 @@ gate-p2:
 	$(MAKE) test
 	$(MAKE) eval EVAL_ARGS='--output .state/p2-regression'
 	$(MAKE) eval-label
+
+.PHONY: digest gate-p3
+digest:
+	$(CLI) digest
+
+gate-p3:
+	$(MAKE) test
+	$(MAKE) eval EVAL_ARGS='--output .state/p3-agent'
+	$(RUN) python scripts/fixture_browser.py
+	@echo "PENDING: live-provider smoke requires credentials and authorization for paid calls."

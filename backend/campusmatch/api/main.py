@@ -4,14 +4,15 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import delete, insert, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 
+from campusmatch.agent.budget import Budget
 from campusmatch.agent.fixture import FixtureAgent
-from campusmatch.agent.openai import OpenAIAgent
+from campusmatch.agent.openai import OpenAIAgent, ProviderUnavailable
 from campusmatch.api.conversation import TurnRequest, owned, submit
 from campusmatch.api.session import (
     COOKIE,
@@ -20,6 +21,7 @@ from campusmatch.api.session import (
     signature,
     start_session,
 )
+from campusmatch.digests import inbox
 from campusmatch.db.core import epoch, make_engine
 from campusmatch.db.schema import conversations, feedback, profiles, sessions, turns
 from campusmatch.ingest.store import digest
@@ -39,15 +41,19 @@ class Feedback(Input):
 class Profile(Input):
     consent: Literal[True]
     preferences: Criteria
+    digest_enabled: bool | None = None
 
 
 def create_app(settings=None, engine=None, agent=None):
     configure_logging()
     settings = settings or Settings()
     engine = engine or make_engine(settings.database_url)
-    agent = agent or (
-        OpenAIAgent(settings) if settings.agent_mode == "openai" else FixtureAgent()
-    )
+    if agent is None and settings.agent_mode == "openai":
+        def no_budget(_):
+            raise ProviderUnavailable("Provider spending is disabled. Direct search is available.")
+        reserve = Budget(settings, max_usd=settings.spend_ceiling).reserve if settings.spend_ceiling > 0 else no_budget
+        agent = OpenAIAgent(settings, reserve=reserve)
+    agent = agent or FixtureAgent()
     app = FastAPI(title="CampusMatch", version="0.1.0")
     app.state.engine = engine
     if (
@@ -92,7 +98,7 @@ def create_app(settings=None, engine=None, agent=None):
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0001":
+                if revision != "0002":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":
@@ -296,12 +302,18 @@ def create_app(settings=None, engine=None, agent=None):
                 "preferences": payload.preferences.model_dump(),
                 "consented_at": epoch(),
             }
+            if payload.digest_enabled is not None:
+                values["digest_enabled"] = payload.digest_enabled
             connection.execute(
                 builder(profiles)
                 .values(owner=session, **values)
                 .on_conflict_do_update(index_elements=[profiles.c.owner], set_=values)
             )
         return {"saved": True}
+
+    @app.get("/v1/me/inbox", response_class=HTMLResponse)
+    def daily_inbox(request: Request):
+        return inbox(engine, settings, owner(request))
 
     @app.delete("/v1/me", status_code=204)
     def forget(request: Request, response: Response):

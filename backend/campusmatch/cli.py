@@ -8,6 +8,7 @@ from alembic.config import Config
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
+from campusmatch.digests import generate
 from campusmatch.db.core import make_engine
 from campusmatch.db.schema import jobs
 from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
@@ -84,6 +85,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in (
         "migrate",
+        "digest",
         "seed",
         "close-fixture-e",
         "fetch-model",
@@ -135,6 +137,8 @@ def main():
     try:
         if args.command == "migrate":
             migrate(engine)
+        elif args.command == "digest":
+            print(f"Daily digests generated {generate(engine, settings)}")
         elif args.command == "seed":
             if settings.data_mode != "fixture":
                 sys.exit("Fixture seed requires DATA_MODE=fixture.")

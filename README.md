@@ -68,11 +68,26 @@ make eval EVAL_ARGS='--encoder local --output .state/real-encoder'
 
 The sync command writes an aggregate board coverage report to `.state`. Recorded provider cases and fixture data do not contribute to live counts. Live-model evaluation sends public fixture turns to OpenAI after the operator supplies credentials. Human reviews remain distinct from authored and synthetic labels.
 
+
+## Measured retrieval and demo
+
+Start the seeded app and open the [local demo](http://localhost:3000). Follow the [three-minute walkthrough](docs/interview-demo.md). The comparison below uses PostgreSQL, 9 fixture listings plus 15 synthetic listings, the pinned local MiniLM encoder, and the existing authored synthetic grades. The separate blinded gold split has 10 held-out intents awaiting human judgments.
+
+| Ranker | Held-out nDCG@5 | Recall@10 | MRR |
+|---|---:|---:|---:|
+| Keyword | 0.706 | 0.716 | 0.727 |
+| Vector | 0.972 | 1.000 | 0.977 |
+| Hybrid | 0.973 | 1.000 | 0.977 |
+| Human judgments | PENDING | PENDING | PENDING |
+
+Details and confidence intervals are in the [real-encoder report](evals/reports/p2-real-encoder.md). Generate the [blinded pool](evals/gold/README.md) with `make eval-label`. Set source allowlists before `make corpus`. [Source configuration](docs/SOURCES.md)
+
+For the daily digest, send an explicit `digest_enabled: true` with a consented profile to `PUT /v1/me/profile`. Run `make digest` and visit the [session inbox](http://localhost:3000/v1/me/inbox). Digest generation uses the saved criteria and skips empty matches. Pass false to opt out.
+
 ## Progress
 
-- Last passing v2 gate: none. Current phase: P1. The A–I fixtures, typed-search oracle, single-filter ablations, health routes and PostgreSQL gate runner are implemented.
-- Offline SQLite (2026-11-24): with a new temporary fixture database, `make migrate && make seed && make seed` exited 0 and both seeds printed `Fixture postings 9`. `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make test-fixture` passed 58 tests and TypeScript. An initial worker regression exposed an old observation being used as the enqueue time; the fixture loader now queues work at seed time.
-- `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make eval EVAL_ARGS='--database sqlite --output /tmp/cm-p1-20261124-eval'` exited 0 with zero failures (scripted fixture agent, fixture vectors, synthetic ranking judgments).
-- `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p1` exited 2 before starting PostgreSQL. The Docker daemon lacks `pgvector/pgvector:0.8.1-pg16-bookworm`. No PostgreSQL plan has been recorded. Browser and live checks were not run for P1.
-- Needs human: provide the pinned image locally or authorize a registry download. Git history is also unavailable (`git status` and `git log --oneline -30` reported no repository).
-- Next task: run `make gate-p1` with Docker running, the pinned image cached and Python dependencies installed via `make setup`. The gate uses a disposable database on its own loopback port, compares both seeds, runs the P1 integration tests and saves the measured plan to `docs/query-plan.md`.
+- P1 passed on hosted run [45259404224](https://github.com/ADIBAINS/campusmatch/actions/runs/45259404224). Two seeds of nine, 20 tests passed. The later full-suite schema isolation failure was corrected in 05456ed. Local PostgreSQL gate passed and saved the [measured plan](docs/query-plan.md).
+- P2 passed on 73caa40. On PostgreSQL, `make gate-p2` passed 60 tests, TypeScript and both offline evals with zero failures. `make corpus` observed nine fixture listings and zero live postings. PENDING board allowlist and human grades.
+- Current phase P3. Fixture data, scripted chat, zero paid calls. PENDING live-provider credentials and pilot observations.
+
+For the offline gates, run `make setup`, start PostgreSQL, and run `make migrate` first. Set DATABASE_URL and TEST_DATABASE_URL to the disposable PostgreSQL service. Install Chromium with `cd web && npx playwright install chromium` or set CAMPUSMATCH_CHROMIUM to an installed binary. The browser gate builds the existing Next.js app and starts dedicated web and API processes on ports 3000 and 8000. GATE_WEB_PORT and GATE_API_PORT override those defaults. Live chat additionally requires a positive SPEND_CEILING_USD per process, with provider-level controls across restarts or replicas.
