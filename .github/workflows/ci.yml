@@ -37,6 +37,8 @@ jobs:
           version: 0.11.9
           enable-cache: true
       - run: make setup
+      - name: Verify P1 on a fresh PostgreSQL instance
+        run: make gate-p1
       - run: make migrate && make seed && make seed
       - run: make test
       - run: make explain OUTPUT=.state/postgres-query-plan.md
@@ -59,6 +61,7 @@ jobs:
           name: campusmatch-verification
           include-hidden-files: true
           path: |
+            docs/query-plan.md
             .state/postgres-query-plan.md
             .state/ci-eval
             web/test-results
