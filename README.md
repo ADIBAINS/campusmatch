@@ -1,0 +1,78 @@
+# CampusMatch
+
+CampusMatch is a chat-first internship search for Indian engineering students. Search by role or keyword, refine the same conversation, and open the employer text behind a result’s location, pay or graduation rule. Saved and hidden decisions belong to the current browser session.
+
+## Start the fixture demo
+
+Install Docker with Compose v2, Node 22 or newer and [uv](https://docs.astral.sh/uv/). Python is pinned to 3.12. The fixture uses nine fictional listings and a labeled scripted assistant. It needs no API keys.
+
+```bash
+make setup
+make up
+make migrate
+make seed
+make seed
+```
+
+Open [http://localhost:3000](http://localhost:3000). API docs are at [http://localhost:8000/docs](http://localhost:8000/docs). After migration, [the readiness endpoint](http://localhost:3000/v1/health/ready) should return `ready`. Start with **Backend internships in Delhi NCR** in the chat. The keyword field and **Filters** work independently of the model.
+
+For a laptop without Docker, the SQLite fixture path runs the same API and UI.
+
+```bash
+make setup PORTABLE=1
+make up PORTABLE=1
+```
+
+The portable launcher migrates and seeds its local file in `.state`. It runs in the foreground and stops with Ctrl+C. To return to the PostgreSQL workflow, set `DATABASE_URL` in `.env` to its PostgreSQL value in [.env.example](.env.example).
+
+## Verify and operate
+
+```bash
+make test                         # PostgreSQL integration suite and TypeScript
+cd web && npx playwright install chromium && cd ..
+make test-e2e                     # Against the running seeded demo
+make eval                         # Isolated evaluation in the configured database
+make demo                         # Isolated, frozen interview replay with E closing
+make explain OUTPUT=.state/postgres-query-plan.md
+```
+
+Use `make test-fixture`, `make eval EVAL_ARGS='--database sqlite'` and `make demo EVAL_ARGS='--database sqlite'` for credential-free tests without a database service. SQLite exercises invariants and API behavior. Its text search and vectors differ from PostgreSQL. Use `PLAYWRIGHT_BASE_URL` for a different browser endpoint or `TEST_DATABASE_URL` for a different PostgreSQL test server. Tests and evaluations create and drop isolated schemas when using PostgreSQL.
+
+| Deliverable | Location |
+|---|---|
+| Three-minute interview walkthrough | [Demo script](docs/interview-demo.md) |
+| Architecture, filter rules and API requests | [Architecture and API](docs/architecture.md) |
+| One-host deployment, restore and rollback | [Runbook](docs/runbook.md) |
+| Offline behavior and synthetic ranking | [Markdown](evals/reports/offline.md) · [JSON](evals/reports/offline.json) |
+| Recorded environment and pending checks | [Verification record](docs/verification.md) |
+| Human annotation and five-student pilot | [Review and pilot guide](docs/pilot.md) · [Blinded sheets](evals/reports/review/) |
+| Scale and reranking experiments | [Experiment record](docs/experiments.md) · [Synthetic benchmark](evals/reports/scale-numpy.md) |
+
+## Runtime settings
+
+Put settings in `.env` or the application environment. Keep keys and session secrets on the server.
+
+- `DATABASE_URL` is the host connection. `CONTAINER_DATABASE_URL` is the Compose connection. Run migrations before serving traffic. PostgreSQL 16 and pgvector are the production storage.
+- `SESSION_SECRET` signs seven-day session cookies. Use a unique secret of at least 32 characters with `SECURE_COOKIE=true` and set `PUBLIC_ORIGIN` to the exact HTTPS origin when hosted.
+- `DATA_MODE=fixture` uses frozen demo jobs. `DATA_MODE=live` uses only live sources. `GREENHOUSE_BOARDS` lists comma-separated allowlisted board tokens. `SOURCE_TIMEOUT` bounds each import attempt and `FRESHNESS_HOURS` defaults to 48.
+- `AGENT_MODE=fixture` uses the scripted demo grammar. `AGENT_MODE=openai` uses native tool calls with `OPENAI_API_KEY` and a pinned `OPENAI_MODEL`. `AGENT_TIMEOUT` defaults to 12 seconds and `AGENT_MAX_OUTPUT_TOKENS` to 400 per call. `DEMO_TRACE` enables the fixture-only disclosure.
+- `LIVE_EVAL_MAX_CALLS` and `LIVE_EVAL_MAX_USD` cap the opt-in live evaluation. Set `LIVE_EVAL_INPUT_PER_MTOK` and `LIVE_EVAL_OUTPUT_PER_MTOK` when changing models. Use the owner's provider project and spend controls for hosted live chat.
+- `EMBEDDING_MODE=local` reads the pinned all-MiniLM-L6-v2 revision from `EMBEDDING_CACHE`. `make fetch-model` installs optional CPU dependencies and downloads the model. `make embed` drains embedding tasks. Use `RANKER=keyword` for the shipped default. `FUSION_WEIGHT=0.85` and `REASON_RERANK=false` are the tested experiment settings.
+
+```bash
+make sync BOARD=your_allowlisted_board
+make replay JOB=gh:your_allowlisted_board:123 REASON='encoder cache restored'
+make eval-live EVAL_ARGS='--turn-limit 4'
+make eval EVAL_ARGS='--encoder local --output .state/real-encoder'
+```
+
+The sync command writes an aggregate board coverage report to `.state`. Recorded provider cases and fixture data do not contribute to live counts. Live-model evaluation sends public fixture turns to OpenAI after the operator supplies credentials. Human reviews remain distinct from authored and synthetic labels.
+
+## Progress
+
+- Last passing v2 gate: none. Current phase: P1. The A–I fixtures, typed-search oracle, single-filter ablations, health routes and PostgreSQL gate runner are implemented.
+- Offline SQLite (2026-11-24): with a new temporary fixture database, `make migrate && make seed && make seed` exited 0 and both seeds printed `Fixture postings 9`. `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make test-fixture` passed 58 tests and TypeScript. An initial worker regression exposed an old observation being used as the enqueue time; the fixture loader now queues work at seed time.
+- `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make eval EVAL_ARGS='--database sqlite --output /tmp/cm-p1-20261124-eval'` exited 0 with zero failures (scripted fixture agent, fixture vectors, synthetic ranking judgments).
+- `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p1` exited 2 before starting PostgreSQL. The Docker daemon lacks `pgvector/pgvector:0.8.1-pg16-bookworm`. No PostgreSQL plan has been recorded. Browser and live checks were not run for P1.
+- Needs human: provide the pinned image locally or authorize a registry download. Git history is also unavailable (`git status` and `git log --oneline -30` reported no repository).
+- Next task: run `make gate-p1` with Docker running, the pinned image cached and Python dependencies installed via `make setup`. The gate uses a disposable database on its own loopback port, compares both seeds, runs the P1 integration tests and saves the measured plan to `docs/query-plan.md`.

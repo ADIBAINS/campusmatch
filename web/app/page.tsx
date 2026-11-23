@@ -1,0 +1,266 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowDownRight, ArrowRight, ArrowUp, Bookmark, ChevronRight, Compass, GitCompareArrows, GraduationCap, Layers3, ListFilter, Plus, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Compare, Dialog, Evidence, Filters, JobCard } from "./components";
+import { api, ApiError, type Card, type Conversation, type Criteria, type Mode, type Turn, emptyCriteria, compareFields } from "./types";
+
+const examples = [
+  ["Backend internships in Delhi NCR", "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL."],
+  ["Paid, remote-friendly roles", "Paid backend internships remote within India"],
+  ["Roles that accept the 2028 batch", "I graduate in 2028. Only roles that explicitly accept my batch."],
+];
+const sessionKey = "campusmatch-conversation";
+type Pending = { id: string; message: string; criteria?: Criteria };
+type DialogState = "filters" | "compare" | "forget" | "hide" | null;
+
+function chips(criteria: Criteria) {
+  return [
+    criteria.role, criteria.query !== criteria.role ? criteria.query : null,
+    ...criteria.locations.map((p) => p.mode === "office" ? p.city : p.country === "IN" ? "Remote within India" : p.country === "WORLD" ? "Remote worldwide" : `Remote · ${p.country}`),
+    criteria.graduation_year && `Class of ${criteria.graduation_year}`,
+    criteria.pay_policy === "confirmed_paid" ? "Confirmed paid" : criteria.pay_policy === "unpaid" ? "Unpaid" : "",
+    criteria.explicit_eligibility && "Explicit eligibility",
+    criteria.minimum_pay && `${criteria.minimum_pay.currency} ${criteria.minimum_pay.amount.toLocaleString("en-IN")} / ${criteria.minimum_pay.period} minimum`,
+    ...criteria.preferred_skills.map((skill) => `Prefer ${skill}`), ...criteria.required_skills.map((skill) => `Require ${skill}`),
+  ].filter(Boolean);
+}
+
+export default function Home() {
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [saved, setSaved] = useState<Card[]>([]);
+  const [view, setView] = useState<"matches" | "saved">("matches");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [booting, setBooting] = useState(true);
+  const [retry, setRetry] = useState<Pending | null>(null);
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [evidence, setEvidence] = useState<Card | null>(null);
+  const [hide, setHide] = useState<Card | null>(null);
+  const [reason, setReason] = useState("");
+  const [compare, setCompare] = useState<Card[]>([]);
+  const [fields, setFields] = useState(compareFields);
+  const [trace, setTrace] = useState<unknown>(null);
+  const [keyword, setKeyword] = useState("");
+  const [feedbackPending, setFeedbackPending] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const messages = useRef<HTMLDivElement>(null);
+
+  const restore = useCallback(async () => {
+    setBooting(true); setError("");
+    try {
+      const info = await api<Mode>("/sessions", "POST");
+      setMode(info);
+      let state: Conversation | null = null;
+      const prior = localStorage.getItem(sessionKey);
+      if (prior) {
+        try { state = await api<Conversation>(`/conversations/${prior}`); }
+        catch (failure) {
+          if (!(failure instanceof ApiError && [401, 404].includes(failure.status))) throw failure;
+        }
+      }
+      if (!state) {
+        state = { ...await api<Omit<Conversation, "turns">>("/conversations", "POST"), turns: [] };
+        localStorage.setItem(sessionKey, state.id);
+      }
+      setConversation(state);
+      const [decisions, current] = await Promise.all([
+        api<{ cards: Card[] }>("/me/jobs"),
+        api<{ cards: Card[]; warnings: string[] }>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
+      ]);
+      const displayed = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response.cards;
+      const byId = new Map(current.cards.map((card) => [card.id, card]));
+      setCards(displayed ? displayed.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
+      setSaved(decisions.cards); setWarnings(current.warnings); setKeyword(state.filter_chips.query);
+    } catch (failure) { setError((failure as Error).message); }
+    finally { setBooting(false); }
+  }, []);
+
+  const bootStarted = useRef(false);
+  useEffect(() => { if (!bootStarted.current) { bootStarted.current = true; void restore(); } }, [restore]);
+  const turnCount = conversation?.turns.length ?? 0;
+  useEffect(() => {
+    if (messages.current && (turnCount || pending)) messages.current.scrollTop = messages.current.scrollHeight;
+  }, [pending, turnCount]);
+
+  async function submit(item: Pending) {
+    if (!conversation || inFlight.current) return;
+    inFlight.current = true;
+    setPending(item); setError(""); setNotice(""); setRetry(null); setTrace(null);
+    try {
+      const response = await api<Turn>(`/conversations/${conversation.id}/turns`, "POST", {
+        client_request_id: item.id, expected_version: conversation.state_version, message: item.message, criteria: item.criteria,
+      });
+      setConversation((current) => current ? {
+        ...current, state_version: response.state_version, filter_chips: response.filter_chips,
+        turns: current.turns.some((t) => t.response.id === response.id) ? current.turns : [...current.turns, { message: item.message, response }],
+      } : current);
+      setWarnings(response.warnings);
+      if (response.operation === "search_jobs") {
+        setCards(response.cards); setView("matches"); setKeyword(response.filter_chips.query);
+      } else if (response.operation === "get_job_details") {
+        const selected = response.cards[0];
+        setEvidence(selected ?? null);
+        setCards((current) => current.flatMap((card) => card.id !== selected?.id ? [card] : selected.status === "open" ? [selected] : []));
+      } else if (response.operation === "compare_jobs") {
+        setCompare(response.cards); setFields(response.compared_fields); setDialog("compare");
+      }
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.retryable) setRetry(item);
+      else if (failure instanceof ApiError && failure.status === 409) await restore();
+      setError((failure as Error).message);
+    } finally { inFlight.current = false; setPending(null); }
+  }
+
+  function send(value: string, criteria?: Criteria) {
+    if (!value.trim() || !conversation || inFlight.current) return;
+    setMessage("");
+    void submit({ id: crypto.randomUUID(), message: value.trim(), criteria });
+  }
+
+  async function newSearch() {
+    if (inFlight.current) return;
+    localStorage.removeItem(sessionKey);
+    setCompare([]); setNotice(""); setRetry(null); setView("matches");
+    await restore();
+  }
+
+  async function feedback(card: Card, state: "saved" | "hidden" | "clear", selectedReason?: string) {
+    setFeedbackPending(card.id); setError(""); setNotice("");
+    try {
+      await api(`/me/jobs/${encodeURIComponent(card.id)}/feedback`, "PUT", { state, reason: selectedReason || null });
+      setSaved((current) => state === "clear" ? current.filter((item) => item.id !== card.id) :
+        [...current.filter((item) => item.id !== card.id), { ...card, feedback: state }]);
+      setCards((current) => state === "hidden" ? current.filter((item) => item.id !== card.id) :
+        current.map((item) => item.id === card.id ? { ...item, feedback: state === "clear" ? null : state } : item));
+      setNotice(state === "hidden" ? "Internship hidden from future searches." : state === "saved" ? "Internship saved." : "Decision cleared.");
+    } catch (failure) { setError((failure as Error).message); }
+    finally { setFeedbackPending(null); }
+  }
+
+  const fetchCard = (card: Card) => api<Card>(`/jobs/${encodeURIComponent(card.id)}`);
+  async function showEvidence(card: Card) {
+    try { setEvidence(await fetchCard(card)); }
+    catch (failure) { setError((failure as Error).message); }
+  }
+  async function openCompare() {
+    try { setCompare(await Promise.all(compare.map(fetchCard))); setFields(compareFields); setDialog("compare"); }
+    catch (failure) { setError((failure as Error).message); }
+  }
+  async function forget() {
+    setDialog(null);
+    try {
+      await api("/me", "DELETE");
+      localStorage.removeItem(sessionKey); setConversation(null); setSaved([]); setCards([]); setCompare([]);
+      await restore();
+    } catch (failure) { setError((failure as Error).message); }
+  }
+
+  const criteria = conversation?.filter_chips ?? emptyCriteria;
+  const active = chips(criteria);
+  const display = view === "matches" ? cards : saved;
+  const last = conversation?.turns.at(-1)?.response;
+  const savedCount = saved.filter((item) => item.feedback === "saved").length;
+  const hasSearch = conversation?.turns.some((turn) => turn.response.operation === "search_jobs");
+  const disabled = booting || !!pending || !conversation;
+
+  return <>
+    <header className="topbar"><div className="top-inner">
+      <div className="brand"><span className="brand-icon"><Compass size={23}/></span>Campus<span>Match</span></div>
+      <div className="top-right">
+        {mode && <span className="mode"><i/>{mode.data_mode === "fixture" ? "Fixture demo" : "Live listings"}</span>}
+        <button className="top-action" onClick={() => setDialog("forget")} disabled={disabled}>Reset session</button>
+      </div>
+    </div></header>
+    <main className="shell">
+      <div className="intro">
+        <div className="eyebrow"><GraduationCap size={17}/> Engineering internships</div>
+        <h1>Your internship search</h1>
+        <p>Describe what you want. Check what the employer actually says.</p>
+      </div>
+      <div className="workspace">
+        <section className="conversation panel" aria-label="Search conversation">
+          <div className="panel-head">
+            <div className="panel-title"><span className="assistant-icon"><Sparkles size={18}/></span><div><h2>Search assistant</h2><p>{mode?.agent_mode === "openai" ? "OpenAI tool calling" : "Scripted demo"}</p></div></div>
+            <button className="icon-button new" onClick={newSearch} disabled={booting || !!pending} aria-label="New conversation" title="New conversation"><Plus size={20}/></button>
+          </div>
+          <div className="messages" ref={messages} aria-live="polite">
+            {!turnCount && !pending && <div className="welcome">
+              <h3>What are you looking for?</h3>
+              <p>Share a role, location or graduation year, then refine as you go.</p>
+              {mode?.agent_mode !== "openai" && <div className="examples"><span>Try an example</span>{examples.map(([label, prompt]) => <button key={label} className="example" onClick={() => send(prompt)} disabled={disabled}>{label}<ArrowDownRight size={16}/></button>)}</div>}
+            </div>}
+            {conversation?.turns.map((turn) => <div className="message-pair" key={turn.response.id}>
+              <p className="bubble user">{turn.message}</p>
+              <div className="bubble assistant">{turn.response.text}
+                {turn.response.previous_result_reference && <small>Result {turn.response.previous_result_reference.position} · {turn.response.previous_result_reference.job_id}</small>}
+                {turn.response.operation === "get_job_details" && turn.response.cards[0] && <button className="text-button" onClick={() => showEvidence(turn.response.cards[0])}>View current evidence <ChevronRight size={14}/></button>}
+              </div>
+            </div>)}
+            {pending && <div className="message-pair"><p className="bubble user">{pending.message}</p><p className="bubble assistant">Checking matches…</p></div>}
+          </div>
+          {mode?.data_mode === "fixture" && mode.trace && last && <details className="trace" key={last.trace_id} onToggle={(event) => {
+            if (event.currentTarget.open && !trace) api(`/conversations/${conversation?.id}/traces/${last.trace_id}`).then(setTrace).catch((failure) => setError(failure.message));
+          }}><summary>Tool trace</summary>{trace ? <pre>{JSON.stringify(trace, null, 2)}</pre> : <p className="muted">Loading trace…</p>}</details>}
+          <form className="composer" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(message); }}>
+            <label className="sr-only" htmlFor="message">Message the search assistant</label>
+            <textarea id="message" value={message} onChange={(event) => setMessage(event.target.value)} rows={2} maxLength={2000} placeholder="Describe an internship or refine your search…" onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault(); if (!disabled) send(message);
+              }
+            }}/>
+            <button className="send" type="submit" disabled={disabled || !message.trim()} aria-label="Send message"><ArrowUp size={20}/></button>
+          </form>
+        </section>
+        <section className="results panel" aria-label="Internship results">
+          <div className="tabs"><div role="group" aria-label="Results view">
+            <button className={view === "matches" ? "current" : ""} aria-pressed={view === "matches"} onClick={() => setView("matches")}><Layers3 size={16}/> Matches</button>
+            <button className={view === "saved" ? "current" : ""} aria-pressed={view === "saved"} onClick={() => setView("saved")}><Bookmark size={16}/> Saved{savedCount > 0 && <span className="tab-count">{savedCount}</span>}</button>
+          </div><button className="secondary filter-button" onClick={() => setDialog("filters")} disabled={disabled}><SlidersHorizontal size={16}/> Filters</button></div>
+          <div className="results-body">
+            <form className="keyword" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(keyword ? `Keyword search: ${keyword}` : "Clear keywords", { ...criteria, query: keyword }); }}>
+              <Search size={17}/><label className="sr-only" htmlFor="keyword">Direct keyword search</label>
+              <input id="keyword" value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={200} placeholder="Search by keyword"/>
+              <button className="icon-button" disabled={disabled} aria-label="Run keyword search"><ArrowRight size={18}/></button>
+            </form>
+            {active.length > 0 && <div className="chips" aria-label="Active filters"><ListFilter size={15}/>{active.map((item) => <span key={String(item)}>{item}</span>)}</div>}
+            <div className="result-head"><div><h2>{view === "saved" ? "Your decisions" : hasSearch ? "Matching internships" : "Browse internships"}</h2><p>{booting ? "Loading listings…" : view === "saved" ? `${savedCount} saved · ${saved.length - savedCount} hidden` : `${display.length} ${display.length === 1 ? "result" : "results"}`}</p></div>
+              {compare.length >= 2 && <button className="secondary" onClick={openCompare}><GitCompareArrows size={16}/> Compare {compare.length}</button>}
+            </div>
+            {error && <div className="alert" role="alert">{error}
+              {retry && <button className="text-button" onClick={() => submit(retry)}>Retry message</button>}
+              {!conversation && !booting && <button className="text-button" onClick={restore}>Reconnect</button>}
+            </div>}
+            {notice && <p className="notice" role="status">{notice}</p>}
+            {warnings.map((warning) => <p key={warning} className="notice">{warning}</p>)}
+            {!booting && !display.length && !error && <div className="empty"><Search size={26}/><h3>{view === "saved" ? "No saved or hidden internships" : "No internships match"}</h3><p>{view === "saved" ? "Use the bookmark or hide action on a result." : "Change a filter or try a more general keyword."}</p></div>}
+            <div className="job-list">{display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} busy={feedbackPending === card.id}
+              onEvidence={() => showEvidence(card)} onSave={() => feedback(card, card.feedback === "saved" ? "clear" : "saved")}
+              onHide={() => { if (card.feedback === "hidden") void feedback(card, "clear"); else { setHide(card); setReason(""); setDialog("hide"); } }}
+              compared={compare.some((item) => item.id === card.id)}
+              onCompare={() => setCompare((current) => current.some((item) => item.id === card.id) ? current.filter((item) => item.id !== card.id) : [...current.slice(-2), card])}
+            />)}</div>
+          </div>
+        </section>
+      </div>
+    </main>
+    {evidence && <Evidence card={evidence} close={() => setEvidence(null)}/>}
+    {dialog === "filters" && <Filters criteria={criteria} close={() => setDialog(null)}
+      apply={(updated) => { setDialog(null); send("Apply search filters", updated); }}
+      remember={async (updated) => {
+        try { await api("/me/profile", "PUT", { consent: true, preferences: updated }); setDialog(null); setNotice("Preferences saved for new conversations."); }
+        catch (failure) { setDialog(null); setError((failure as Error).message); }
+      }}/>}
+    {dialog === "compare" && <Compare cards={compare} fields={fields} close={() => setDialog(null)}/>}
+    {dialog === "forget" && <Dialog title="Reset this session?" close={() => setDialog(null)}><p>This deletes your conversations, saved preferences and job decisions.</p><div className="dialog-actions"><button className="secondary" onClick={() => setDialog(null)}>Cancel</button><button className="primary" onClick={forget}>Delete session</button></div></Dialog>}
+    {dialog === "hide" && hide && <Dialog title="Hide internship" close={() => setDialog(null)}>
+      <p>{hide.title} · {hide.company}</p><label className="hide-reason">Reason (optional)<select value={reason} onChange={(event) => setReason(event.target.value)}><option value="">Choose a reason</option><option value="too_senior">Too senior</option><option value="location">Location</option><option value="pay">Pay</option><option value="other">Other</option></select></label>
+      <div className="dialog-actions"><button className="secondary" onClick={() => setDialog(null)}>Cancel</button><button className="primary" onClick={() => { setDialog(null); void feedback(hide, "hidden", reason); }}>Hide internship</button></div>
+    </Dialog>}
+  </>;
+}

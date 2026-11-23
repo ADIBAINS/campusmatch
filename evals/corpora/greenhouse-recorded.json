@@ -1,0 +1,19 @@
+{
+  "provenance": "authored provider-shaped recordings for regression tests",
+  "job": {
+    "id": 101,
+    "title": "Backend Engineering Intern",
+    "company_name": "Fictional Greenhouse Board",
+    "updated_at": "2026-01-15T12:00:00Z",
+    "location": {"name": "Gurgaon, India"},
+    "absolute_url": "https://example.org/greenhouse/101",
+    "content": "&lt;p&gt;Develop internal APIs with PostgreSQL and Go programming.&lt;/p&gt;&lt;p&gt;Work from our Gurugram office. We pay INR 20,000–25,000 per month.&lt;/p&gt;&lt;p&gt;Students graduating in 2028 and 2029 can apply.&lt;/p&gt;&lt;script&gt;unused hidden text&lt;/script&gt;"
+  },
+  "second": {
+    "id": 102,
+    "title": "API Intern",
+    "location": {"name": "Remote"},
+    "absolute_url": "https://example.org/greenhouse/102",
+    "content": "<p>Monitor APIs. Graduation year and pay are omitted.</p>"
+  }
+}

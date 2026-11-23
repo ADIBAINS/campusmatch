@@ -1,0 +1,333 @@
+from urllib.parse import urlsplit
+
+from sqlalchemy import and_, case, exists, func, literal_column, or_, select
+
+from campusmatch.db.core import epoch, utc
+from campusmatch.db.schema import (
+    eligibility,
+    evidence,
+    feedback,
+    jobs,
+    locations,
+    revisions,
+    skills,
+    sources,
+)
+from campusmatch.search.contracts import NCR, SKILL_TOKENS, role_family, skill_id
+
+j, r, s = jobs.c, revisions.c, sources.c
+current_jobs = jobs.join(
+    revisions, and_(j.id == r.job_id, j.current_revision == r.revision)
+).join(sources, j.source_id == s.id)
+columns = (
+    j.id,
+    j.active,
+    j.last_seen,
+    j.source_id,
+    s.mode.label("source_mode"),
+    s.enabled,
+    *(
+        column
+        for column in revisions.c
+        if column.name not in {"job_id", "search_vector"}
+    ),
+)
+
+
+def revision_match(table):
+    return and_(table.c.job_id == j.id, table.c.revision == r.revision)
+
+
+def is_fresh(settings):
+    return (
+        j.last_seen >= epoch(settings.search_time()) - settings.freshness_hours * 3600
+    )
+
+
+def graduation_allowed(criteria):
+    if criteria.graduation_year is None:
+        return True
+    rules = select(1).select_from(eligibility).where(revision_match(eligibility))
+    allowed = rules.where(eligibility.c.allowed.is_(True))
+    matched = allowed.where(eligibility.c.year == criteria.graduation_year).exists()
+    denied = rules.where(
+        eligibility.c.year == criteria.graduation_year,
+        eligibility.c.allowed.is_(False),
+    ).exists()
+    return ~denied & (matched if criteria.explicit_eligibility else or_(matched, ~allowed.exists()))
+
+
+def internship_only():
+    return r.job_type == "internship"
+
+
+def eligible(settings, owner, criteria):
+    conditions = [
+        j.active.is_(True),
+        s.enabled.is_(True),
+        s.mode == settings.data_mode,
+        internship_only(),
+        graduation_allowed(criteria),
+        is_fresh(settings),
+    ]
+    if criteria.role:
+        conditions.append(r.role == criteria.role)
+    if criteria.locations:
+        choices = []
+        for location in criteria.locations:
+            if location.mode == "office":
+                places = NCR if location.city == "Delhi NCR" else (location.city,)
+                choices.append(
+                    and_(
+                        locations.c.mode == "office",
+                        func.lower(locations.c.place).in_(
+                            [place.lower() for place in places]
+                        ),
+                    )
+                )
+            else:
+                choices.append(
+                    and_(
+                        locations.c.mode == "remote",
+                        locations.c.place.in_((location.country, "WORLD")),
+                    )
+                )
+        conditions.append(
+            exists(
+                select(1)
+                .select_from(locations)
+                .where(revision_match(locations), or_(*choices))
+            )
+        )
+    if criteria.pay_policy in {"confirmed_paid", "unpaid"}:
+        conditions.append(
+            r.pay_status
+            == ("paid" if criteria.pay_policy == "confirmed_paid" else "unpaid")
+        )
+    if criteria.minimum_pay:
+        minimum = criteria.minimum_pay
+        conditions.extend(
+            (
+                r.pay_status == "paid",
+                r.currency == minimum.currency,
+                r.period == minimum.period,
+                r.pay_min >= minimum.amount,
+            )
+        )
+    for skill in criteria.required_skills:
+        conditions.append(
+            exists(
+                select(1)
+                .select_from(skills)
+                .where(revision_match(skills), skills.c.skill == skill)
+            )
+        )
+    if owner:
+        conditions.append(
+            ~exists(
+                select(1)
+                .select_from(feedback)
+                .where(
+                    feedback.c.owner == owner,
+                    feedback.c.job_id == j.id,
+                    feedback.c.state == "hidden",
+                )
+            )
+        )
+    return select(*columns).select_from(current_jobs).where(*conditions)
+
+
+def keyword_query(base, criteria, dialect):
+    if not criteria.query:
+        return base.order_by(j.id).limit(50)
+    original = criteria.query.casefold().split()
+    words = [
+        SKILL_TOKENS.get(skill_id(token), skill_id(token))
+        if token in SKILL_TOKENS or token in {"golang", "postgres"}
+        else token
+        for token in original
+    ]
+    phrase = " ".join(words)
+    family = role_family(phrase)
+    has_taxonomy_terms = family is not None and all(
+        role_family(word) == family
+        or word
+        in {
+            "intern",
+            "internship",
+            "internships",
+            "engineering",
+            "engineer",
+            "developer",
+        }
+        for word in words
+    )
+    if dialect == "postgresql":
+        config = literal_column("'english'::regconfig")
+        tsquery = func.plainto_tsquery(config, phrase)
+        matches = r.search_vector.bool_op("@@")(tsquery)
+        score = func.ts_rank_cd(r.search_vector, tsquery)
+    else:
+        title = func.lower(r.title)
+        body = func.lower(r.text)
+        aliases = " " + r.search_aliases + " "
+        expressions = []
+        score = 0
+        for word in words:
+            term = (
+                word.rstrip("s") if word in {"internships", "interns", "apis"} else word
+            )
+            title_match = title.contains(term, autoescape=True)
+            body_match = body.contains(term, autoescape=True)
+            alias_match = aliases.contains(f" {term} ", autoescape=True)
+            if word in SKILL_TOKENS.values():
+                expressions.append(alias_match)
+            else:
+                expressions.append(
+                    or_(title_match, body_match, alias_match, r.role == term)
+                )
+            score = score + case(
+                (title_match, 4), (alias_match, 3), (body_match, 1), else_=0
+            )
+        matches = and_(*expressions)
+    if has_taxonomy_terms:
+        matches = or_(matches, r.role == family)
+    return base.where(matches).order_by(score.desc(), j.id).limit(50)
+
+
+def safe_url(value):
+    try:
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and not parsed.username
+            and not parsed.password
+        ):
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def card(connection, row, owner=None, year=None, search_now=None, freshness_hours=48):
+    job_id, revision = row["id"], row["revision"]
+
+    def facts(table):
+        return (
+            connection.execute(
+                select(table)
+                .where(table.c.job_id == job_id, table.c.revision == revision)
+                .order_by(*table.primary_key.columns)
+            )
+            .mappings()
+            .all()
+        )
+
+    places = [{"mode": p["mode"], "place": p["place"]} for p in facts(locations)]
+    rules = facts(eligibility)
+    allowed = sorted(p["year"] for p in rules if p["allowed"])
+    denied = sorted(p["year"] for p in rules if not p["allowed"])
+    if year is not None and (year in denied or (allowed and year not in allowed)):
+        graduation = f"Employer criteria exclude {year}"
+    elif allowed:
+        graduation = "Graduation years accepted " + ", ".join(map(str, allowed))
+    elif denied:
+        graduation = "Graduation years excluded " + ", ".join(map(str, denied))
+    else:
+        graduation = "Graduation rule unspecified"
+    if row["pay_min"] is not None:
+        amount = f"{row['pay_min']:,}"
+        if row["pay_max"] and row["pay_max"] != row["pay_min"]:
+            amount += f"–{row['pay_max']:,}"
+        prefix = "₹" if row["currency"] == "INR" else f"{row['currency']} "
+        pay = f"{prefix}{amount} / {row['period']}"
+    else:
+        pay = {
+            "paid": "Paid · amount undisclosed",
+            "unpaid": "Unpaid",
+            "unknown": "Pay undisclosed",
+        }[row["pay_status"]]
+    decision = (
+        connection.scalar(
+            select(feedback.c.state).where(
+                feedback.c.owner == owner,
+                feedback.c.job_id == job_id,
+            )
+        )
+        if owner
+        else None
+    )
+    status = "open" if row["active"] else "closed"
+    if row["active"] and (
+        not row["enabled"]
+        or (
+            search_now is not None
+            and row["last_seen"] < search_now - freshness_hours * 3600
+        )
+    ):
+        status = "unverified"
+    return {
+        "id": job_id,
+        "revision": revision,
+        "title": row["title"],
+        "company": row["company"],
+        "status": status,
+        "role": row["role"],
+        "source_mode": row["source_mode"],
+        "pay": pay,
+        "pay_status": row["pay_status"],
+        "pay_min": row["pay_min"],
+        "pay_max": row["pay_max"],
+        "currency": row["currency"],
+        "period": row["period"],
+        "locations": places,
+        "eligibility": graduation,
+        "years": allowed,
+        "denied_years": denied,
+        "skills": sorted(p["skill"] for p in facts(skills)),
+        "unknowns": [
+            field
+            for field, missing in (
+                ("eligibility", not rules),
+                ("pay", row["pay_status"] == "unknown"),
+                ("pay_amount", row["pay_min"] is None and row["pay_status"] == "paid"),
+                ("location", not places),
+            )
+            if missing
+        ],
+        "last_verified": utc(row["last_seen"]),
+        "url": safe_url(row["url"]),
+        "feedback": decision,
+        "evidence": [
+            {k: span[k] for k in ("field", "quote", "start", "end")}
+            for span in facts(evidence)
+        ],
+    }
+
+
+def job_details(connection, settings, owner, job_id, year=None):
+    row = (
+        connection.execute(
+            select(*columns)
+            .select_from(current_jobs)
+            .where(
+                j.id == job_id,
+                s.mode == settings.data_mode,
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return (
+        card(
+            connection,
+            row,
+            owner,
+            year,
+            epoch(settings.search_time()),
+            settings.freshness_hours,
+        )
+        if row
+        else None
+    )

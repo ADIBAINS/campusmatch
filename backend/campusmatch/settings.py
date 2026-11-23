@@ -1,0 +1,70 @@
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+import os
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT / ".env")
+FIXTURE_TIME = datetime(2026, 1, 15, 12, tzinfo=UTC)
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_REVISION = "c9745ed1d9f207416be6d2e6f8de32d1f16199bf"
+DIMENSIONS = 384
+
+
+def env(name, default):
+    return os.getenv(name, default)
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str = env("DATABASE_URL", f"sqlite:///{ROOT / '.state/fixture.db'}")
+    secret: str = env("SESSION_SECRET", "local-development-campusmatch-change-me")
+    origin: str = env("PUBLIC_ORIGIN", "http://localhost:3000")
+    secure_cookie: bool = env("SECURE_COOKIE", "false") == "true"
+    data_mode: str = env("DATA_MODE", "fixture")
+    agent_mode: str = env("AGENT_MODE", "fixture")
+    api_key: str = env("OPENAI_API_KEY", "")
+    model: str = env("OPENAI_MODEL", "gpt-4.1-mini-2025-04-14")
+    agent_timeout: float = float(env("AGENT_TIMEOUT", "12"))
+    max_output_tokens: int = int(env("AGENT_MAX_OUTPUT_TOKENS", "400"))
+    freshness_hours: int = int(env("FRESHNESS_HOURS", "48"))
+    source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
+    boards: tuple = tuple(
+        filter(None, (x.strip() for x in env("GREENHOUSE_BOARDS", "").split(",")))
+    )
+    trace: bool = env("DEMO_TRACE", "true") == "true"
+    ranker: str = env("RANKER", "keyword")
+    embedding_mode: str = env("EMBEDDING_MODE", "off")
+    model_cache: str = env("EMBEDDING_CACHE", str(ROOT / ".state/models"))
+    fusion_weight: float = float(env("FUSION_WEIGHT", ".85"))
+    reason_rerank: bool = env("REASON_RERANK", "false") == "true"
+
+    def __post_init__(self):
+        if self.data_mode not in {"fixture", "live"} or self.agent_mode not in {
+            "fixture",
+            "openai",
+        }:
+            raise ValueError("Choose fixture/live data and fixture/openai agent mode")
+        if self.secure_cookie and (
+            len(self.secret) < 32 or self.secret.startswith("local-development")
+        ):
+            raise ValueError(
+                "Set a unique SESSION_SECRET of at least 32 characters for HTTPS"
+            )
+        if self.database_url.startswith("sqlite") and self.data_mode == "live":
+            raise ValueError("Live mode requires PostgreSQL with pgvector")
+        if self.ranker not in {
+            "keyword",
+            "vector",
+            "hybrid",
+            "personalized",
+            "cross_encoder",
+        }:
+            raise ValueError("Unknown ranker")
+        if not 0 <= self.fusion_weight <= 1:
+            raise ValueError("FUSION_WEIGHT must be between zero and one")
+
+    def search_time(self):
+        return FIXTURE_TIME if self.data_mode == "fixture" else datetime.now(UTC)

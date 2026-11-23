@@ -1,0 +1,9 @@
+import type { NextConfig } from "next";
+
+const api = process.env.INTERNAL_API_URL ?? "http://127.0.0.1:8000";
+const config: NextConfig = {
+  devIndicators: false,
+  experimental: { useTypeScriptCli: false, workerThreads: true, webpackBuildWorker: false, cpus: 2 },
+  async rewrites() { return [{ source: "/v1/:path*", destination: `${api}/v1/:path*` }]; },
+};
+export default config;

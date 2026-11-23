@@ -1,0 +1,66 @@
+name: CampusMatch CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  release-checks:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.1-pg16-bookworm
+        env:
+          POSTGRES_USER: campusmatch
+          POSTGRES_PASSWORD: campusmatch
+          POSTGRES_DB: campusmatch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campusmatch -d campusmatch"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://campusmatch:campusmatch@127.0.0.1:5432/campusmatch
+      PUBLIC_ORIGIN: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.13.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.11.9
+          enable-cache: true
+      - run: make setup
+      - run: make migrate && make seed && make seed
+      - run: make test
+      - run: make explain OUTPUT=.state/postgres-query-plan.md
+      - run: make eval EVAL_ARGS='--output .state/ci-eval'
+      - run: cd web && npx playwright install --with-deps chromium
+      - run: npm --prefix web run build
+      - name: Browser replay
+        run: |
+          PYTHONPATH=backend:. uv run --frozen uvicorn campusmatch.api.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log > /tmp/campusmatch-api.log 2>&1 &
+          npm --prefix web run start > /tmp/campusmatch-web.log 2>&1 &
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/v1/health/ready; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3000/v1/health/ready
+          make test-e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campusmatch-verification
+          include-hidden-files: true
+          path: |
+            .state/postgres-query-plan.md
+            .state/ci-eval
+            web/test-results
+            /tmp/campusmatch-api.log
+            /tmp/campusmatch-web.log

@@ -1,0 +1,7 @@
+.git
+.env*
+.venv
+.state
+web
+__pycache__
+**/__pycache__

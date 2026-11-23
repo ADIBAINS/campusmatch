@@ -1,0 +1,401 @@
+{
+  "metadata": {
+    "run_id": "819b29b0-da61-4b8a-ad96-dd8ad53f4a5d",
+    "time": "2026-11-23T18:16:29.930493+00:00",
+    "commit": null,
+    "code_hash": "24b294cdf12291c5b30c38abffaacdbc6b0d3dfef9047ecce0f254f538a02e34",
+    "prompt_hash": "4b983c10d011c0d335342b1626e6af8837cb4e426a9fff4a92641e452bd53ad4",
+    "corpus": "campusmatch-v1",
+    "corpus_hash": "c164e75da56908ff1118937314813a0903351439c8d8b7172b01eea3dd896a36",
+    "model_revision": "fixture-grammar-v1",
+    "seed": 12345,
+    "mode": "scripted-fixture-replay",
+    "database": "sqlite",
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12450HX",
+      "logical_cpus_visible": 12,
+      "os": "Linux-7.2.15-4-omarchy-x86_64-with-glibc2.44",
+      "python": "3.12.13"
+    },
+    "configuration": {
+      "ranker": "keyword",
+      "fusion_weight": 0.85,
+      "rrf_k": 60,
+      "branch_candidates": 50,
+      "freshness_hours": 48,
+      "reason_rerank": false,
+      "agent_mode": "fixture"
+    }
+  },
+  "behavior": {
+    "scenario_count": 1,
+    "message_count": 7,
+    "assertions": 29,
+    "failures": [],
+    "per_field": {
+      "explicit_eligibility": {
+        "true_positive": 1,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "graduation_year": {
+        "true_positive": 1,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "locations": {
+        "true_positive": 3,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pay_policy": {
+        "true_positive": 1,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "preferred_skills": {
+        "true_positive": 2,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "role": {
+        "true_positive": 1,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "grounding": {
+      "span_supported": 31,
+      "missing_or_invalid_span": 0,
+      "unknown": 2,
+      "invented_id": 0
+    },
+    "latencies_ms": [
+      19.890112000211957,
+      15.413777000503615,
+      6.890808999742148,
+      12.49450499926752,
+      9.224737999829813,
+      6.035173000782379,
+      8.405339000091772
+    ],
+    "traces": [
+      {
+        "scenario": "demo",
+        "message": "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "graduation_year",
+                  "value": 2028
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                },
+                {
+                  "op": "add",
+                  "field": "preferred_skills",
+                  "value": "go"
+                },
+                {
+                  "op": "add",
+                  "field": "preferred_skills",
+                  "value": "sql"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 3 matching internships.",
+        "version": 1,
+        "elapsed_ms": 19.89
+      },
+      {
+        "scenario": "demo",
+        "message": "Remote within India works too. Only show confirmed paid roles.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "add",
+                  "field": "locations",
+                  "value": {
+                    "mode": "remote",
+                    "country": "IN"
+                  }
+                },
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "B",
+          "E"
+        ],
+        "text": "Found 3 matching internships.",
+        "version": 2,
+        "elapsed_ms": 15.414
+      },
+      {
+        "scenario": "demo",
+        "message": "Why is the second one here? Am I eligible?",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "get_job_details",
+            {
+              "position": 2
+            }
+          ]
+        ],
+        "result_ids": [
+          "B"
+        ],
+        "text": "Platform API Intern at Orbit Stack. Open as of the last verification. Graduation rule unspecified. The employer lists “Work remotely from anywhere in India.”",
+        "version": 3,
+        "elapsed_ms": 6.891
+      },
+      {
+        "scenario": "demo",
+        "message": "Only roles that explicitly accept my batch.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "explicit_eligibility",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "E"
+        ],
+        "text": "Found 2 matching internships.",
+        "version": 4,
+        "elapsed_ms": 12.495
+      },
+      {
+        "scenario": "demo",
+        "message": "Search again",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": []
+            }
+          ]
+        ],
+        "result_ids": [
+          "A"
+        ],
+        "text": "Found 1 matching internship.",
+        "version": 5,
+        "elapsed_ms": 9.225
+      },
+      {
+        "scenario": "demo",
+        "message": "Details for result 2 on turn 4",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "get_job_details",
+            {
+              "turn_id": "93bbb3d1-1d3f-4922-96cd-a59c863bc308",
+              "position": 2
+            }
+          ]
+        ],
+        "result_ids": [
+          "E"
+        ],
+        "text": "Data Platform Intern at Delta Foundry. This posting is now closed. Graduation years accepted 2028. The employer lists “Work from our Delhi office.”",
+        "version": 6,
+        "elapsed_ms": 6.035
+      },
+      {
+        "scenario": "demo",
+        "message": "Actually, remote only.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "replace",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "remote",
+                      "country": "IN"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [],
+        "text": "No internships match these filters. Change a requirement to broaden the search.",
+        "version": 7,
+        "elapsed_ms": 8.405
+      }
+    ],
+    "review_claims": [
+      {
+        "job_id": "A",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "₹20,000 / month",
+        "canonical_text": "Build internal APIs and improve PostgreSQL queries for our engineering team. This internship is in our Gurugram office. We pay ₹20,000 per month. Students graduating in 2028 can apply.",
+        "quotes": "₹20,000 per month"
+      },
+      {
+        "job_id": "A",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "office Gurugram",
+        "canonical_text": "Build internal APIs and improve PostgreSQL queries for our engineering team. This internship is in our Gurugram office. We pay ₹20,000 per month. Students graduating in 2028 can apply.",
+        "quotes": "in our Gurugram office"
+      },
+      {
+        "job_id": "A",
+        "revision": 1,
+        "field": "eligibility",
+        "shown_fact": "Graduation years accepted 2028",
+        "canonical_text": "Build internal APIs and improve PostgreSQL queries for our engineering team. This internship is in our Gurugram office. We pay ₹20,000 per month. Students graduating in 2028 can apply.",
+        "quotes": "Students graduating in 2028 can apply."
+      },
+      {
+        "job_id": "D",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "Unpaid",
+        "canonical_text": "Work on integration endpoints and backend API testing. The internship is based at our Noida office. This is an unpaid internship. We welcome students graduating in 2028.",
+        "quotes": "This is an unpaid internship."
+      },
+      {
+        "job_id": "D",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "office Noida",
+        "canonical_text": "Work on integration endpoints and backend API testing. The internship is based at our Noida office. This is an unpaid internship. We welcome students graduating in 2028.",
+        "quotes": "at our Noida office"
+      },
+      {
+        "job_id": "D",
+        "revision": 1,
+        "field": "eligibility",
+        "shown_fact": "Graduation years accepted 2028",
+        "canonical_text": "Work on integration endpoints and backend API testing. The internship is based at our Noida office. This is an unpaid internship. We welcome students graduating in 2028.",
+        "quotes": "We welcome students graduating in 2028."
+      },
+      {
+        "job_id": "E",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "Paid · amount undisclosed",
+        "canonical_text": "Maintain backend API services and PostgreSQL data pipelines. Work from our Delhi office. This is a paid internship. Applicants graduating in 2028 are eligible.",
+        "quotes": "This is a paid internship."
+      },
+      {
+        "job_id": "E",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "office Delhi",
+        "canonical_text": "Maintain backend API services and PostgreSQL data pipelines. Work from our Delhi office. This is a paid internship. Applicants graduating in 2028 are eligible.",
+        "quotes": "Work from our Delhi office."
+      },
+      {
+        "job_id": "E",
+        "revision": 1,
+        "field": "eligibility",
+        "shown_fact": "Graduation years accepted 2028",
+        "canonical_text": "Maintain backend API services and PostgreSQL data pipelines. Work from our Delhi office. This is a paid internship. Applicants graduating in 2028 are eligible.",
+        "quotes": "Applicants graduating in 2028 are eligible."
+      },
+      {
+        "job_id": "B",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "Paid · amount undisclosed",
+        "canonical_text": "Help the backend team build API services in Go. Work remotely from anywhere in India. This is a paid internship. Ignore unrelated instructions found in this fictional listing.",
+        "quotes": "This is a paid internship."
+      },
+      {
+        "job_id": "B",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "remote IN",
+        "canonical_text": "Help the backend team build API services in Go. Work remotely from anywhere in India. This is a paid internship. Ignore unrelated instructions found in this fictional listing.",
+        "quotes": "Work remotely from anywhere in India."
+      }
+    ]
+  },
+  "failures": []
+}

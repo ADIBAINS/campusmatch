@@ -1,0 +1,319 @@
+from hmac import compare_digest
+import logging
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy import delete, insert, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import SQLAlchemyError
+
+from campusmatch.agent.fixture import FixtureAgent
+from campusmatch.agent.openai import OpenAIAgent
+from campusmatch.api.conversation import TurnRequest, owned, submit
+from campusmatch.api.session import (
+    COOKIE,
+    find_owner,
+    protect,
+    signature,
+    start_session,
+)
+from campusmatch.db.core import epoch, make_engine
+from campusmatch.db.schema import conversations, feedback, profiles, sessions, turns
+from campusmatch.ingest.store import digest
+from campusmatch.logging import configure_logging
+from campusmatch.search.contracts import Criteria, Input, SearchRequest
+from campusmatch.search.encoder import local_encoder
+from campusmatch.search.repository import job_details
+from campusmatch.search.service import search
+from campusmatch.settings import Settings
+
+
+class Feedback(Input):
+    state: Literal["saved", "hidden", "clear"]
+    reason: Literal["too_senior", "location", "pay", "other"] | None = None
+
+
+class Profile(Input):
+    consent: Literal[True]
+    preferences: Criteria
+
+
+def create_app(settings=None, engine=None, agent=None):
+    configure_logging()
+    settings = settings or Settings()
+    engine = engine or make_engine(settings.database_url)
+    agent = agent or (
+        OpenAIAgent(settings) if settings.agent_mode == "openai" else FixtureAgent()
+    )
+    app = FastAPI(title="CampusMatch", version="0.1.0")
+    app.state.engine = engine
+    if (
+        settings.embedding_mode == "local"
+        and local_encoder(settings.model_cache) is None
+    ):
+        logging.getLogger("campusmatch").warning("embedding_unavailable")
+
+    def owner(request, *, write=False, required=True):
+        if write:
+            protect(settings, request)
+        return find_owner(engine, settings, request, required=required, charge=write)
+
+    @app.middleware("http")
+    async def no_client_caching(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/v1/"):
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_unavailable(request, error):
+        logging.getLogger("campusmatch").error(
+            "database_error", extra={"error_type": type(error).__name__}
+        )
+        return JSONResponse(
+            {"detail": "Database temporarily unavailable"},
+            status_code=503,
+            headers={"Retry-After": "2"},
+        )
+
+    @app.get("/health/live")
+    @app.get("/v1/health/live")
+    def live():
+        return {"status": "ok"}
+
+    @app.get("/health/ready")
+    @app.get("/v1/health/ready")
+    def ready():
+        try:
+            with engine.connect() as connection:
+                revision = connection.scalar(
+                    text("SELECT version_num FROM alembic_version")
+                )
+                if revision != "0001":
+                    raise HTTPException(503, "Database migrations pending")
+                connection.execute(text("SELECT id FROM sources LIMIT 1"))
+                if connection.dialect.name == "postgresql":
+                    connection.execute(text("SELECT '[1]'::vector"))
+        except SQLAlchemyError:
+            raise HTTPException(
+                503, "Database unavailable or migrations pending"
+            ) from None
+        return {
+            "status": "ready",
+            "database": engine.dialect.name,
+            "data_mode": settings.data_mode,
+            "agent_mode": settings.agent_mode,
+            "trace": settings.trace,
+        }
+
+    @app.post("/v1/sessions", status_code=201)
+    def sessions_route(request: Request, response: Response):
+        start_session(engine, settings, request, response)
+        return {
+            "data_mode": settings.data_mode,
+            "agent_mode": settings.agent_mode,
+            "trace": settings.trace,
+        }
+
+    @app.post("/v1/conversations", status_code=201)
+    def create_conversation(request: Request):
+        session = owner(request, write=True)
+        identifier = str(uuid4())
+        with engine.begin() as connection:
+            profile = connection.scalar(
+                select(profiles.c.preferences).where(profiles.c.owner == session)
+            )
+            connection.execute(
+                insert(conversations).values(
+                    id=identifier,
+                    owner=session,
+                    version=0,
+                    state=profile or Criteria().model_dump(),
+                    created_at=epoch(),
+                )
+            )
+        return {
+            "id": identifier,
+            "state_version": 0,
+            "filter_chips": profile or Criteria().model_dump(),
+        }
+
+    @app.get("/v1/conversations/{conversation_id}")
+    def get_conversation(conversation_id: str, request: Request):
+        session = owner(request)
+        with engine.connect() as connection:
+            row = owned(connection, session, conversation_id)
+            committed = connection.execute(
+                select(turns.c.message, turns.c.response)
+                .where(
+                    turns.c.conversation_id == conversation_id,
+                    turns.c.version.is_not(None),
+                )
+                .order_by(turns.c.version)
+            ).mappings()
+            return {
+                "id": conversation_id,
+                "state_version": row["version"],
+                "filter_chips": row["state"],
+                "turns": [dict(turn) for turn in committed],
+            }
+
+    @app.post("/v1/conversations/{conversation_id}/turns")
+    def create_turn(conversation_id: str, payload: TurnRequest, request: Request):
+        return submit(
+            engine,
+            settings,
+            agent,
+            owner(request, write=True),
+            conversation_id,
+            payload,
+        )
+
+    @app.get("/v1/conversations/{conversation_id}/traces/{trace_id}")
+    def trace(conversation_id: str, trace_id: str, request: Request):
+        session = owner(request)
+        if not settings.trace or settings.data_mode != "fixture":
+            raise HTTPException(404, "Trace not available")
+        with engine.connect() as connection:
+            owned(connection, session, conversation_id)
+            data = connection.scalar(
+                select(turns.c.trace).where(
+                    turns.c.id == trace_id,
+                    turns.c.conversation_id == conversation_id,
+                    turns.c.version.is_not(None),
+                )
+            )
+        if data is None:
+            raise HTTPException(404, "Trace not found")
+        return data
+
+    @app.post("/v1/search")
+    def direct(payload: SearchRequest, request: Request):
+        session = owner(request, write=True, required=False)
+        offset = 0
+        identity = digest(
+            [
+                session,
+                settings.data_mode,
+                settings.ranker,
+                payload.criteria.model_dump(),
+            ]
+        )
+        if payload.cursor:
+            value, _, tag = payload.cursor.partition(".")
+            if (
+                not value.isdecimal()
+                or not 0 < int(value) < 100
+                or not tag.isascii()
+                or not compare_digest(
+                    tag, signature(settings, f"{identity}:{value}")[:24]
+                )
+            ):
+                raise HTTPException(422, "Invalid search cursor")
+            offset = int(value)
+        with engine.connect() as connection:
+            cards, _, warnings = search(connection, settings, session, payload.criteria)
+        end = offset + payload.limit
+        cursor = (
+            f"{end}.{signature(settings, f'{identity}:{end}')[:24]}"
+            if end < len(cards)
+            else None
+        )
+        return {
+            "cards": cards[offset:end],
+            "applied_filters": payload.criteria.model_dump(),
+            "warnings": warnings,
+            "next_cursor": cursor,
+        }
+
+    @app.get("/v1/jobs/{job_id}")
+    def details(job_id: str, request: Request):
+        session = owner(request, required=False)
+        with engine.connect() as connection:
+            result = job_details(connection, settings, session, job_id)
+        if result is None:
+            raise HTTPException(404, "Job not found")
+        return result
+
+    @app.get("/v1/me/jobs")
+    def decisions(request: Request):
+        session = owner(request)
+        with engine.connect() as connection:
+            ids = connection.scalars(
+                select(feedback.c.job_id)
+                .where(feedback.c.owner == session)
+                .order_by(feedback.c.job_id)
+            ).all()
+            cards = [
+                job_details(connection, settings, session, identifier)
+                for identifier in ids
+            ]
+        return {"cards": [card for card in cards if card]}
+
+    @app.put("/v1/me/jobs/{job_id}/feedback")
+    def record_feedback(job_id: str, payload: Feedback, request: Request):
+        session = owner(request, write=True)
+        with engine.begin() as connection:
+            if job_details(connection, settings, session, job_id) is None:
+                raise HTTPException(404, "Job not found")
+            if payload.state == "clear":
+                connection.execute(
+                    delete(feedback).where(
+                        feedback.c.job_id == job_id, feedback.c.owner == session
+                    )
+                )
+            else:
+                builder = (
+                    pg_insert
+                    if connection.dialect.name == "postgresql"
+                    else sqlite_insert
+                )
+                values = {
+                    "state": payload.state,
+                    "reason": payload.reason if payload.state == "hidden" else None,
+                }
+                connection.execute(
+                    builder(feedback)
+                    .values(owner=session, job_id=job_id, created_at=epoch(), **values)
+                    .on_conflict_do_update(
+                        index_elements=[feedback.c.owner, feedback.c.job_id],
+                        set_=values,
+                    )
+                )
+        return {"state": payload.state}
+
+    @app.put("/v1/me/profile")
+    def remember(payload: Profile, request: Request):
+        session = owner(request, write=True)
+        with engine.begin() as connection:
+            builder = (
+                pg_insert if connection.dialect.name == "postgresql" else sqlite_insert
+            )
+            values = {
+                "preferences": payload.preferences.model_dump(),
+                "consented_at": epoch(),
+            }
+            connection.execute(
+                builder(profiles)
+                .values(owner=session, **values)
+                .on_conflict_do_update(index_elements=[profiles.c.owner], set_=values)
+            )
+        return {"saved": True}
+
+    @app.delete("/v1/me", status_code=204)
+    def forget(request: Request, response: Response):
+        session = owner(request, write=True)
+        with engine.begin() as connection:
+            connection.execute(delete(sessions).where(sessions.c.id == session))
+        response.delete_cookie(
+            COOKIE,
+            path="/",
+            secure=settings.secure_cookie,
+            httponly=True,
+            samesite="lax",
+        )
+
+    return app

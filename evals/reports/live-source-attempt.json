@@ -1,0 +1,16 @@
+{
+  "mode": "live-provider",
+  "provider": "greenhouse",
+  "board": "razorpay",
+  "attempted_on": "2026-11-23",
+  "complete": false,
+  "status": "network_unavailable",
+  "adapter_error": "ConnectError",
+  "public_endpoint_probe": "DNS resolution unavailable",
+  "postings": null,
+  "open_internships": null,
+  "known_pay": null,
+  "known_amount": null,
+  "known_graduation": null,
+  "known_location": null
+}

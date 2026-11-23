@@ -1,0 +1,16 @@
+.env
+.venv/
+.state/
+__pycache__/
+.pytest_cache/
+web/node_modules/
+web/.next/
+web/playwright-report/
+web/test-results/
+*.tsbuildinfo
+web/out/
+evals/reports/runs/
+web/next-env.d.ts
+evals/reports/human-reviewed.*
+
+.ruff_cache/

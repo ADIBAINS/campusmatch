@@ -1,0 +1,191 @@
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+import sys
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
+
+from campusmatch.db.core import make_engine
+from campusmatch.db.schema import jobs
+from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
+from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
+from campusmatch.ingest.worker import embed_once, replay, work
+from campusmatch.search.contracts import Criteria
+from campusmatch.search.encoder import SentenceEncoder, local_encoder
+from campusmatch.search.repository import eligible, keyword_query
+from campusmatch.search.reranker import CrossReranker, MODEL_KEY as CROSS_MODEL
+from campusmatch.logging import configure_logging
+from campusmatch.settings import (
+    DIMENSIONS,
+    EMBEDDING_MODEL,
+    EMBEDDING_REVISION,
+    ROOT,
+    Settings,
+)
+
+
+def migrate(engine, target="head"):
+    config = Config(str(ROOT / "alembic.ini"))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, target)
+
+
+def explain(engine, settings, output):
+    criteria = Criteria.model_validate(
+        {
+            "query": "backend",
+            "role": "backend",
+            "graduation_year": 2028,
+            "pay_policy": "confirmed_paid",
+            "locations": [
+                {"mode": "office", "city": "Delhi NCR"},
+                {"mode": "remote", "country": "IN"},
+            ],
+        }
+    )
+    with engine.connect() as connection:
+        dialect = connection.dialect.name
+        prefix = (
+            "EXPLAIN (ANALYZE, BUFFERS) "
+            if dialect == "postgresql"
+            else "EXPLAIN QUERY PLAN "
+        )
+        compiled = keyword_query(
+            eligible(settings, None, criteria), criteria, dialect
+        ).compile(
+            dialect=connection.dialect,
+            compile_kwargs={"render_postcompile": True},
+        )
+        parameters = (
+            tuple(compiled.params[k] for k in compiled.positiontup)
+            if compiled.positiontup
+            else compiled.params
+        )
+        rows = connection.exec_driver_sql(prefix + str(compiled), parameters).all()
+        count = connection.scalar(select(func.count()).select_from(jobs))
+    plan = "\n".join(
+        str(row[0]) if dialect == "postgresql" else str(row[-1]) for row in rows
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
+        f"# {dialect} search query plan\n\n"
+        f"Corpus rows in database {count}. Data mode `{settings.data_mode}`.\n\n"
+        f"```json\n{criteria.model_dump_json(indent=2)}\n```\n\n```text\n{plan}\n```\n"
+    )
+    print(output)
+
+
+def main():
+    parser = ArgumentParser(description="CampusMatch service commands")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in (
+        "migrate",
+        "seed",
+        "close-fixture-e",
+        "fetch-model",
+        "fetch-cross-encoder",
+    ):
+        sub.add_parser(name)
+    run = sub.add_parser("sync")
+    run.add_argument("board")
+    run.add_argument("--output", type=Path)
+    retry = sub.add_parser("replay")
+    retry.add_argument("job")
+    retry.add_argument("--reason", required=True)
+    worker = sub.add_parser("worker")
+    worker.add_argument("--once", action="store_true")
+    optional = sub.add_parser("explain")
+    optional.add_argument("--output", type=Path, required=True)
+    sub.add_parser("embed")
+    args = parser.parse_args()
+    settings = Settings()
+    configure_logging()
+    if args.command == "fetch-cross-encoder":
+        try:
+            CrossReranker(settings.model_cache, fetch=True)
+            print(json.dumps({"model": CROSS_MODEL, "cache": settings.model_cache}))
+        except (ImportError, OSError, RuntimeError, ValueError) as error:
+            sys.exit(
+                f"Cross-encoder setup failed ({type(error).__name__}). Install backend/requirements-models.txt and enable model download."
+            )
+        return
+    if args.command == "fetch-model":
+        try:
+            encoder = SentenceEncoder(settings.model_cache, fetch=True)
+            print(
+                json.dumps(
+                    {
+                        "model": EMBEDDING_MODEL,
+                        "revision": EMBEDDING_REVISION,
+                        "dimensions": len(encoder.encode("CampusMatch")),
+                        "cache": settings.model_cache,
+                    }
+                )
+            )
+        except (ImportError, OSError, RuntimeError, ValueError) as error:
+            sys.exit(
+                f"Model setup failed ({type(error).__name__}). Install backend/requirements-models.txt and enable model download."
+            )
+        return
+    engine = make_engine(settings.database_url)
+    try:
+        if args.command == "migrate":
+            migrate(engine)
+        elif args.command == "seed":
+            if settings.data_mode != "fixture":
+                sys.exit("Fixture seed requires DATA_MODE=fixture.")
+            seed(engine)
+            with engine.connect() as connection:
+                count = connection.scalar(
+                    select(func.count())
+                    .select_from(jobs)
+                    .where(jobs.c.source_id == FIXTURE_SOURCE)
+                )
+            print(f"Fixture postings {count}")
+        elif args.command == "close-fixture-e":
+            if settings.data_mode != "fixture":
+                sys.exit("Fixture closure requires DATA_MODE=fixture.")
+            close_fixture_e(engine)
+            print("Fixture posting E closed")
+        elif args.command == "sync":
+            report = run_sync(engine, settings, args.board)
+            output = json.dumps(report, indent=2)
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(output + "\n")
+            print(output)
+        elif args.command == "replay":
+            count = replay(engine, args.job, args.reason)
+            print(f"Requeued {count} tasks")
+            if not count:
+                sys.exit(1)
+        elif args.command == "worker":
+            work(engine, settings, once=args.once)
+        elif args.command == "embed":
+            encoder = local_encoder(settings.model_cache)
+            if encoder is None:
+                sys.exit(
+                    "Local embedding model unavailable. Run make fetch-model first."
+                )
+            count = 0
+            while embed_once(engine, encoder):
+                count += 1
+            print(f"Processed {count} embedding tasks with {DIMENSIONS} dimensions")
+        elif args.command == "explain":
+            explain(engine, settings, args.output)
+    except (SQLAlchemyError, SourceReadError, SyncBusy, ValueError) as error:
+        if isinstance(error, SQLAlchemyError):
+            sys.exit(
+                "Database command failed. Check database access, pgvector, and migrations."
+            )
+        sys.exit(str(error))
+    finally:
+        engine.dispose()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,469 @@
+from contextlib import contextmanager
+from dataclasses import dataclass
+from html import unescape
+from html.parser import HTMLParser
+import logging
+import re
+from time import monotonic
+from threading import Lock
+from urllib.parse import urljoin, urlsplit
+from uuid import uuid4
+
+import httpx2
+from sqlalchemy import insert, select, text, update
+
+from campusmatch.db.core import epoch
+from campusmatch.db.schema import jobs, sources, sync_runs
+from campusmatch.ingest.store import upsert_job
+from campusmatch.search.contracts import CITY_ALIASES, role_family, skill_id
+from campusmatch.search.repository import safe_url
+
+BASE = "https://boards-api.greenhouse.io/v1/boards"
+TOKEN = re.compile(r"[a-zA-Z0-9_-]{1,70}")
+MAX_PAGES = 100
+MAX_POSTINGS = 50_000
+logger = logging.getLogger("campusmatch.ingest")
+fallback_lock = Lock()
+
+
+class SourceReadError(Exception):
+    pass
+
+
+class SyncBusy(Exception):
+    pass
+
+
+class PlainText(HTMLParser):
+    block = {
+        "p",
+        "div",
+        "li",
+        "br",
+        "tr",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "ul",
+        "ol",
+        "section",
+    }
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.suppressed = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style"}:
+            self.suppressed += 1
+        elif tag in self.block:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style"} and self.suppressed:
+            self.suppressed -= 1
+        elif tag in self.block:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.suppressed:
+            self.parts.append(data)
+
+
+def normalize_html(value):
+    parser = PlainText()
+    parser.feed(unescape(value))
+    parser.close()
+    return "\n".join(
+        line
+        for line in (
+            " ".join(part.split()) for part in "".join(parser.parts).splitlines()
+        )
+        if line
+    )
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    board: str
+    jobs: list[dict]
+
+
+class Greenhouse:
+    def __init__(self, settings, client=None):
+        self.settings = settings
+        self.client = client or httpx2.Client(trust_env=False, follow_redirects=False)
+
+    def fetch(self, board):
+        if board not in self.settings.boards or not TOKEN.fullmatch(board):
+            raise SourceReadError("Board is outside GREENHOUSE_BOARDS")
+        endpoint = f"{BASE}/{board}/jobs"
+        url = f"{endpoint}?content=true"
+        seen_urls, items = set(), {}
+        deadline = monotonic() + self.settings.source_timeout
+        expected = None
+        try:
+            while url:
+                parsed, original = urlsplit(url), urlsplit(endpoint)
+                if (
+                    (parsed.scheme, parsed.netloc, parsed.path)
+                    != (original.scheme, original.netloc, original.path)
+                    or url in seen_urls
+                    or len(seen_urls) >= MAX_PAGES
+                ):
+                    raise SourceReadError(
+                        "Source pagination outside the board endpoint or cyclic"
+                    )
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise SourceReadError("Greenhouse snapshot timed out")
+                seen_urls.add(url)
+                response = self.client.get(url, timeout=httpx2.Timeout(remaining))
+                response.raise_for_status()
+                body = response.json()
+                page = body["jobs"]
+                if not isinstance(page, list):
+                    raise ValueError("jobs must be a list")
+                total = body.get("meta", {}).get("total")
+                if isinstance(total, int) and not isinstance(total, bool):
+                    if not 0 <= total <= MAX_POSTINGS or (
+                        expected is not None and total != expected
+                    ):
+                        raise SourceReadError("Source total changed during pagination")
+                    expected = total
+                for job in page:
+                    external = job["id"]
+                    if (
+                        not isinstance(external, int)
+                        or isinstance(external, bool)
+                        or external < 0
+                        or external in items
+                        or len(items) >= MAX_POSTINGS
+                    ):
+                        raise SourceReadError("Duplicate or invalid source identity")
+                    items[external] = job
+                more = response.links.get("next", {}).get("url") or body.get(
+                    "meta", {}
+                ).get("next")
+                url = urljoin(url, more) if more else None
+            if expected is not None and len(items) != expected:
+                raise SourceReadError("Partial source snapshot")
+            return Snapshot(
+                board, [normalize_job(board, job) for job in items.values()]
+            )
+        except (
+            httpx2.HTTPError,
+            KeyError,
+            TypeError,
+            ValueError,
+            AttributeError,
+            OSError,
+        ) as error:
+            raise SourceReadError(
+                f"Greenhouse read failed ({type(error).__name__})"
+            ) from error
+
+
+FLAGS = re.I
+INTERN = re.compile(r"\b(intern|internship|co-op)\b", FLAGS)
+PAID = re.compile(
+    r"\b(?:paid internship|this internship is paid|paid intern position)\b", FLAGS
+)
+UNPAID = re.compile(r"\b(?:unpaid internship|this internship is unpaid)\b", FLAGS)
+AMOUNT = re.compile(
+    r"(?P<currency>INR|₹|USD|EUR|GBP)\s*(?P<min>\d[\d,]*(?:\.\d+)?)(?P<min_k>\s*k\b)?"
+    r"(?:\s*(?:–|—|-|to)\s*(?:INR|₹|USD|EUR|GBP)?\s*(?P<max>\d[\d,]*(?:\.\d+)?)(?P<max_k>\s*k\b)?)?"
+    r"\s*(?:per\s+|/\s*|a\s+)(?P<period>month|year|week|hour)\b",
+    FLAGS,
+)
+YEAR_PATTERN = r"(?:20\d{2})(?:\s*(?:,|and|or|&)\s*(?:20\d{2}))*"
+YEARS = re.compile(
+    rf"\b(?:students|applicants|candidates) graduating in (?P<years>{YEAR_PATTERN})\s+(?:can apply|are eligible|may apply)\b"
+    rf"|\b(?:open to|only) (?:the )?(?:class|batch) of (?P<batch>{YEAR_PATTERN})\b",
+    FLAGS,
+)
+DENIED = re.compile(
+    rf"\b(?:students|applicants|candidates) graduating in (?P<years>{YEAR_PATTERN})\s+(?:are not eligible|cannot apply)\b",
+    FLAGS,
+)
+TECH = re.compile(
+    r"(?<![\w.+#])(?:golang|go(?=\b(?: language| services| programming| code| and|,|\/))|postgresql|postgres|sql|python|typescript|javascript|java|react|rust|c\+\+|c#|\.net|node\.js)(?![\w.+#])",
+    FLAGS,
+)
+REMOTE = {
+    "IN": re.compile(
+        r"\b(?:remote\s*[:·–(-]?\s*(?:(?:within|from|in)\s+)?India\b|India\s*[-,·(]\s*remote\b|work remotely (?:within|from anywhere in) India\b)",
+        FLAGS,
+    ),
+    "US": re.compile(
+        r"\b(?:remote\s*[:·–(-]?\s*(?:(?:within|from|in)\s+)?(?:US|USA|United States)\b|(?:US|USA|United States)\s*[-,·(]\s*remote\b)",
+        FLAGS,
+    ),
+    "WORLD": re.compile(
+        r"\b(?:remote\s*[:·–(-]?\s*(?:worldwide|globally)\b|worldwide remote\b|work remotely from anywhere in the world\b)",
+        FLAGS,
+    ),
+}
+OFFICE = re.compile(
+    r"\b(?:at|from|in|based (?:at|in)) (?:our |the )?(?P<city>New Delhi|Delhi|Gurgaon|Gurugram|Noida|Greater Noida|Ghaziabad|Faridabad|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai)(?:, India)? office\b",
+    FLAGS,
+)
+ADVANCED = re.compile(r"\b(?:senior|advanced|lead)\b", FLAGS)
+
+
+def normalize_job(board, item):
+    identifier = str(item["id"])
+    title = " ".join(item["title"].split())
+    raw_location = " ".join((item.get("location") or {}).get("name", "").split())
+    body = normalize_html(item.get("content") or "")
+    canonical = "\n".join(part for part in (title, raw_location, body) if part)
+    link = safe_url(item["absolute_url"])
+    if not title or not link:
+        raise ValueError("Posting lacks a safe canonical URL or title")
+    company = " ".join((item.get("company_name") or board).split())
+    quotes = {}
+    places = []
+    for country, regex in REMOTE.items():
+        match = regex.search(raw_location) or regex.search(body)
+        if match:
+            places.append(("remote", country))
+            quotes.setdefault("location", []).append(match[0])
+    for match in OFFICE.finditer(body):
+        places.append(("office", CITY_ALIASES[match["city"].casefold()]))
+        quotes.setdefault("location", []).append(match[0])
+    if raw_location and "remote" not in raw_location.casefold():
+        primary = raw_location.split(",")[0].casefold()
+        if primary in CITY_ALIASES:
+            places.append(("office", CITY_ALIASES[primary]))
+            quotes.setdefault("location", []).append(raw_location)
+
+    amount = AMOUNT.search(body)
+    paid, unpaid = PAID.search(body), UNPAID.search(body)
+    pay_status, compensation = "unknown", {}
+    if unpaid and not (paid or amount):
+        pay_status, quotes["pay"] = "unpaid", unpaid[0]
+    elif (
+        (paid or amount)
+        and not unpaid
+        and not re.search(r"\bnot (?:a )?paid internship\b", body, FLAGS)
+    ):
+        pay_status, quotes["pay"] = "paid", (amount or paid)[0]
+        if amount:
+            minimum = float(amount["min"].replace(",", "")) * (
+                1000 if amount["min_k"] else 1
+            )
+            maximum = float((amount["max"] or amount["min"]).replace(",", "")) * (
+                1000
+                if amount["max_k"] or (not amount["max"] and amount["min_k"])
+                else 1
+            )
+            if 0 < minimum <= maximum <= 100_000_000:
+                compensation = {
+                    "pay_min": int(minimum),
+                    "pay_max": int(maximum),
+                    "period": amount["period"].lower(),
+                    "currency": "INR"
+                    if amount["currency"] == "₹"
+                    else amount["currency"].upper(),
+                }
+
+    accepts = list(YEARS.finditer(body))
+    rejects = list(DENIED.finditer(body))
+
+    def mentioned(matches):
+        return {
+            int(year)
+            for match in matches
+            for year in re.findall(r"\b20\d{2}\b", match[0])
+        }
+
+    accepted, denied = mentioned(accepts), mentioned(rejects)
+    if accepted & denied:
+        accepts, rejects, accepted, denied = [], [], set(), set()
+    if accepts or rejects:
+        quotes["eligibility"] = [match[0] for match in accepts + rejects]
+    tech = list(TECH.finditer(canonical))
+    if tech:
+        quotes["skills"] = list(dict.fromkeys(match[0] for match in tech))[:20]
+    return {
+        "id": f"gh:{board}:{identifier}",
+        "external_id": identifier,
+        "title": title,
+        "company": company,
+        "url": link,
+        "text": canonical,
+        "role": role_family(title) or "other",
+        "job_type": "internship" if INTERN.search(title) else "other",
+        "closed": item.get("closed") is True or item.get("status") == "closed",
+        "seniority": "advanced"
+        if ADVANCED.search(title)
+        else "intern"
+        if INTERN.search(title)
+        else "unknown",
+        "locations": sorted(set(places)),
+        "pay_status": pay_status,
+        **compensation,
+        "years": sorted(accepted),
+        "denied_years": sorted(denied),
+        "skills": sorted({skill_id(match[0]) for match in tech}),
+        "evidence": quotes,
+        "source_reference": {
+            "url": link,
+            "board": board,
+            "id": identifier,
+            "updated_at": item.get("updated_at"),
+            "endpoint": f"{BASE}/{board}/jobs/{identifier}",
+        },
+    }
+
+
+@contextmanager
+def board_lock(engine, board):
+    if engine.dialect.name != "postgresql":
+        if not fallback_lock.acquire(blocking=False):
+            raise SyncBusy("Fixture sync test already running")
+        try:
+            yield
+        finally:
+            fallback_lock.release()
+        return
+    query = "SELECT pg_try_advisory_lock(hashtextextended(:board, 0))"
+    with engine.connect() as connection:
+        key = {"board": f"campusmatch:greenhouse:{board}"}
+        acquired = connection.scalar(text(query), key)
+        connection.commit()
+        if not acquired:
+            raise SyncBusy(f"Sync already running for {board}")
+        try:
+            yield
+        finally:
+            connection.execute(
+                text("SELECT pg_advisory_unlock(hashtextextended(:board, 0))"), key
+            )
+            connection.commit()
+
+
+def run_sync(engine, settings, board, *, provider=None, now=None, nightly=False):
+    if board not in settings.boards or not TOKEN.fullmatch(board):
+        raise SourceReadError("Board is outside GREENHOUSE_BOARDS")
+    provider = provider or Greenhouse(settings)
+    start = epoch() if now is None else now
+    source = f"gh:{board}"
+    run = uuid4().hex
+    with board_lock(engine, board):
+        with engine.begin() as connection:
+            current = (
+                connection.execute(select(sources).where(sources.c.id == source))
+                .mappings()
+                .one_or_none()
+            )
+            if current and not current["enabled"]:
+                raise SourceReadError("Source is disabled")
+            if (
+                nightly
+                and current
+                and current["last_complete_at"] is not None
+                and current["last_complete_at"] // 86400 == start // 86400
+            ):
+                return None
+            if not current:
+                connection.execute(
+                    insert(sources).values(
+                        id=source,
+                        provider="greenhouse",
+                        board=board,
+                        mode="live",
+                        created_at=start,
+                    )
+                )
+            connection.execute(
+                update(sync_runs)
+                .where(
+                    sync_runs.c.source_id == source, sync_runs.c.outcome == "running"
+                )
+                .values(outcome="abandoned", finished_at=start, error="interrupted")
+            )
+            connection.execute(
+                insert(sync_runs).values(
+                    id=run, source_id=source, started_at=start, outcome="running"
+                )
+            )
+        try:
+            snapshot = provider.fetch(board)
+            if snapshot.board != board:
+                raise SourceReadError("Snapshot source identity differs")
+            finished = epoch() if now is None else now
+            with engine.begin() as connection:
+                seen = []
+                for posting in snapshot.jobs:
+                    upsert_job(connection, source, posting, finished)
+                    seen.append(posting["id"])
+                connection.execute(
+                    update(jobs)
+                    .where(
+                        jobs.c.source_id == source,
+                        jobs.c.active.is_(True),
+                        jobs.c.id.not_in(seen),
+                    )
+                    .values(misses=jobs.c.misses + 1, active=jobs.c.misses < 1)
+                )
+                connection.execute(
+                    update(sources)
+                    .where(sources.c.id == source)
+                    .values(last_complete_at=finished)
+                )
+                connection.execute(
+                    update(sync_runs)
+                    .where(sync_runs.c.id == run)
+                    .values(
+                        complete=True,
+                        outcome="success",
+                        count=len(seen),
+                        finished_at=finished,
+                    )
+                )
+        except Exception as error:
+            with engine.begin() as connection:
+                connection.execute(
+                    update(sync_runs)
+                    .where(sync_runs.c.id == run)
+                    .values(
+                        outcome="failed",
+                        finished_at=epoch() if now is None else now,
+                        error=type(error).__name__,
+                    )
+                )
+            logger.warning(
+                "sync_failed",
+                extra={
+                    "trace_id": run,
+                    "source_id": source,
+                    "error_type": type(error).__name__,
+                },
+            )
+            raise
+        interns = [
+            posting
+            for posting in snapshot.jobs
+            if posting["job_type"] == "internship" and not posting["closed"]
+        ]
+        report = {
+            "mode": "live-provider",
+            "board": board,
+            "run": run,
+            "postings": len(seen),
+            "open_internships": len(interns),
+            "known_pay": sum(p["pay_status"] != "unknown" for p in interns),
+            "known_amount": sum("pay_min" in p for p in interns),
+            "known_graduation": sum(
+                bool(p["years"] or p["denied_years"]) for p in interns
+            ),
+            "known_location": sum(bool(p["locations"]) for p in interns),
+        }
+        logger.info(
+            "sync_completed",
+            extra={"trace_id": run, "source_id": source, "result_count": len(seen)},
+        )
+        return report

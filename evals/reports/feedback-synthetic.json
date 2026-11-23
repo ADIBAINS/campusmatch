@@ -1,0 +1,384 @@
+{
+  "metadata": {
+    "run_id": "df3d2c9d-9bc7-4a28-9e72-00385f59a138",
+    "time": "2026-11-23T18:16:30.684888+00:00",
+    "commit": null,
+    "code_hash": "24b294cdf12291c5b30c38abffaacdbc6b0d3dfef9047ecce0f254f538a02e34",
+    "prompt_hash": "4b983c10d011c0d335342b1626e6af8837cb4e426a9fff4a92641e452bd53ad4",
+    "corpus": "campusmatch-v1",
+    "corpus_hash": "c164e75da56908ff1118937314813a0903351439c8d8b7172b01eea3dd896a36",
+    "model_revision": "fixture-hash-v1",
+    "seed": 12345,
+    "mode": "synthetic-feedback",
+    "database": "sqlite",
+    "hardware": {
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12450HX",
+      "logical_cpus_visible": 12,
+      "os": "Linux-7.2.15-4-omarchy-x86_64-with-glibc2.44",
+      "python": "3.12.13"
+    },
+    "configuration": {
+      "ranker": "personalized",
+      "fusion_weight": 0.85,
+      "rrf_k": 60,
+      "branch_candidates": 50,
+      "freshness_hours": 48,
+      "reason_rerank": false,
+      "agent_mode": "fixture",
+      "reason_bonus": 0.08,
+      "criteria": "identical across variants"
+    }
+  },
+  "summary": {
+    "explicit": {
+      "ndcg_at_5": 0.7426182309654866,
+      "latency_ms": {
+        "n": 4,
+        "p50": 6.784,
+        "p95": 13.407
+      }
+    },
+    "reason": {
+      "ndcg_at_5": 0.86392734644823,
+      "latency_ms": {
+        "n": 4,
+        "p50": 5.219,
+        "p95": 7.423
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": "mentored-api",
+      "judgments": {
+        "B": 1,
+        "S14": 0,
+        "S15": 2
+      },
+      "variants": {
+        "explicit": {
+          "ids": [
+            "S14",
+            "S15",
+            "B",
+            "S11"
+          ],
+          "ndcg_at_5": 0.6590018048024133,
+          "latency_ms": 13.406506001047092,
+          "ranking": {
+            "S14": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 1.0
+            },
+            "S15": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.9862903225806451
+            },
+            "B": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.8980158730158729
+            },
+            "S11": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.81015625
+            }
+          }
+        },
+        "reason": {
+          "ids": [
+            "S15",
+            "B",
+            "S14",
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "latency_ms": 5.8968579996871995,
+          "ranking": {
+            "S14": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.92
+            },
+            "S15": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 1.066290322580645
+            },
+            "B": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.9780158730158729
+            },
+            "S11": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.89015625
+            }
+          }
+        }
+      },
+      "delta_ndcg_at_5": 0.3409981951975867
+    },
+    {
+      "case": "first-go-internship",
+      "judgments": {
+        "B": 1,
+        "S14": 0,
+        "S15": 2
+      },
+      "variants": {
+        "explicit": {
+          "ids": [
+            "S14",
+            "S15",
+            "B",
+            "S11"
+          ],
+          "ndcg_at_5": 0.6590018048024133,
+          "latency_ms": 9.159942999758641,
+          "ranking": {
+            "S14": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 1.0
+            },
+            "S15": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 1.0
+            },
+            "B": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.9797070589753516
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 4,
+              "fusion_score": 0.015625,
+              "final_score": 0.4083714430894308
+            }
+          }
+        },
+        "reason": {
+          "ids": [
+            "S15",
+            "B",
+            "S14",
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "latency_ms": 5.123130000356468,
+          "ranking": {
+            "S14": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.92
+            },
+            "S15": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 1.08
+            },
+            "B": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 1.0597070589753517
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 4,
+              "fusion_score": 0.015625,
+              "final_score": 0.4883714430894308
+            }
+          }
+        }
+      },
+      "delta_ndcg_at_5": 0.3409981951975867
+    },
+    {
+      "case": "junior-remote-api",
+      "judgments": {
+        "B": 1,
+        "S14": 0,
+        "S15": 2
+      },
+      "variants": {
+        "explicit": {
+          "ids": [
+            "B",
+            "S14",
+            "S15",
+            "S11"
+          ],
+          "ndcg_at_5": 0.6885288809404666,
+          "latency_ms": 5.827213999509695,
+          "ranking": {
+            "B": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 1.0
+            },
+            "S14": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 1.0
+            },
+            "S15": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.9797070589753516
+            },
+            "S11": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.8167428861788616
+            }
+          }
+        },
+        "reason": {
+          "ids": [
+            "B",
+            "S15",
+            "S14",
+            "S11"
+          ],
+          "ndcg_at_5": 0.7967075809905066,
+          "latency_ms": 7.423318000292056,
+          "ranking": {
+            "B": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 1.08
+            },
+            "S14": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.92
+            },
+            "S15": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 1.0597070589753517
+            },
+            "S11": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.8967428861788616
+            }
+          }
+        }
+      },
+      "delta_ndcg_at_5": 0.10817870005004004
+    },
+    {
+      "case": "advanced-task-preference",
+      "judgments": {
+        "B": 1,
+        "S14": 2,
+        "S15": 0
+      },
+      "variants": {
+        "explicit": {
+          "ids": [
+            "S14",
+            "S15",
+            "B",
+            "S11"
+          ],
+          "ndcg_at_5": 0.9639404333166532,
+          "latency_ms": 6.783961998735322,
+          "ranking": {
+            "S14": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 1.0
+            },
+            "B": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.8362903225806451
+            },
+            "S15": {
+              "keyword_rank": null,
+              "vector_rank": 3,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.9730158730158729
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 4,
+              "fusion_score": 0.015625,
+              "final_score": 0.81015625
+            }
+          }
+        },
+        "reason": {
+          "ids": [
+            "S15",
+            "S14",
+            "B",
+            "S11"
+          ],
+          "ndcg_at_5": 0.6590018048024133,
+          "latency_ms": 5.219283000769792,
+          "ranking": {
+            "S14": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.92
+            },
+            "B": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.916290322580645
+            },
+            "S15": {
+              "keyword_rank": null,
+              "vector_rank": 3,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 1.053015873015873
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 4,
+              "fusion_score": 0.015625,
+              "final_score": 0.89015625
+            }
+          }
+        }
+      },
+      "delta_ndcg_at_5": -0.3049386285142399
+    }
+  ]
+}

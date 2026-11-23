@@ -1,0 +1,6 @@
+[
+  {"id":"mentored-api","query":"backend api","prefer":["go","sql"],"grades":{"B":1,"S14":0,"S15":2}},
+  {"id":"first-go-internship","query":"go backend internship","prefer":["go"],"grades":{"B":1,"S14":0,"S15":2}},
+  {"id":"junior-remote-api","query":"api","prefer":["go"],"grades":{"B":1,"S14":0,"S15":2}},
+  {"id":"advanced-task-preference","query":"api reliability","prefer":["sql"],"grades":{"B":1,"S14":2,"S15":0}}
+]

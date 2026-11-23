@@ -1,0 +1,128 @@
+"use client";
+import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { ArrowUpRight, Bookmark, CalendarCheck, Check, CircleHelp, Eye, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
+import { type Card, type Criteria, type MinimumPay, fieldLabel, placeName, verified } from "./types";
+
+export function Dialog({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return <dialog ref={ref} className={wide ? "dialog wide" : "dialog"} aria-label={title} onCancel={(event) => { event.preventDefault(); close(); }}>
+    <div className="dialog-head"><h2>{title}</h2><button className="icon-button" type="button" onClick={close} aria-label="Close dialog"><X size={19}/></button></div>
+    {children}
+  </dialog>;
+}
+
+export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, compared, busy }: {
+  card: Card; number: number; onEvidence: () => void; onSave: () => void; onHide: () => void;
+  onCompare: () => void; compared: boolean; busy: boolean;
+}) {
+  const initials = card.company.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
+  const quote = card.evidence.find((span) => span.field === "eligibility") ?? card.evidence.find((span) => span.field === "location");
+  const saved = card.feedback === "saved";
+  const hidden = card.feedback === "hidden";
+  return <article className="job-card" aria-label={card.title}>
+    <div className="job-top">
+      <div className={`monogram mark-${(number - 1) % 4}`} aria-hidden>{initials}</div>
+      <div className="job-heading"><h3>{card.title}</h3><p>{card.company} · {card.source_mode === "fixture" ? "Demo listing" : "Employer listing"}</p></div>
+      <button className={`icon-button save ${saved ? "selected" : ""}`} title={saved ? "Remove bookmark" : "Save internship"}
+        aria-label={saved ? "Remove bookmark" : "Save internship"} aria-pressed={saved} onClick={onSave}
+        disabled={busy || hidden}><Bookmark size={19} fill={saved ? "currentColor" : "none"}/></button>
+    </div>
+    <div className="facts">
+      <span className="fact"><MapPin size={14}/>{card.locations.map(placeName).join(" · ") || "Location unspecified"}</span>
+      <span className={`fact ${card.pay_status === "paid" ? "paid" : "uncertain"}`}>{card.pay}</span>
+      {hidden && <span className="fact uncertain">Hidden</span>}
+      {card.status !== "open" && <span className="fact uncertain">{card.status === "closed" ? "Closed" : "Verification overdue"}</span>}
+    </div>
+    <div className="eligibility">{card.unknowns.includes("eligibility") ? <CircleHelp size={15}/> : <CalendarCheck size={15}/>} {card.eligibility}</div>
+    {quote && <p className="job-evidence">“{quote.quote}”</p>}
+    <div className="job-footer">
+      <button className="text-button" onClick={onEvidence}><Eye size={16}/> View evidence</button>
+      <div className="job-actions">
+        <button className={`icon-button ${compared ? "selected" : ""}`} aria-pressed={compared} onClick={onCompare} aria-label={compared ? "Remove from comparison" : "Add to comparison"} title="Compare"><GitCompareArrows size={17}/></button>
+        <button className="icon-button" onClick={onHide} disabled={busy} aria-label={hidden ? "Unhide internship" : "Hide internship"} title={hidden ? "Unhide" : "Hide"}><EyeOff size={17}/></button>
+      </div>
+      <span className="verification">Verified {verified(card.last_verified)}</span>
+    </div>
+  </article>;
+}
+
+export function Evidence({ card, close }: { card: Card; close: () => void }) {
+  return <Dialog title="Employer evidence" close={close}>
+    <div className="detail-title"><h3>{card.title}</h3><p>{card.company} · Revision {card.revision} · {card.status === "open" ? "Open" : card.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
+    {card.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>{fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
+    {card.unknowns.length > 0 && <p className="muted">Unspecified in the listing · {card.unknowns.map((item) => item.replace("_", " ")).join(", ")}</p>}
+    <div className="detail-footer"><span>Last verified {verified(card.last_verified)}</span>
+      {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">Employer listing <ArrowUpRight size={16}/></a>}
+    </div>
+  </Dialog>;
+}
+
+export function Compare({ cards, fields, close }: { cards: Card[]; fields: string[]; close: () => void }) {
+  function value(card: Card, field: string) {
+    if (field === "pay") return card.pay;
+    if (field === "eligibility") return card.eligibility;
+    if (field === "location") return card.locations.map(placeName).join(", ") || "Unspecified";
+    return card.skills.join(", ") || "Unspecified";
+  }
+  return <Dialog title="Compare internships" close={close} wide>
+    <div className="comparison">
+      {cards.map((card) => <section key={card.id}><h3>{card.title}</h3><p className="muted">{card.company} · {card.status}</p>
+        <dl>{fields.map((field) => <div key={field}><dt>{fieldLabel[field]}</dt><dd>{value(card, field)}
+          {card.evidence.filter((span) => span.field === field).map((span) => <p className="muted" key={span.start}>“{span.quote}”</p>)}</dd></div>)}</dl>
+      </section>)}
+    </div>
+  </Dialog>;
+}
+
+function split(value: FormDataEntryValue | null) {
+  return String(value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+}
+
+export function Filters({ criteria, apply, remember, close }: {
+  criteria: Criteria; apply: (criteria: Criteria) => void; remember: (criteria: Criteria) => void; close: () => void;
+}) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const locations: Criteria["locations"] = split(data.get("cities")).map((city) => ({ mode: "office", city }));
+    for (const country of data.getAll("remote")) locations.push({ mode: "remote", country: String(country) });
+    const amount = Number(data.get("minimum"));
+    const result: Criteria = {
+      query: String(data.get("query") ?? ""), role: String(data.get("role") || "") || null,
+      locations, graduation_year: Number(data.get("year")) || null, explicit_eligibility: data.has("explicit"),
+      pay_policy: data.get("pay") as Criteria["pay_policy"],
+      minimum_pay: amount ? { amount, currency: data.get("currency") as MinimumPay["currency"], period: data.get("period") as MinimumPay["period"] } : null,
+      preferred_skills: split(data.get("preferred")), required_skills: split(data.get("required")),
+    };
+    (button?.value === "remember" ? remember : apply)(result);
+  }
+  const countries = criteria.locations.flatMap((item) => item.mode === "remote" ? [item.country] : []);
+  return <Dialog title="Edit search filters" close={close}>
+    <form className="filter-form" onSubmit={submit}>
+      <label>Keywords<input name="query" defaultValue={criteria.query} placeholder="API, Python, observability…" maxLength={200}/></label>
+      <label>Role<select name="role" defaultValue={criteria.role ?? ""}>
+        <option value="">Any engineering role</option>{["backend", "frontend", "data", "mobile", "security", "fullstack", "other"].map((role) => <option key={role}>{role}</option>)}
+      </select></label>
+      <label>Office cities<input name="cities" defaultValue={criteria.locations.flatMap((item) => item.mode === "office" ? [item.city] : []).join(", ")} placeholder="Delhi NCR, Bengaluru…"/></label>
+      <fieldset><legend>Remote locations</legend>
+        {[["IN", "India"], ["US", "US"], ["WORLD", "Worldwide"]].map(([country, label]) => <label className="checkbox" key={country}><input type="checkbox" name="remote" value={country} defaultChecked={countries.includes(country)}/>{label}</label>)}
+      </fieldset>
+      <label>Graduation year<input name="year" type="number" min={2000} max={2100} defaultValue={criteria.graduation_year ?? ""} placeholder="2028"/></label>
+      <label className="checkbox"><input name="explicit" type="checkbox" defaultChecked={criteria.explicit_eligibility}/> Require explicit employer acceptance</label>
+      <label>Pay<select name="pay" defaultValue={criteria.pay_policy}><option value="any">Any pay status</option><option value="confirmed_paid">Confirmed paid</option><option value="unpaid">Unpaid</option></select></label>
+      <fieldset className="pay-input"><legend>Minimum pay</legend>
+        <input name="minimum" type="number" min={1} max={100000000} aria-label="Minimum amount" defaultValue={criteria.minimum_pay?.amount ?? ""} placeholder="Amount"/>
+        <select name="currency" aria-label="Currency" defaultValue={criteria.minimum_pay?.currency ?? "INR"}>{["INR", "USD", "EUR", "GBP"].map((item) => <option key={item}>{item}</option>)}</select>
+        <select name="period" aria-label="Pay period" defaultValue={criteria.minimum_pay?.period ?? "month"}>{["month", "year", "hour", "week"].map((item) => <option key={item}>{item}</option>)}</select>
+      </fieldset>
+      <label>Preferred skills<input name="preferred" defaultValue={criteria.preferred_skills.join(", ")} placeholder="Go, SQL…"/></label>
+      <label>Required skills<input name="required" defaultValue={criteria.required_skills.join(", ")} placeholder="PostgreSQL…"/></label>
+      <div className="dialog-actions">
+        <button className="primary" type="submit" value="apply"><Check size={17}/> Apply filters</button>
+        <button className="secondary" type="submit" value="remember"><Bookmark size={16}/> Save preferences</button>
+      </div>
+    </form>
+  </Dialog>;
+}
