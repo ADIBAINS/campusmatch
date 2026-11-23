@@ -135,6 +135,9 @@ def query_pg(connection, probe, selectivity, configuration):
 
 def pg_scale(engine, corpus, probe, buckets):
     with engine.connect() as connection:
+        # Psycopg can reuse a generic prepared plan across the exact and HNSW
+        # transactions even though their planner switches differ.
+        connection.connection.driver_connection.prepare_threshold = None
         with connection.begin():
             pg_insert_corpus(connection, corpus, buckets)
         with connection.begin():
@@ -156,6 +159,8 @@ def pg_scale(engine, corpus, probe, buckets):
             times, truth, plan = query_pg(
                 connection, probe, selectivity, ("exact", None, None)
             )
+            if any(len(result) != min(TOP, eligible) for result in truth):
+                raise RuntimeError("Exact retrieval returned an incomplete reference set")
             rows.append(
                 {
                     "method": "pgvector-exact",
@@ -228,7 +233,7 @@ def write_report(output, report):
         [
             "",
             "Use the exact measurements at the same selectivity as the baseline when approximate search underfills the result set.",
-            "Keep exact search as the serving default until approximate recall and latency are measured on PostgreSQL.",
+            "Choose an index for a serving workload using its observed recall, latency and selectivity.",
         ]
     )
     (output / f"{name}.md").write_text("\n".join(lines) + "\n")
