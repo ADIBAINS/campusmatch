@@ -4,6 +4,19 @@ For the current v2 phase gates and hosted CI, see [README Progress](../README.md
 
 The repository started with the build spec. The Git metadata directory was empty and read-only in this workspace. The authored corpora and implementation are present as workspace files. Reports use a source hash when a Git commit is unavailable.
 
+## November 24, 2026 v2 acceptance
+
+| Command | Observed outcome |
+|---|---|
+| `make gate-p1` | Hosted step exited 0. Both seeds printed 9. 20 PostgreSQL tests passed. The full-suite failure in the next step was traced to shared public tables and fixed. |
+| `make gate-p2` | 60 tests and TypeScript passed, both offline evaluations exited 0. The separate pinned local encoder completed with synthetic judgments. |
+| `make gate-p3` | 61 tests, TypeScript, the offline agent cases and two Chromium tests passed. |
+| `make gate-p4` | 63 tests and TypeScript passed. Recorded imports and recovery verified. Calibration had zero human labels. Live boards configured: zero. |
+| `make gate-p5` | 63 tests and TypeScript, four held-out regression comparisons, nine dependency/source tests, and the 1k pgvector smoke passed. |
+| `make gate-p6` | Fresh local PostgreSQL 16 with pgvector 0.8.1, setup and migration, fixture count 9 twice, 63 tests and TypeScript, offline evaluation and demo with zero failures, two Chromium tests passed. |
+
+The full 10k/100k benchmark, real local reranker, synthetic feedback experiment and failure cases are in the [experiment record](experiments.md). The browser exercised the existing frontend and the fixture's scripted provider. Paid calls: zero. Human relevance, grounding, verification calibration, five-student observations, a confirmed board list, public hosting and live-model verification are PENDING. The local demo entry point is http://localhost:3000 after onboarding. The gate starts and stops its own browser servers.
+
 ## Earlier fixture-only session
 
 | Milestone | Verification |

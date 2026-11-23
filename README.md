@@ -132,7 +132,8 @@ P1 and P6 require the pinned image in the local Docker image cache. Fetch it wit
 
 ## Progress
 
-- Last passing gate P5. P1 passed on [hosted run 45259404224](https://github.com/ADIBAINS/campusmatch/actions/runs/45259404224) at 294d8e2. The later full suite failed four tests; PostgreSQL schema isolation was fixed in 05456ed.
+- Last passing gate P6 on November 24, 2026 (local acceptance implementation 597ff0f). P1 passed on [hosted run 45259404224](https://github.com/ADIBAINS/campusmatch/actions/runs/45259404224) at 294d8e2. The later full suite failed four tests; PostgreSQL schema isolation was fixed in 05456ed.
 - P2 (73caa40) passed 60 tests and both evaluations. P3 (7513f78) passed 61 tests and both browser replays. P4 (699d6b8) passed 63 tests. P5 passed the 63-test suite, baseline comparison, nine failure checks and the pgvector benchmark smoke. Full scale and model measurements are in the [experiment record](docs/experiments.md).
-- Current phase P6. Run `make gate-p6` for fresh-database acceptance. Fixture/scripted chat and fixture/synthetic ranking data. Zero paid model calls.
+- P6 acceptance: `make gate-p6` started disposable PostgreSQL, installed dependencies, migrated, seeded nine postings twice, passed 63 tests and TypeScript, ran offline evaluation and the demo with zero failures, and passed both Chromium tests. Fixture/scripted chat and fixture/synthetic ranking data. Zero paid model calls.
+- Next human task: confirm the allowed boards and grade the blinded held-out pool. The pilot kit is ready for observations.
 - PENDING board allowlist, held-out human relevance and grounding judgments, verification calibration labels, live-provider credentials and budget, public hosting, and five campus pilot observations.
