@@ -12,9 +12,16 @@ from campusmatch.settings import ROOT
 
 
 def test_lever_snapshot_reimport(database):
-    raw = {"id": "abc", "text": "API Intern", "description": "<b>Paid internship</b>",
-           "hostedUrl": "https://example.org/abc", "categories": {"location": "Delhi"}}
-    client = httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=[raw])))
+    raw = {
+        "id": "abc",
+        "text": "API Intern",
+        "description": "<b>Paid internship</b>",
+        "hostedUrl": "https://example.org/abc",
+        "categories": {"location": "Delhi"},
+    }
+    client = httpx2.Client(
+        transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=[raw]))
+    )
     with client:
         with pytest.raises(SourceReadError):
             list(lever(client, "another", ["demo"], 3))

@@ -36,3 +36,15 @@ make benchmark BENCHMARK_ARGS='--engine pgvector --sizes 10000 100000 --queries 
 ```
 
 The pgvector runner uses 100%, 10% and 1% filter selectivity. It checks plans, then compares exact results with HNSW ef_search values 40, 100 and 200 and a strict iterative scan. It records recall@10, p95, underfilled query count, index bytes and build time. Compare underfilled configurations with higher scan effort and the exact pass over the same filtered pool. [pgvector filtering guidance](https://github.com/pgvector/pgvector#filtering)
+
+## v2 experiment decision criteria
+
+Evaluate cross-encoder and feedback candidates against the same corpus, eligible jobs, local encoder, and held-out queries. Promotion requires improved human-judged nDCG@5, no mandatory-case regressions, and p95 within the serving host's agreed latency budget. A synthetic gain is recorded as an experiment. Human approval of promotion criteria and serving latency budget is PENDING.
+
+The PostgreSQL run with the pinned real encoder and independently loaded cross-encoder measured synthetic held-out nDCG@5 of 0.973 for hybrid and 0.981 after reranking. Observed p95 rose from 55.4 to 117.7 ms on this host. On remote-go-2, the reranker moved S13 (synthetic grade 2) behind S14 (grade 1). These measurements do not satisfy the human promotion criteria. The default remains keyword. [Measured report](../evals/reports/v2/offline.md) · [Per-query results](../evals/reports/v2/offline.json)
+
+The repeated feedback experiment keeps diversification fixed across conditions. The four synthetic intents include a query for advanced work after a prior seniority objection. [PostgreSQL feedback measurements](../evals/reports/v2/feedback-synthetic.md)
+
+The failure-injection suite removes one dependency at a time. A provider timeout leaves the last committed conversation recoverable and direct search available. Missing vectors route eligible queries to keyword ranking. A partial or timed-out source import preserves the previous snapshot and miss counters. Database unavailability produces a 503 readiness response while process liveness stays available. There is no read replica configured.
+
+CI evaluates main and the candidate revision with the same SQLite fixture-vector suite and compares each held-out nDCG@5. NDCG_MARGIN defaults to 0.02 absolute. The full PostgreSQL tests remain a separate gate. Human-labeled quality, a hosted deployment, and production latency targets are PENDING.

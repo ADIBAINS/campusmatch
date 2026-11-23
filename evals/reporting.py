@@ -70,6 +70,7 @@ def metadata(engine, settings, mode, model):
             "branch_candidates": 50,
             "freshness_hours": settings.freshness_hours,
             "reason_rerank": settings.reason_rerank,
+            "diversify_results": settings.diversify_results,
             "agent_mode": settings.agent_mode,
         },
     }

@@ -46,14 +46,26 @@ def compare(
                 )
                 count_ms = (perf_counter() - start) * 1000
                 row_ids = [card["id"] for card in cards]
-                grades = case.get("grades", {}) if human is None else human.get(case["id"], {})
+                grades = (
+                    case.get("grades", {})
+                    if human is None
+                    else human.get(case["id"], {})
+                )
                 per_query[case["id"]][variant] = {
                     "ids": row_ids,
                     "ndcg_at_5": ndcg(grades, row_ids),
                     "recall_at_5": recall(grades, row_ids),
                     "recall_at_10": recall(grades, row_ids, 10),
-                    "reciprocal_rank": next((1 / i for i, key in enumerate(row_ids, 1)
-                                             if grades.get(key, 0) > 0), 0) if any(grades.values()) else None,
+                    "reciprocal_rank": next(
+                        (
+                            1 / i
+                            for i, key in enumerate(row_ids, 1)
+                            if grades.get(key, 0) > 0
+                        ),
+                        0,
+                    )
+                    if any(grades.values())
+                    else None,
                     "elapsed_ms": round(count_ms, 3),
                     "fallback": bool(warnings),
                     "expected_empty": case.get("expect_empty", False),
@@ -88,11 +100,23 @@ def compare(
                 groups[case["group"]].append(value)
         families = list(groups.values())
         rng = Random(12345)
-        draws = sorted(mean(v for family in rng.choices(families, k=len(families)) for v in family)
-                       for _ in range(1000)) if families else []
+        draws = (
+            sorted(
+                mean(
+                    v
+                    for family in rng.choices(families, k=len(families))
+                    for v in family
+                )
+                for _ in range(1000)
+            )
+            if families
+            else []
+        )
         overall[variant] = {
             "ndcg_at_5_ci95": [draws[24], draws[974]] if draws else None,
-            "recall_at_10": mean(row["recall_at_10"] for row in scored) if scored else None,
+            "recall_at_10": mean(row["recall_at_10"] for row in scored)
+            if scored
+            else None,
             "mrr": mean(row["reciprocal_rank"] for row in scored) if scored else None,
             "heldout_scored": len(scored),
             "ndcg_at_5": mean(row["ndcg_at_5"] for row in scored) if scored else None,

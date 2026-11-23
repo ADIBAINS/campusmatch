@@ -27,6 +27,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24.13.0
@@ -37,13 +39,22 @@ jobs:
           version: 0.11.9
           enable-cache: true
       - run: make setup
+      - name: Check Python syntax and undefined names
+        run: uvx ruff@0.14.8 check --select F63,F7,F82 backend evals scripts
       - name: Verify P1 on a fresh PostgreSQL instance
         run: make gate-p1
       - run: make migrate && make seed && make seed
-      - run: make test
+      - run: make gate-p2
+      - run: git diff --exit-code -- web/app evals/fixtures evals/cases evals/corpora
       - run: make explain OUTPUT=.state/postgres-query-plan.md
       - run: make eval EVAL_ARGS='--output .state/ci-eval'
       - run: cd web && npx playwright install --with-deps chromium
+      - run: make gate-p3
+      - run: make gate-p4
+      - run: uv pip install -r backend/requirements-benchmark.txt
+      - run: make gate-p5
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: npm --prefix web run build
       - name: Browser replay
         run: |

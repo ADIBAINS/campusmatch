@@ -111,3 +111,13 @@ gate-p4:
 	$(MAKE) test
 	$(RUN) python -m evals.calibration $(CALIBRATION_ARGS)
 	$(MAKE) corpus
+
+.PHONY: gate-p5 ci-eval
+ci-eval:
+	bash scripts/ci-eval.sh
+
+gate-p5:
+	$(MAKE) test
+	$(MAKE) ci-eval
+	$(RUN) pytest backend/tests/test_m5.py backend/tests/test_m4.py -q
+	OPENBLAS_NUM_THREADS=1 $(MAKE) benchmark BENCHMARK_ARGS='--engine pgvector --sizes 1000 --queries 3 --output .state/p5-smoke'

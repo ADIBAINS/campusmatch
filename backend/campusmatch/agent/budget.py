@@ -13,7 +13,9 @@ class Budget:
         self.calls = 0
         self.spent_upper = 0.0
         self.max_calls = int(os.getenv("LIVE_EVAL_MAX_CALLS", "10"))
-        self.max_usd = float(os.getenv("LIVE_EVAL_MAX_USD", ".10")) if max_usd is None else max_usd
+        self.max_usd = (
+            float(os.getenv("LIVE_EVAL_MAX_USD", ".10")) if max_usd is None else max_usd
+        )
         default_input, default_output = (
             ("0.4", "1.6") if settings.model == DEFAULT_MODEL else ("0", "0")
         )
@@ -39,7 +41,10 @@ class Budget:
             + body["max_completion_tokens"] * self.output_price
         ) / 1e6
         with self.lock:
-            if self.calls + 1 > self.max_calls or self.spent_upper + upper > self.max_usd:
+            if (
+                self.calls + 1 > self.max_calls
+                or self.spent_upper + upper > self.max_usd
+            ):
                 raise ProviderUnavailable("Provider budget exhausted")
             self.calls += 1
             self.spent_upper += upper

@@ -87,13 +87,24 @@ def diversify(rows, scores):
     """MMR over the first five positions using title and description word overlap."""
     remaining = list(rows)
     selected = []
-    words = {row["id"]: set((row["title"] + " " + row["text"]).casefold().split()) for row in rows}
+    words = {
+        row["id"]: set((row["title"] + " " + row["text"]).casefold().split())
+        for row in rows
+    }
     while remaining and len(selected) < 5:
+
         def utility(row):
             tokens = words[row["id"]]
-            similarity = max((len(tokens & words[other["id"]]) / max(1, len(tokens | words[other["id"]]))
-                              for other in selected), default=0)
+            similarity = max(
+                (
+                    len(tokens & words[other["id"]])
+                    / max(1, len(tokens | words[other["id"]]))
+                    for other in selected
+                ),
+                default=0,
+            )
             return 0.85 * scores[row["id"]] - 0.15 * similarity
+
         best = max(remaining, key=utility)
         selected.append(best)
         remaining.remove(best)
@@ -155,7 +166,7 @@ def rank(
     for identifier in order:
         trace[identifier]["final_score"] = scores[identifier]
     ranked = [all_rows[identifier] for identifier in order[:CANDIDATES]]
-    if variant == "personalized" and settings.reason_rerank:
+    if variant == "personalized" and settings.diversify_results:
         ranked = diversify(ranked, scores)
     if variant == "cross_encoder" and ranked:
         reranker = local_reranker(settings.model_cache)
@@ -190,12 +201,22 @@ def search(
     ).mappings()
     revisions = {row["id"]: row["revision"] for row in visible}
     cards = [
-        card(connection, row, owner, criteria.graduation_year, epoch(settings.search_time()), settings.freshness_hours)
+        card(
+            connection,
+            row,
+            owner,
+            criteria.graduation_year,
+            epoch(settings.search_time()),
+            settings.freshness_hours,
+        )
         for row in rows
         if revisions.get(row["id"]) == row["revision"]
     ]
     if settings.data_mode == "live":
         for item in cards[:5]:
             if item["verification_status"] != "verified":
-                warnings.append(f'{item["title"]} · {item["verification_status"]}: ' + ", ".join(item["verification_reasons"]))
+                warnings.append(
+                    f"{item['title']} · {item['verification_status']}: "
+                    + ", ".join(item["verification_reasons"])
+                )
     return cards, ranks, warnings

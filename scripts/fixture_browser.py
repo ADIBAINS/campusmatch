@@ -1,4 +1,5 @@
 """Run the existing browser suite in a fresh fixture namespace."""
+
 import os
 import subprocess
 
@@ -12,7 +13,9 @@ from evals.support import isolated_database
 def main():
     with isolated_database(Settings().database_url) as engine:
         seed(engine)
-        env = dict(os.environ, DATABASE_URL=engine.url.render_as_string(hide_password=False))
+        env = dict(
+            os.environ, DATABASE_URL=engine.url.render_as_string(hide_password=False)
+        )
         if engine.dialect.name == "postgresql":
             with engine.connect() as connection:
                 schema = connection.scalar(text("select current_schema()"))

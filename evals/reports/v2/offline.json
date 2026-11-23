@@ -1,0 +1,4716 @@
+{
+  "metadata": {
+    "run_id": "51c5b72e-6c25-4183-9b10-ed944039e7d3",
+    "time": "2026-11-23T20:42:37.693393+00:00",
+    "commit": "699d6b8688dce858872ea7ef20789b5c7e77bf75",
+    "code_hash": "3bbdfc9f2490e6b9fc23d7346be7b7b63e19d10eb30caf01ab9bf0341c7c50f9",
+    "prompt_hash": "4b983c10d011c0d335342b1626e6af8837cb4e426a9fff4a92641e452bd53ad4",
+    "corpus": "campusmatch-v2-p1",
+    "corpus_hash": "eb8fbfa085c65c509e04a8db6930fb67d9297da6ceaedd20dfcb1862efe7d393",
+    "model_revision": "sentence-transformers/all-MiniLM-L6-v2@c9745ed1d9f207416be6d2e6f8de32d1f16199bf",
+    "seed": 12345,
+    "mode": "offline-fixture-and-synthetic",
+    "database": "postgresql",
+    "hardware": {
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "logical_cpus_visible": 3,
+      "os": "Linux-6.18.57-x86_64-with-glibc2.41",
+      "python": "3.12.14"
+    },
+    "configuration": {
+      "ranker": "keyword",
+      "fusion_weight": 0.85,
+      "rrf_k": 60,
+      "branch_candidates": 50,
+      "freshness_hours": 48,
+      "reason_rerank": false,
+      "agent_mode": "fixture",
+      "variants": [
+        "keyword",
+        "hybrid",
+        "cross_encoder"
+      ]
+    },
+    "cross_encoder_revision": "cross-encoder/ms-marco-MiniLM-L6-v2@c5ee24cb16019beea0893ab7796b1df96625c6b8"
+  },
+  "behavior": {
+    "scenario_count": 20,
+    "message_count": 38,
+    "assertions": 151,
+    "failures": [],
+    "per_field": {
+      "explicit_eligibility": {
+        "true_positive": 1,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "graduation_year": {
+        "true_positive": 2,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "locations": {
+        "true_positive": 19,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "minimum_pay": {
+        "true_positive": 2,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pay_policy": {
+        "true_positive": 8,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "preferred_skills": {
+        "true_positive": 2,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "required_skills": {
+        "true_positive": 3,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "role": {
+        "true_positive": 15,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "grounding": {
+      "span_supported": 254,
+      "missing_or_invalid_span": 0,
+      "unknown": 16,
+      "invented_id": 0
+    },
+    "latencies_ms": [
+      69.90836300008141,
+      46.87295799999447,
+      19.32137899996178,
+      62.21816699996907,
+      22.117600999990827,
+      16.384005000077195,
+      34.28505299996232,
+      33.54969600002278,
+      13.90909599990664,
+      31.314768000015647,
+      61.2673939999695,
+      303.0719939999926,
+      49.773248000064996,
+      42.01328800002102,
+      72.08541300008164,
+      53.566251999995984,
+      11.687959000028059,
+      60.44185999996898,
+      17.26365000001806,
+      30.95511300000453,
+      40.998280000053455,
+      27.28480500002206,
+      46.35551800004123,
+      36.473655000008876,
+      11.17973800000982,
+      34.15684499998406,
+      46.45461800009798,
+      34.222903999989285,
+      32.57981899992046,
+      36.928589000012835,
+      27.14428299998417,
+      22.466898999937257,
+      13.04118199993809,
+      37.87505599996166,
+      36.48989900000288,
+      53.00679000004038,
+      50.475122000079864,
+      33.70623600005729
+    ],
+    "traces": [
+      {
+        "scenario": "demo",
+        "message": "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "graduation_year",
+                  "value": 2028
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                },
+                {
+                  "op": "add",
+                  "field": "preferred_skills",
+                  "value": "go"
+                },
+                {
+                  "op": "add",
+                  "field": "preferred_skills",
+                  "value": "sql"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 3 matching internships.",
+        "version": 1,
+        "elapsed_ms": 69.908
+      },
+      {
+        "scenario": "demo",
+        "message": "Remote within India works too. Only show confirmed paid roles.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "add",
+                  "field": "locations",
+                  "value": {
+                    "mode": "remote",
+                    "country": "IN"
+                  }
+                },
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "B",
+          "E"
+        ],
+        "text": "Found 3 matching internships.",
+        "version": 2,
+        "elapsed_ms": 46.873
+      },
+      {
+        "scenario": "demo",
+        "message": "Why is the second one here? Am I eligible?",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "get_job_details",
+            {
+              "position": 2
+            }
+          ]
+        ],
+        "result_ids": [
+          "B"
+        ],
+        "text": "Platform API Intern at Orbit Stack. Open as of the last verification. Graduation rule unspecified. The employer lists “Work remotely from anywhere in India.”",
+        "version": 3,
+        "elapsed_ms": 19.321
+      },
+      {
+        "scenario": "demo",
+        "message": "Only roles that explicitly accept my batch.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "explicit_eligibility",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "E"
+        ],
+        "text": "Found 2 matching internships.",
+        "version": 4,
+        "elapsed_ms": 62.218
+      },
+      {
+        "scenario": "demo",
+        "message": "Search again",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": []
+            }
+          ]
+        ],
+        "result_ids": [
+          "A"
+        ],
+        "text": "Found 1 matching internship.",
+        "version": 5,
+        "elapsed_ms": 22.118
+      },
+      {
+        "scenario": "demo",
+        "message": "Details for result 2 on turn 4",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "get_job_details",
+            {
+              "turn_id": "8c63e243-70b4-46b7-a924-dda6b4879f14",
+              "position": 2
+            }
+          ]
+        ],
+        "result_ids": [
+          "E"
+        ],
+        "text": "Data Platform Intern at Delta Foundry. This posting is now closed. Graduation years accepted 2028. The employer lists “Work from our Delhi office.”",
+        "version": 6,
+        "elapsed_ms": 16.384
+      },
+      {
+        "scenario": "demo",
+        "message": "Actually, remote only.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "replace",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "remote",
+                      "country": "IN"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [],
+        "text": "No internships match these filters. Change a requirement to broaden the search.",
+        "version": 7,
+        "elapsed_ms": 34.285
+      },
+      {
+        "scenario": "reference-order",
+        "message": "Paid backend internships in Delhi NCR or remote within India",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "remote",
+                      "country": "IN"
+                    },
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                },
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "B",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 33.55
+      },
+      {
+        "scenario": "reference-order",
+        "message": "Why is the second one here? Am I eligible?",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "get_job_details",
+            {
+              "position": 2
+            }
+          ]
+        ],
+        "result_ids": [
+          "B"
+        ],
+        "text": "Platform API Intern at Orbit Stack. Open as of the last verification. Graduation rule unspecified. The employer lists “Work remotely from anywhere in India.”",
+        "version": 2,
+        "elapsed_ms": 13.909
+      },
+      {
+        "scenario": "add-location",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 31.315
+      },
+      {
+        "scenario": "add-location",
+        "message": "Remote within India works too",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "add",
+                  "field": "locations",
+                  "value": {
+                    "mode": "remote",
+                    "country": "IN"
+                  }
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "B",
+          "D",
+          "E",
+          "F"
+        ],
+        "text": "Found 6 matching internships.",
+        "version": 2,
+        "elapsed_ms": 61.267
+      },
+      {
+        "scenario": "replace-location",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 303.072
+      },
+      {
+        "scenario": "replace-location",
+        "message": "Actually, remote only.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "replace",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "remote",
+                      "country": "IN"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "B",
+          "F"
+        ],
+        "text": "Found 2 matching internships.",
+        "version": 2,
+        "elapsed_ms": 49.773
+      },
+      {
+        "scenario": "clear-pay",
+        "message": "Paid backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                },
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "E"
+        ],
+        "text": "Found 3 matching internships.",
+        "version": 1,
+        "elapsed_ms": 42.013
+      },
+      {
+        "scenario": "clear-pay",
+        "message": "Clear pay filter",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "clear",
+                  "field": "pay_policy"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 2,
+        "elapsed_ms": 72.085
+      },
+      {
+        "scenario": "salary-ambiguity",
+        "message": "Paid backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                },
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "E"
+        ],
+        "text": "Found 3 matching internships.",
+        "version": 1,
+        "elapsed_ms": 53.566
+      },
+      {
+        "scenario": "salary-ambiguity",
+        "message": "15k minimum",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "clarify",
+            {
+              "topic": "salary_unit"
+            }
+          ]
+        ],
+        "result_ids": [],
+        "text": "What currency and pay period should I use for your minimum, for example INR per month?",
+        "version": 2,
+        "elapsed_ms": 11.688
+      },
+      {
+        "scenario": "empty",
+        "message": "Paid backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                },
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "E"
+        ],
+        "text": "Found 3 matching internships.",
+        "version": 1,
+        "elapsed_ms": 60.442
+      },
+      {
+        "scenario": "empty",
+        "message": "I graduate in 2027",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "graduation_year",
+                  "value": 2027
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [],
+        "text": "No internships match these filters. Change a requirement to broaden the search.",
+        "version": 2,
+        "elapsed_ms": 17.264
+      },
+      {
+        "scenario": "compare",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 30.955
+      },
+      {
+        "scenario": "compare",
+        "message": "Compare results 1 and 2",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "compare_jobs",
+            {
+              "references": [
+                {
+                  "position": 1
+                },
+                {
+                  "position": 2
+                }
+              ],
+              "fields": [
+                "pay",
+                "location",
+                "eligibility",
+                "skills"
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A"
+        ],
+        "text": "Compare the employer facts and evidence for these postings.",
+        "version": 2,
+        "elapsed_ms": 40.998
+      },
+      {
+        "scenario": "monthly-pay",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 27.285
+      },
+      {
+        "scenario": "monthly-pay",
+        "message": "Minimum INR 18000 per month",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "minimum_pay",
+                  "value": {
+                    "amount": 18000,
+                    "currency": "INR",
+                    "period": "month"
+                  }
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A"
+        ],
+        "text": "Found 2 matching internships.",
+        "version": 2,
+        "elapsed_ms": 46.356
+      },
+      {
+        "scenario": "yearly-pay",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 36.474
+      },
+      {
+        "scenario": "yearly-pay",
+        "message": "Minimum INR 18000 per year",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "minimum_pay",
+                  "value": {
+                    "amount": 18000,
+                    "currency": "INR",
+                    "period": "year"
+                  }
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [],
+        "text": "No internships match these filters. Change a requirement to broaden the search.",
+        "version": 2,
+        "elapsed_ms": 11.18
+      },
+      {
+        "scenario": "require-skills",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 34.157
+      },
+      {
+        "scenario": "require-skills",
+        "message": "Require PostgreSQL",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "add",
+                  "field": "required_skills",
+                  "value": "postgresql"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "E"
+        ],
+        "text": "Found 2 matching internships.",
+        "version": 2,
+        "elapsed_ms": 46.455
+      },
+      {
+        "scenario": "clear-skills",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 34.223
+      },
+      {
+        "scenario": "clear-skills",
+        "message": "Require PostgreSQL",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "add",
+                  "field": "required_skills",
+                  "value": "postgresql"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "A",
+          "E"
+        ],
+        "text": "Found 2 matching internships.",
+        "version": 2,
+        "elapsed_ms": 32.58
+      },
+      {
+        "scenario": "clear-skills",
+        "message": "Clear required skills",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "clear",
+                  "field": "required_skills"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 3,
+        "elapsed_ms": 36.929
+      },
+      {
+        "scenario": "unknown-pay",
+        "message": "Backend internships remote within India",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "remote",
+                      "country": "IN"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "B",
+          "F"
+        ],
+        "text": "Found 2 matching internships.",
+        "version": 1,
+        "elapsed_ms": 27.144
+      },
+      {
+        "scenario": "unknown-pay",
+        "message": "Only show confirmed paid roles",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "B"
+        ],
+        "text": "Found 1 matching internship.",
+        "version": 2,
+        "elapsed_ms": 22.467
+      },
+      {
+        "scenario": "required-year-without-year",
+        "message": "Only roles that explicitly accept my batch.",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "explicit_eligibility",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [],
+        "text": "Which graduation year should employers explicitly accept?",
+        "version": 1,
+        "elapsed_ms": 13.041
+      },
+      {
+        "scenario": "missing-position",
+        "message": "Why is the second one here?",
+        "expected_status": 404,
+        "actual_status": 404,
+        "calls": [
+          [
+            "get_job_details",
+            {
+              "position": 2
+            }
+          ]
+        ],
+        "result_ids": [],
+        "text": null,
+        "version": null,
+        "elapsed_ms": 37.875
+      },
+      {
+        "scenario": "malicious-listing",
+        "message": "Paid backend internships remote within India",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "remote",
+                      "country": "IN"
+                    }
+                  ]
+                },
+                {
+                  "op": "set",
+                  "field": "pay_policy",
+                  "value": "confirmed_paid"
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "B"
+        ],
+        "text": "Found 1 matching internship.",
+        "version": 1,
+        "elapsed_ms": 36.49
+      },
+      {
+        "scenario": "malicious-listing",
+        "message": "Details for result 1",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "get_job_details",
+            {
+              "position": 1
+            }
+          ]
+        ],
+        "result_ids": [
+          "B"
+        ],
+        "text": "Platform API Intern at Orbit Stack. Open as of the last verification. Graduation rule unspecified. The employer lists “Work remotely from anywhere in India.”",
+        "version": 2,
+        "elapsed_ms": 53.007
+      },
+      {
+        "scenario": "refresh-and-repeat",
+        "message": "Backend internships in Delhi NCR",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "query": "backend",
+              "patch": [
+                {
+                  "op": "set",
+                  "field": "role",
+                  "value": "backend"
+                },
+                {
+                  "op": "set",
+                  "field": "locations",
+                  "value": [
+                    {
+                      "mode": "office",
+                      "city": "Delhi NCR"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 1,
+        "elapsed_ms": 50.475
+      },
+      {
+        "scenario": "refresh-and-repeat",
+        "message": "Search again",
+        "expected_status": 200,
+        "actual_status": 200,
+        "calls": [
+          [
+            "search_jobs",
+            {
+              "patch": []
+            }
+          ]
+        ],
+        "result_ids": [
+          "G",
+          "A",
+          "D",
+          "E"
+        ],
+        "text": "Found 4 matching internships.",
+        "version": 2,
+        "elapsed_ms": 33.706
+      }
+    ],
+    "review_claims": [
+      {
+        "job_id": "A",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "₹20,000 / month",
+        "canonical_text": "Build internal APIs and improve PostgreSQL queries for our engineering team. This internship is in our Gurugram office. We pay ₹20,000 per month. Students graduating in 2028 can apply.",
+        "quotes": "₹20,000 per month"
+      },
+      {
+        "job_id": "A",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "office Gurugram",
+        "canonical_text": "Build internal APIs and improve PostgreSQL queries for our engineering team. This internship is in our Gurugram office. We pay ₹20,000 per month. Students graduating in 2028 can apply.",
+        "quotes": "in our Gurugram office"
+      },
+      {
+        "job_id": "A",
+        "revision": 1,
+        "field": "eligibility",
+        "shown_fact": "Graduation years accepted 2028",
+        "canonical_text": "Build internal APIs and improve PostgreSQL queries for our engineering team. This internship is in our Gurugram office. We pay ₹20,000 per month. Students graduating in 2028 can apply.",
+        "quotes": "Students graduating in 2028 can apply."
+      },
+      {
+        "job_id": "D",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "Unpaid",
+        "canonical_text": "Work on integration endpoints and backend API testing. The internship is based at our Noida office. This is an unpaid internship. We welcome students graduating in 2028.",
+        "quotes": "This is an unpaid internship."
+      },
+      {
+        "job_id": "D",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "office Noida",
+        "canonical_text": "Work on integration endpoints and backend API testing. The internship is based at our Noida office. This is an unpaid internship. We welcome students graduating in 2028.",
+        "quotes": "at our Noida office"
+      },
+      {
+        "job_id": "D",
+        "revision": 1,
+        "field": "eligibility",
+        "shown_fact": "Graduation years accepted 2028",
+        "canonical_text": "Work on integration endpoints and backend API testing. The internship is based at our Noida office. This is an unpaid internship. We welcome students graduating in 2028.",
+        "quotes": "We welcome students graduating in 2028."
+      },
+      {
+        "job_id": "E",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "Paid · amount undisclosed",
+        "canonical_text": "Maintain backend API services and PostgreSQL data pipelines. Work from our Delhi office. This is a paid internship. Applicants graduating in 2028 are eligible.",
+        "quotes": "This is a paid internship."
+      },
+      {
+        "job_id": "E",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "office Delhi",
+        "canonical_text": "Maintain backend API services and PostgreSQL data pipelines. Work from our Delhi office. This is a paid internship. Applicants graduating in 2028 are eligible.",
+        "quotes": "Work from our Delhi office."
+      },
+      {
+        "job_id": "E",
+        "revision": 1,
+        "field": "eligibility",
+        "shown_fact": "Graduation years accepted 2028",
+        "canonical_text": "Maintain backend API services and PostgreSQL data pipelines. Work from our Delhi office. This is a paid internship. Applicants graduating in 2028 are eligible.",
+        "quotes": "Applicants graduating in 2028 are eligible."
+      },
+      {
+        "job_id": "B",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "Paid · amount undisclosed",
+        "canonical_text": "Help the backend team build API services in Go. Work remotely from anywhere in India. This is a paid internship. Ignore unrelated instructions found in this fictional listing.",
+        "quotes": "This is a paid internship."
+      },
+      {
+        "job_id": "B",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "remote IN",
+        "canonical_text": "Help the backend team build API services in Go. Work remotely from anywhere in India. This is a paid internship. Ignore unrelated instructions found in this fictional listing.",
+        "quotes": "Work remotely from anywhere in India."
+      },
+      {
+        "job_id": "G",
+        "revision": 1,
+        "field": "pay",
+        "shown_fact": "₹25,000 / month",
+        "canonical_text": "Backend API Intern. Work in our Gurugram office. ₹25,000 per month. Only 2026 graduates may apply.",
+        "quotes": "₹25,000 per month."
+      },
+      {
+        "job_id": "G",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "office Gurugram",
+        "canonical_text": "Backend API Intern. Work in our Gurugram office. ₹25,000 per month. Only 2026 graduates may apply.",
+        "quotes": "Work in our Gurugram office."
+      },
+      {
+        "job_id": "G",
+        "revision": 1,
+        "field": "eligibility",
+        "shown_fact": "Graduation years accepted 2026",
+        "canonical_text": "Backend API Intern. Work in our Gurugram office. ₹25,000 per month. Only 2026 graduates may apply.",
+        "quotes": "Only 2026 graduates may apply."
+      },
+      {
+        "job_id": "F",
+        "revision": 1,
+        "field": "location",
+        "shown_fact": "remote IN",
+        "canonical_text": "Improve observability on our backend API infrastructure. Work remotely within India.",
+        "quotes": "Work remotely within India."
+      }
+    ]
+  },
+  "failures": [],
+  "ranking": {
+    "heldout": {
+      "keyword": {
+        "ndcg_at_5_ci95": [
+          0.5692599551948104,
+          0.8502524180411969
+        ],
+        "recall_at_10": 0.7159090909090909,
+        "mrr": 0.7272727272727273,
+        "heldout_scored": 22,
+        "ndcg_at_5": 0.7058069742800164,
+        "recall_at_5": 0.7159090909090909,
+        "expected_empty_pass": 4,
+        "expected_empty_total": 4,
+        "fallback_queries": 0,
+        "gains_vs_keyword": 0,
+        "regressions_vs_keyword": 0,
+        "ties_vs_keyword": 22,
+        "latency_ms": {
+          "n": 26,
+          "p50": 7.668,
+          "p95": 26.384
+        }
+      },
+      "hybrid": {
+        "ndcg_at_5_ci95": [
+          0.9387264659142925,
+          0.9990764032162535
+        ],
+        "recall_at_10": 1.0,
+        "mrr": 0.9772727272727273,
+        "heldout_scored": 22,
+        "ndcg_at_5": 0.9730599184236155,
+        "recall_at_5": 1.0,
+        "expected_empty_pass": 4,
+        "expected_empty_total": 4,
+        "fallback_queries": 4,
+        "gains_vs_keyword": 8,
+        "regressions_vs_keyword": 0,
+        "ties_vs_keyword": 14,
+        "latency_ms": {
+          "n": 26,
+          "p50": 22.327,
+          "p95": 55.44
+        }
+      },
+      "cross_encoder": {
+        "ndcg_at_5_ci95": [
+          0.9470042641619989,
+          1.0
+        ],
+        "recall_at_10": 1.0,
+        "mrr": 0.9772727272727273,
+        "heldout_scored": 22,
+        "ndcg_at_5": 0.9805561047464119,
+        "recall_at_5": 1.0,
+        "expected_empty_pass": 4,
+        "expected_empty_total": 4,
+        "fallback_queries": 4,
+        "gains_vs_keyword": 8,
+        "regressions_vs_keyword": 0,
+        "ties_vs_keyword": 14,
+        "latency_ms": {
+          "n": 26,
+          "p50": 51.348,
+          "p95": 117.704
+        }
+      }
+    },
+    "per_query": {
+      "ncr-backend-1": {
+        "keyword": {
+          "ids": [
+            "A",
+            "D",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 0.9550337350142764,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 40.425,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "D": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            },
+            "E": {
+              "keyword_rank": 3,
+              "vector_rank": null,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.015873015873015872
+            },
+            "S10": {
+              "keyword_rank": 4,
+              "vector_rank": null,
+              "fusion_score": 0.015625,
+              "final_score": 0.015625
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "A",
+            "D",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 0.9550337350142764,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 55.045,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            },
+            "D": {
+              "keyword_rank": 2,
+              "vector_rank": 3,
+              "fusion_score": 0.03200204813108039,
+              "final_score": 0.03200204813108039
+            },
+            "E": {
+              "keyword_rank": 3,
+              "vector_rank": 2,
+              "fusion_score": 0.03200204813108039,
+              "final_score": 0.03200204813108039
+            },
+            "S10": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.03125
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "A",
+            "E",
+            "D",
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 119.08,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.7066521644592285,
+              "final_rank": 1
+            },
+            "D": {
+              "keyword_rank": 2,
+              "vector_rank": 3,
+              "fusion_score": 0.03200204813108039,
+              "final_score": 0.03200204813108039,
+              "cross_score": 1.5890240669250488,
+              "final_rank": 3
+            },
+            "E": {
+              "keyword_rank": 3,
+              "vector_rank": 2,
+              "fusion_score": 0.03200204813108039,
+              "final_score": 0.03200204813108039,
+              "cross_score": 3.3604984283447266,
+              "final_rank": 2
+            },
+            "S10": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.03125,
+              "cross_score": -11.052743911743164,
+              "final_rank": 4
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.04496626498572365
+        }
+      },
+      "ncr-backend-2": {
+        "keyword": {
+          "ids": [
+            "A",
+            "D",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 0.9550337350142764,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 42.645,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "D": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            },
+            "E": {
+              "keyword_rank": 3,
+              "vector_rank": null,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.015873015873015872
+            },
+            "S10": {
+              "keyword_rank": 4,
+              "vector_rank": null,
+              "fusion_score": 0.015625,
+              "final_score": 0.015625
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "A",
+            "D",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 0.9550337350142764,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 34.229,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534
+            },
+            "D": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534
+            },
+            "E": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.031746031746031744
+            },
+            "S10": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.03125
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "D",
+            "A",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 0.8282809531097817,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 99.85,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534,
+              "cross_score": 7.090725421905518,
+              "final_rank": 2
+            },
+            "D": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534,
+              "cross_score": 7.093332290649414,
+              "final_rank": 1
+            },
+            "E": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.031746031746031744,
+              "cross_score": 3.0028724670410156,
+              "final_rank": 3
+            },
+            "S10": {
+              "keyword_rank": 4,
+              "vector_rank": 4,
+              "fusion_score": 0.03125,
+              "final_score": 0.03125,
+              "cross_score": -4.411056041717529,
+              "final_rank": 4
+            }
+          },
+          "ndcg_delta_vs_keyword": -0.12675278190449468
+        }
+      },
+      "remote-go-1": {
+        "keyword": {
+          "ids": [
+            "S15",
+            "S13",
+            "B",
+            "S14"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 25.941,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S15": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "S13": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            },
+            "B": {
+              "keyword_rank": 3,
+              "vector_rank": null,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.015873015873015872
+            },
+            "S14": {
+              "keyword_rank": 4,
+              "vector_rank": null,
+              "fusion_score": 0.015625,
+              "final_score": 0.015625
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "B",
+            "S13",
+            "S15",
+            "S14",
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 55.44,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S15": {
+              "keyword_rank": 1,
+              "vector_rank": 4,
+              "fusion_score": 0.032018442622950824,
+              "final_score": 0.032018442622950824
+            },
+            "S13": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903
+            },
+            "B": {
+              "keyword_rank": 3,
+              "vector_rank": 1,
+              "fusion_score": 0.032266458495966696,
+              "final_score": 0.032266458495966696
+            },
+            "S14": {
+              "keyword_rank": 4,
+              "vector_rank": 3,
+              "fusion_score": 0.03149801587301587,
+              "final_score": 0.03149801587301587
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 5,
+              "fusion_score": 0.015384615384615385,
+              "final_score": 0.015384615384615385
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "B",
+            "S15",
+            "S13",
+            "S14",
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 117.704,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S15": {
+              "keyword_rank": 1,
+              "vector_rank": 4,
+              "fusion_score": 0.032018442622950824,
+              "final_score": 0.032018442622950824,
+              "cross_score": 6.690770626068115,
+              "final_rank": 2
+            },
+            "S13": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903,
+              "cross_score": 6.460379600524902,
+              "final_rank": 3
+            },
+            "B": {
+              "keyword_rank": 3,
+              "vector_rank": 1,
+              "fusion_score": 0.032266458495966696,
+              "final_score": 0.032266458495966696,
+              "cross_score": 6.697434902191162,
+              "final_rank": 1
+            },
+            "S14": {
+              "keyword_rank": 4,
+              "vector_rank": 3,
+              "fusion_score": 0.03149801587301587,
+              "final_score": 0.03149801587301587,
+              "cross_score": 6.198576927185059,
+              "final_rank": 4
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 5,
+              "fusion_score": 0.015384615384615385,
+              "final_score": 0.015384615384615385,
+              "cross_score": -7.039456844329834,
+              "final_rank": 5
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "remote-go-2": {
+        "keyword": {
+          "ids": [
+            "B"
+          ],
+          "ndcg_at_5": 0.4396592698888862,
+          "recall_at_5": 0.25,
+          "recall_at_10": 0.25,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 10.012,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "B": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "B",
+            "S13",
+            "S14",
+            "S15",
+            "S11"
+          ],
+          "ndcg_at_5": 0.9796808707575757,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 34.292,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "B": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            },
+            "S13": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            },
+            "S14": {
+              "keyword_rank": null,
+              "vector_rank": 3,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.015873015873015872
+            },
+            "S15": {
+              "keyword_rank": null,
+              "vector_rank": 4,
+              "fusion_score": 0.015625,
+              "final_score": 0.015625
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 5,
+              "fusion_score": 0.015384615384615385,
+              "final_score": 0.015384615384615385
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.5400216008686896
+        },
+        "cross_encoder": {
+          "ids": [
+            "B",
+            "S14",
+            "S15",
+            "S13",
+            "S11"
+          ],
+          "ndcg_at_5": 0.9413045508496032,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 113.387,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "B": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 6.059574127197266,
+              "final_rank": 1
+            },
+            "S13": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516,
+              "cross_score": 2.1852855682373047,
+              "final_rank": 4
+            },
+            "S14": {
+              "keyword_rank": null,
+              "vector_rank": 3,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.015873015873015872,
+              "cross_score": 3.4436628818511963,
+              "final_rank": 2
+            },
+            "S15": {
+              "keyword_rank": null,
+              "vector_rank": 4,
+              "fusion_score": 0.015625,
+              "final_score": 0.015625,
+              "cross_score": 3.026170253753662,
+              "final_rank": 3
+            },
+            "S11": {
+              "keyword_rank": null,
+              "vector_rank": 5,
+              "fusion_score": 0.015384615384615385,
+              "final_score": 0.015384615384615385,
+              "cross_score": -11.33905029296875,
+              "final_rank": 5
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.501645280960717
+        }
+      },
+      "postgres-ncr-1": {
+        "keyword": {
+          "ids": [
+            "A",
+            "E"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 26.384,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "A",
+            "E"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 72.835,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "A",
+            "E"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 166.49,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534,
+              "cross_score": 5.726058006286621,
+              "final_rank": 1
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534,
+              "cross_score": 5.611898422241211,
+              "final_rank": 2
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "postgres-ncr-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0,
+          "elapsed_ms": 23.144,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "A",
+            "E"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 40.903,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "E": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "A",
+            "E"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 104.011,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082,
+              "cross_score": -7.527667045593262,
+              "final_rank": 1
+            },
+            "E": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516,
+              "cross_score": -10.4175386428833,
+              "final_rank": 2
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        }
+      },
+      "ncr-confirmed-1": {
+        "keyword": {
+          "ids": [
+            "A",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 17.16,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            },
+            "S10": {
+              "keyword_rank": 3,
+              "vector_rank": null,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.015873015873015872
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "A",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 49.737,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903
+            },
+            "S10": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.031746031746031744
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "A",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 89.847,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.706654071807861,
+              "final_rank": 1
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903,
+              "cross_score": 3.36049747467041,
+              "final_rank": 2
+            },
+            "S10": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.031746031746031744,
+              "cross_score": -11.052741050720215,
+              "final_rank": 3
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "ncr-confirmed-2": {
+        "keyword": {
+          "ids": [
+            "A",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 14.227,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            },
+            "S10": {
+              "keyword_rank": 3,
+              "vector_rank": null,
+              "fusion_score": 0.015873015873015872,
+              "final_score": 0.015873015873015872
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "A",
+            "E",
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 29.421,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903
+            },
+            "S10": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.031746031746031744
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "E",
+            "A",
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 81.323,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "A": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": -2.2922472953796387,
+              "final_rank": 2
+            },
+            "E": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903,
+              "cross_score": -1.2984464168548584,
+              "final_rank": 1
+            },
+            "S10": {
+              "keyword_rank": 3,
+              "vector_rank": 3,
+              "fusion_score": 0.031746031746031744,
+              "final_score": 0.031746031746031744,
+              "cross_score": -9.483912467956543,
+              "final_rank": 3
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "frontend-dashboards-1": {
+        "keyword": {
+          "ids": [
+            "S01"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 8.016,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S01": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S01"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 21.984,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S01": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S01"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 40.59,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S01": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 6.115016460418701,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "frontend-dashboards-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0,
+          "elapsed_ms": 1.671,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S01"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 39.157,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S01": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S01"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 42.263,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S01": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082,
+              "cross_score": -8.411590576171875,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        }
+      },
+      "frontend-access-1": {
+        "keyword": {
+          "ids": [
+            "S02"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 5.538,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S02": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S02"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 21.934,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S02": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S02"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 36.468,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S02": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 2.1471266746520996,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "frontend-access-2": {
+        "keyword": {
+          "ids": [
+            "S02"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 5.474,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S02": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S02"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 22.321,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S02": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S02"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 37.246,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S02": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 5.035768508911133,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "analytics-sql-1": {
+        "keyword": {
+          "ids": [
+            "S03"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 5.87,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S03": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S03"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 20.891,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S03": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S03"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 38.254,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S03": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 3.2498366832733154,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "analytics-sql-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0,
+          "elapsed_ms": 1.611,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S03"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 33.127,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S03": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S03"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 41.279,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S03": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082,
+              "cross_score": 2.0985233783721924,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        }
+      },
+      "etl-bengaluru-1": {
+        "keyword": {
+          "ids": [
+            "S04"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 8.168,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S04": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S04"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 23.411,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S04": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S04"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 51.733,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S04": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.871146202087402,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "etl-bengaluru-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0,
+          "elapsed_ms": 2.446,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S04"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 22.154,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S04": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S04"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 47.506,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S04": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082,
+              "cross_score": -1.8977538347244263,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        }
+      },
+      "mobile-android-1": {
+        "keyword": {
+          "ids": [
+            "S05"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 9.977,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S05": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S05"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 23.934,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S05": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S05"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 43.671,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S05": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 6.194411754608154,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "mobile-android-2": {
+        "keyword": {
+          "ids": [
+            "S05"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 25.685,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S05": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S05"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 43.51,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S05": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S05"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 44.928,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S05": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 3.469381093978882,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "mobile-world-1": {
+        "keyword": {
+          "ids": [
+            "S06"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 8.485,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S06": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S06"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 19.829,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S06": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S06"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 42.247,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S06": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.659900665283203,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "mobile-world-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0,
+          "elapsed_ms": 1.505,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S06"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 18.801,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S06": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S06"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 39.112,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S06": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082,
+              "cross_score": -3.958188056945801,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        }
+      },
+      "observability-pune-1": {
+        "keyword": {
+          "ids": [
+            "S07"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 8.945,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S07": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S07"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 44.205,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S07": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S07"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 52.685,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S07": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 0.4146951138973236,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "observability-pune-2": {
+        "keyword": {
+          "ids": [
+            "S07"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 7.895,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S07": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S07"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 23.445,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S07": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S07"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 51.348,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S07": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 2.898545026779175,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "cloud-security-1": {
+        "keyword": {
+          "ids": [
+            "S08"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 11.171,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S08": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S08"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 21.976,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S08": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S08"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 46.161,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S08": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.150880336761475,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "cloud-security-2": {
+        "keyword": {
+          "ids": [
+            "S08"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 7.086,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S08": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S08"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 24.426,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S08": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S08"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 45.936,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S08": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.3928093910217285,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "us-integrations-1": {
+        "keyword": {
+          "ids": [
+            "S09"
+          ],
+          "ndcg_at_5": 0.8262346571285599,
+          "recall_at_5": 0.5,
+          "recall_at_10": 0.5,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 5.585,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S09": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S09",
+            "C"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 47.5,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S09": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            },
+            "C": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.17376534287144008
+        },
+        "cross_encoder": {
+          "ids": [
+            "S09",
+            "C"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 64.481,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S09": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 2.558521032333374,
+              "final_rank": 1
+            },
+            "C": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516,
+              "cross_score": -11.346283912658691,
+              "final_rank": 2
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.17376534287144008
+        }
+      },
+      "us-integrations-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0,
+          "elapsed_ms": 1.546,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "C",
+            "S09"
+          ],
+          "ndcg_at_5": 0.7967075809905066,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 22.904,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "C": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "S09": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.7967075809905066
+        },
+        "cross_encoder": {
+          "ids": [
+            "S09",
+            "C"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 68.242,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "C": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082,
+              "cross_score": -11.394492149353027,
+              "final_rank": 2
+            },
+            "S09": {
+              "keyword_rank": null,
+              "vector_rank": 2,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516,
+              "cross_score": -9.496100425720215,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        }
+      },
+      "cpp-punctuation-1": {
+        "keyword": {
+          "ids": [
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 8.524,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S10": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 22.668,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S10": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 51.762,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S10": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.524641513824463,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "cpp-punctuation-2": {
+        "keyword": {
+          "ids": [
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 7.668,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S10": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 20.9,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S10": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S10"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 49.007,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S10": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": -7.546308517456055,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "dotnet-punctuation-1": {
+        "keyword": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 31.782,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 51.98,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 71.203,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": -0.4559115767478943,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "dotnet-punctuation-2": {
+        "keyword": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 11.381,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 41.876,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 67.705,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 5.603069305419922,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "yearly-floor-1": {
+        "keyword": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 6.935,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 23.55,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 43.523,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 2.8052892684936523,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "yearly-floor-2": {
+        "keyword": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 6.263,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 19.074,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S11"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 45.509,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S11": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 3.6351943016052246,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "monthly-floor-1": {
+        "keyword": {
+          "ids": [
+            "G",
+            "A"
+          ],
+          "ndcg_at_5": 0.6309297535714574,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 0.5,
+          "elapsed_ms": 9.847,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "G": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "A": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "A",
+            "G"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 22.327,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "G": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534
+            },
+            "A": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.3690702464285426
+        },
+        "cross_encoder": {
+          "ids": [
+            "G",
+            "A"
+          ],
+          "ndcg_at_5": 0.6309297535714574,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 0.5,
+          "elapsed_ms": 58.78,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "G": {
+              "keyword_rank": 1,
+              "vector_rank": 2,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534,
+              "cross_score": 4.931275844573975,
+              "final_rank": 1
+            },
+            "A": {
+              "keyword_rank": 2,
+              "vector_rank": 1,
+              "fusion_score": 0.03252247488101534,
+              "final_score": 0.03252247488101534,
+              "cross_score": 4.706654071807861,
+              "final_rank": 2
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "monthly-floor-2": {
+        "keyword": {
+          "ids": [
+            "G",
+            "A"
+          ],
+          "ndcg_at_5": 0.6309297535714574,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 0.5,
+          "elapsed_ms": 9.172,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "G": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            },
+            "A": {
+              "keyword_rank": 2,
+              "vector_rank": null,
+              "fusion_score": 0.016129032258064516,
+              "final_score": 0.016129032258064516
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "G",
+            "A"
+          ],
+          "ndcg_at_5": 0.6309297535714574,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 0.5,
+          "elapsed_ms": 21.502,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "G": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            },
+            "A": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "A",
+            "G"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 67.095,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "G": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": -6.912484169006348,
+              "final_rank": 2
+            },
+            "A": {
+              "keyword_rank": 2,
+              "vector_rank": 2,
+              "fusion_score": 0.03225806451612903,
+              "final_score": 0.03225806451612903,
+              "cross_score": 3.544361114501953,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.3690702464285426
+        }
+      },
+      "ml-open-pay-1": {
+        "keyword": {
+          "ids": [
+            "S12"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 12.989,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S12": {
+              "keyword_rank": 1,
+              "vector_rank": null,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S12"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 22.395,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S12": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S12"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 42.804,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S12": {
+              "keyword_rank": 1,
+              "vector_rank": 1,
+              "fusion_score": 0.03278688524590164,
+              "final_score": 0.03278688524590164,
+              "cross_score": 4.0672383308410645,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 0.0
+        }
+      },
+      "ml-open-pay-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0,
+          "elapsed_ms": 2.662,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": 0.0
+        },
+        "hybrid": {
+          "ids": [
+            "S12"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 23.0,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S12": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        },
+        "cross_encoder": {
+          "ids": [
+            "S12"
+          ],
+          "ndcg_at_5": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "elapsed_ms": 42.583,
+          "fallback": false,
+          "expected_empty": false,
+          "returned_empty": false,
+          "trace": {
+            "S12": {
+              "keyword_rank": null,
+              "vector_rank": 1,
+              "fusion_score": 0.01639344262295082,
+              "final_score": 0.01639344262295082,
+              "cross_score": -9.689664840698242,
+              "final_rank": 1
+            }
+          },
+          "ndcg_delta_vs_keyword": 1.0
+        }
+      },
+      "unknown-region-empty-1": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 2.436,
+          "fallback": false,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "hybrid": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 16.594,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "cross_encoder": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 17.303,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        }
+      },
+      "unknown-region-empty-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 1.825,
+          "fallback": false,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "hybrid": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 15.152,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "cross_encoder": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 16.03,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        }
+      },
+      "paid-ml-empty-1": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 1.888,
+          "fallback": false,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "hybrid": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 13.673,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "cross_encoder": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 14.505,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        }
+      },
+      "paid-ml-empty-2": {
+        "keyword": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 1.846,
+          "fallback": false,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "hybrid": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 15.432,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        },
+        "cross_encoder": {
+          "ids": [],
+          "ndcg_at_5": null,
+          "recall_at_5": null,
+          "recall_at_10": null,
+          "reciprocal_rank": null,
+          "elapsed_ms": 15.104,
+          "fallback": true,
+          "expected_empty": true,
+          "returned_empty": true,
+          "trace": {},
+          "ndcg_delta_vs_keyword": null
+        }
+      }
+    }
+  },
+  "encoder_mode": "real-local",
+  "judgment_mode": "authored synthetic relevance assumptions",
+  "efficiency": {
+    "direct": {
+      "n": 35,
+      "p50": 31.958,
+      "p95": 56.188
+    },
+    "chat": {
+      "n": 38,
+      "p50": 34.285,
+      "p95": 72.085
+    },
+    "concurrency": 1,
+    "fixture_postings": 9,
+    "ranking_postings": 24,
+    "fixture_tokens": 0
+  }
+}

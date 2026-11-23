@@ -40,6 +40,7 @@ class Settings:
     embedding_mode: str = env("EMBEDDING_MODE", "off")
     model_cache: str = env("EMBEDDING_CACHE", str(ROOT / ".state/models"))
     fusion_weight: float = float(env("FUSION_WEIGHT", ".85"))
+    diversify_results: bool = env("DIVERSIFY_RESULTS", "false") == "true"
     reason_rerank: bool = env("REASON_RERANK", "false") == "true"
 
     def __post_init__(self):
