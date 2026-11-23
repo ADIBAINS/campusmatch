@@ -99,7 +99,7 @@ def render(report):
                 "Normalized patch metrics score field, operation and value together.",
                 "",
                 "| Field | Precision | Recall | F1 | False positives | False negatives |",
-                "|---|---:|---:|---:|---:|---:|",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )
         for field, v in behavior["per_field"].items():
@@ -121,15 +121,15 @@ def render(report):
                 "## Held-out ranking",
                 "",
                 f"Provenance **{report['judgment_mode']}**. Query paraphrases stay in one split.",
-                "Recall@5 uses the judgment pool. Cases without graded relevant jobs are excluded from quality averages.",
+                "Recall@10 uses the judgment pool. Cases without graded relevant jobs are excluded from quality averages.",
                 "",
-                "| Ranker | nDCG@5 | Recall@5 | Empty cases | Gains / losses / ties vs keyword | p95 (ms) |",
-                "|---|---:|---:|---:|---:|---:|",
+                "| Ranker | nDCG@5 | Recall@10 | MRR | nDCG 95% interval | Empty cases | Gains / losses / ties vs keyword | p95 (ms) |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )
         for name, s in ranking["heldout"].items():
             lines.append(
-                f"| {name} | {display(s['ndcg_at_5'])} | {display(s['recall_at_5'])} | {s['expected_empty_pass']}/{s['expected_empty_total']} | {s['gains_vs_keyword']} / {s['regressions_vs_keyword']} / {s['ties_vs_keyword']} | {s['latency_ms']['p95']} |"
+                f"| {name} | {display(s['ndcg_at_5'])} | {display(s['recall_at_10'])} | {display(s['mrr'])} | {s['ndcg_at_5_ci95'] or 'PENDING'} | {s['expected_empty_pass']}/{s['expected_empty_total']} | {s['gains_vs_keyword']} / {s['regressions_vs_keyword']} / {s['ties_vs_keyword']} | {s['latency_ms']['p95']} |"
             )
         lines.extend(
             [

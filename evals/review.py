@@ -51,7 +51,7 @@ def export_review(engine, path, queries, comparison, claims, seed):
     for query in queries:
         variants = comparison["per_query"][query["id"]]
         candidate_ids = sorted(
-            set(query["grades"])
+            set(query.get("grades", {}))
             | {key for result in variants.values() for key in result["ids"][:10]}
         )
         rng.shuffle(candidate_ids)

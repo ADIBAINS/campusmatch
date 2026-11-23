@@ -50,3 +50,9 @@ Read `backend/campusmatch/search/repository.py` and `backend/tests/test_p1.py`. 
 ### PostgreSQL query plan | P1
 
 The nine-row fixture plan records the bound search criteria, the eligibility predicates and the evidence that PostgreSQL used to order the survivors. Walk through the current revision join, filters and final sort in docs/query-plan.md. Why can scanning nine rows be cheaper than using an index? What do shared hits measure? Which estimate would you revisit with a larger corpus? PENDING human review.
+
+### Retrieval and metrics | P2
+
+Follow one query from the shared eligibility SQL through keyword and cosine top-50 lists. Each list contributes 1/(60 + rank) per candidate. Stable IDs break score ties. Explicit skill coverage can rerank survivors. The rendering query checks the current revision again. Why use ranks across unlike score scales? When can a vector be stale? How does the API behave if encoding fails?
+
+For evaluation, walk one graded query through discounted gain, recall over the judged relevant pool and the reciprocal rank of the first relevant result. Aggregate held-out queries and resample whole paraphrase families for the nDCG interval. Why omit queries with no judged relevant result? How does pooling affect recall? Why sample families together? Read search/service.py and evals/ranking.py. PENDING human review.

@@ -1,0 +1,468 @@
+[
+  {
+    "id": "ncr-backend-1",
+    "group": "ncr-backend",
+    "split": "development",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "query": "backend"
+    }
+  },
+  {
+    "id": "ncr-backend-2",
+    "group": "ncr-backend",
+    "split": "development",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "query": "api engineering internship"
+    }
+  },
+  {
+    "id": "remote-go-1",
+    "group": "remote-go",
+    "split": "heldout",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "preferred_skills": [
+        "go"
+      ],
+      "pay_policy": "confirmed_paid",
+      "query": "go api"
+    }
+  },
+  {
+    "id": "remote-go-2",
+    "group": "remote-go",
+    "split": "heldout",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "preferred_skills": [
+        "go"
+      ],
+      "pay_policy": "confirmed_paid",
+      "query": "golang services"
+    }
+  },
+  {
+    "id": "postgres-ncr-1",
+    "group": "postgres-ncr",
+    "split": "heldout",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "required_skills": [
+        "sql"
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "postgresql"
+    }
+  },
+  {
+    "id": "postgres-ncr-2",
+    "group": "postgres-ncr",
+    "split": "heldout",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "required_skills": [
+        "sql"
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "relational database queries"
+    }
+  },
+  {
+    "id": "ncr-confirmed-1",
+    "group": "ncr-confirmed",
+    "split": "development",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "pay_policy": "confirmed_paid",
+      "query": "backend"
+    }
+  },
+  {
+    "id": "ncr-confirmed-2",
+    "group": "ncr-confirmed",
+    "split": "development",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "pay_policy": "confirmed_paid",
+      "query": "api"
+    }
+  },
+  {
+    "id": "frontend-dashboards-1",
+    "group": "frontend-dashboards",
+    "split": "development",
+    "criteria": {
+      "role": "frontend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "pay_policy": "confirmed_paid",
+      "query": "react dashboards"
+    }
+  },
+  {
+    "id": "frontend-dashboards-2",
+    "group": "frontend-dashboards",
+    "split": "development",
+    "criteria": {
+      "role": "frontend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "pay_policy": "confirmed_paid",
+      "query": "component-based web interfaces"
+    }
+  },
+  {
+    "id": "etl-bengaluru-1",
+    "group": "etl-bengaluru",
+    "split": "heldout",
+    "criteria": {
+      "role": "data",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Bengaluru"
+        }
+      ],
+      "graduation_year": 2027,
+      "query": "etl pipelines"
+    }
+  },
+  {
+    "id": "etl-bengaluru-2",
+    "group": "etl-bengaluru",
+    "split": "heldout",
+    "criteria": {
+      "role": "data",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Bengaluru"
+        }
+      ],
+      "graduation_year": 2027,
+      "query": "scheduled data ingestion"
+    }
+  },
+  {
+    "id": "mobile-android-1",
+    "group": "mobile-android",
+    "split": "development",
+    "criteria": {
+      "role": "mobile",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "kotlin"
+    }
+  },
+  {
+    "id": "mobile-android-2",
+    "group": "mobile-android",
+    "split": "development",
+    "criteria": {
+      "role": "mobile",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "offline android synchronization"
+    }
+  },
+  {
+    "id": "mobile-world-1",
+    "group": "mobile-world",
+    "split": "heldout",
+    "criteria": {
+      "role": "mobile",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "WORLD"
+        }
+      ],
+      "query": "swift"
+    }
+  },
+  {
+    "id": "mobile-world-2",
+    "group": "mobile-world",
+    "split": "heldout",
+    "criteria": {
+      "role": "mobile",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "WORLD"
+        }
+      ],
+      "query": "apple mobile notifications"
+    }
+  },
+  {
+    "id": "observability-pune-1",
+    "group": "observability-pune",
+    "split": "heldout",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Pune"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "observability"
+    }
+  },
+  {
+    "id": "observability-pune-2",
+    "group": "observability-pune",
+    "split": "heldout",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Pune"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "monitoring traces and alerts"
+    }
+  },
+  {
+    "id": "cloud-security-1",
+    "group": "cloud-security",
+    "split": "development",
+    "criteria": {
+      "role": "security",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "pay_policy": "confirmed_paid",
+      "query": "cloud configuration"
+    }
+  },
+  {
+    "id": "cloud-security-2",
+    "group": "cloud-security",
+    "split": "development",
+    "criteria": {
+      "role": "security",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "pay_policy": "confirmed_paid",
+      "query": "audit access policies"
+    }
+  },
+  {
+    "id": "yearly-floor-1",
+    "group": "yearly-floor",
+    "split": "development",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "minimum_pay": {
+        "amount": 200000,
+        "currency": "INR",
+        "period": "year"
+      },
+      "query": "backend"
+    }
+  },
+  {
+    "id": "yearly-floor-2",
+    "group": "yearly-floor",
+    "split": "development",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "minimum_pay": {
+        "amount": 200000,
+        "currency": "INR",
+        "period": "year"
+      },
+      "query": "rest api"
+    }
+  },
+  {
+    "id": "ml-open-pay-1",
+    "group": "ml-open-pay",
+    "split": "development",
+    "criteria": {
+      "role": "data",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "classification models"
+    }
+  },
+  {
+    "id": "ml-open-pay-2",
+    "group": "ml-open-pay",
+    "split": "development",
+    "criteria": {
+      "role": "data",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "evaluate predictive algorithms"
+    }
+  },
+  {
+    "id": "frontend-testing-1",
+    "group": "frontend-testing",
+    "split": "development",
+    "criteria": {
+      "query": "frontend test automation"
+    }
+  },
+  {
+    "id": "frontend-testing-2",
+    "group": "frontend-testing",
+    "split": "development",
+    "criteria": {
+      "query": "testing browser interfaces"
+    }
+  },
+  {
+    "id": "python-tooling-1",
+    "group": "python-tooling",
+    "split": "development",
+    "criteria": {
+      "query": "python developer tooling"
+    }
+  },
+  {
+    "id": "python-tooling-2",
+    "group": "python-tooling",
+    "split": "development",
+    "criteria": {
+      "query": "python tools for developers"
+    }
+  },
+  {
+    "id": "mobile-quality-1",
+    "group": "mobile-quality",
+    "split": "development",
+    "criteria": {
+      "query": "mobile application testing"
+    }
+  },
+  {
+    "id": "mobile-quality-2",
+    "group": "mobile-quality",
+    "split": "development",
+    "criteria": {
+      "query": "quality assurance for mobile apps"
+    }
+  }
+]

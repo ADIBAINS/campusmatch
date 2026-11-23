@@ -81,3 +81,17 @@ fixture-close:
 .PHONY: gate-p1
 gate-p1:
 	bash scripts/gate-p1.sh
+
+.PHONY: corpus models eval-label gate-p2
+corpus:
+	$(RUN) python -m campusmatch.ingest.corpus
+
+models: fetch-model
+
+eval-label:
+	$(MAKE) eval EVAL_ARGS='--gold --ranker keyword --ranker vector --ranker hybrid --output .state/p2-label $(EVAL_ARGS)'
+
+gate-p2:
+	$(MAKE) test
+	$(MAKE) eval EVAL_ARGS='--output .state/p2-regression'
+	$(MAKE) eval-label

@@ -1,6 +1,7 @@
 from argparse import ArgumentParser
 from contextlib import ExitStack
 from dataclasses import replace
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -123,17 +124,24 @@ def offline_report(
     if encoder:
         index_corpus(ranking_db, encoder, model)
     queries = read("search-intents")
+    if args.gold:
+        queries = json.loads((ROOT / "evals/gold/intents.json").read_text())
+        report["metadata"]["gold_hash"] = hashlib.sha256(
+            (ROOT / "evals/gold/intents.json").read_bytes()
+        ).hexdigest()
     human = read_judgments(args.judgments) if args.judgments else None
     ranking = compare(
         ranking_db, settings, queries, variants, encoder, model, human=human
     )
+    if args.gold and not human:
+        print("PENDING: human relevance judgments for the 10 held-out intents.")
     behavior = report["behavior"]
     report.update(
         ranking=ranking,
         encoder_mode=encoder_mode,
         judgment_mode="human grades"
         if human
-        else "authored synthetic relevance assumptions",
+        else "PENDING: human judgments" if args.gold else "authored synthetic relevance assumptions",
         efficiency={
             "direct": direct,
             "chat": percentiles(behavior["latencies_ms"]),
@@ -164,7 +172,7 @@ def offline_report(
                 if baseline is not None and actual is not None
                 else None
             )
-            if case["expect_empty"] and not outcome["returned_empty"]:
+            if case.get("expect_empty") and not outcome["returned_empty"]:
                 report["failures"].append(
                     {"query": case["id"], "ranker": name, "issue": "expected empty"}
                 )
@@ -183,6 +191,7 @@ def main():
     parser.add_argument(
         "--ranker", action="append", choices=[*VARIANTS, "cross_encoder"]
     )
+    parser.add_argument("--gold", action="store_true", help="Use the ungraded v2 gold intent split")
     parser.add_argument("--judgments", type=Path)
     parser.add_argument("--second-reviewer", type=Path)
     parser.add_argument("--grounding-judgments", type=Path)
