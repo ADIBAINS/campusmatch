@@ -408,11 +408,11 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 ## Contributing
 
 1. Read [AGENTS.md](AGENTS.md), the [spec](docs/SPEC.md), and the relevant [phase brief](docs/phases/).
-2. Create a topic branch from the agreed contribution base and make a focused change. Prefix phase commits with an imperative subject such as `P6: document the hosted release`.
+2. Create a topic branch from `main` and make a focused change. Prefix phase commits with an imperative subject such as `P6: document the hosted release`.
 3. Run `make lint`, the relevant tests, and the phase or channel gate for your change. Preserve existing test expectations and record the exact commands, outcomes, and data provenance.
-4. Open a pull request with what changed and how to reproduce the check. Keep credentials, local databases, and generated reports out of Git. Use typed request schemas and bound SQL parameters, and treat employer posting text as untrusted input.
+4. Open a pull request into `main` with what changed and how to reproduce the check. Adil Bains handles merges. Keep credentials, local databases, and generated reports out of Git. Use typed request schemas and bound SQL parameters, and treat employer posting text as untrusted input.
 
-The GitHub default is `main`. The hosted source comes from `deploy-free`. **TODO: confirm** the contribution base branch and the maintainers' merge and review policy.
+The hosted source comes from `deploy-free`.
 
 ## Known limitations
 
@@ -424,11 +424,11 @@ The GitHub default is `main`. The hosted source comes from `deploy-free`. **TODO
 ## License and maintainers
 
 - License — **TODO: confirm** the license and add a license file.
-- Maintainer and preferred contact — **TODO: confirm** the name and where contributors should report issues or ask questions.
+- Maintainer — Adil Bains. [Email Adil](mailto:adilbains.work@gmail.com).
 
 ## Progress
 
 - README rehearsal (2026-11-24): verified `make setup PORTABLE=1` and `make up PORTABLE=1` in a clean checkout with cached dependencies. Verified `make setup`, `make up`, and `make seed` with Compose. `make test-fixture` and `make test` each passed 101 backend tests, and `make test-e2e` passed four Chromium tests against each stack. SQLite evaluation and replay each reported zero failures.
 - Hosted fixture deployment (2026-11-24, revision `a21b2a0`): Vercel Hobby and Northflank Developer Sandbox. PostgreSQL migration `0004`, pgvector 0.8.3, and idempotent seeding of nine fixtures were verified. Hosted web search, refinement, history, and secure cookies passed.
 - Last recorded P6 automated gate passed on 2026-11-24. The later `make gate-telegram` run passed 101 PostgreSQL tests and four Chromium tests with fixture data. The hosted Telegram webhook accepted updates from the allowlisted chat. The full hosted Telegram search check is pending consent and a first search.
-- Current phase: P6. Needs human: five real student observations, license, maintainer contact, and contribution policy. Next task: collect the observations and run `make pilot-report`.
+- Current phase: P6. Needs human: five real student observations and a license choice. Next task: collect the observations and run `make pilot-report`.
