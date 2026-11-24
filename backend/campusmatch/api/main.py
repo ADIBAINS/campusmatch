@@ -1,17 +1,21 @@
 from hmac import compare_digest
 import logging
+import os
+from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, insert, select, text
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from campusmatch.agent.fixture import FixtureAgent
 from campusmatch.agent.openai import OpenAIAgent
+from campusmatch.agent.provider import AgentProvider
 from campusmatch.api.conversation import TurnRequest, owned, submit
 from campusmatch.api.session import (
     COOKIE,
@@ -25,10 +29,11 @@ from campusmatch.db.schema import conversations, feedback, profiles, sessions, t
 from campusmatch.ingest.store import digest
 from campusmatch.logging import configure_logging
 from campusmatch.search.contracts import Criteria, Input, SearchRequest
+from campusmatch.search.daily_digest import inbox
 from campusmatch.search.encoder import local_encoder
 from campusmatch.search.repository import job_details
 from campusmatch.search.service import search
-from campusmatch.settings import Settings
+from campusmatch.settings import ROOT, Settings
 
 
 class Feedback(Input):
@@ -41,7 +46,11 @@ class Profile(Input):
     preferences: Criteria
 
 
-def create_app(settings=None, engine=None, agent=None):
+class DigestSubscription(Input):
+    enabled: bool
+
+
+def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
     configure_logging()
     settings = settings or Settings()
     engine = engine or make_engine(settings.database_url)
@@ -92,7 +101,7 @@ def create_app(settings=None, engine=None, agent=None):
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0001":
+                if revision != "0002":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":
@@ -175,7 +184,7 @@ def create_app(settings=None, engine=None, agent=None):
     @app.get("/v1/conversations/{conversation_id}/traces/{trace_id}")
     def trace(conversation_id: str, trace_id: str, request: Request):
         session = owner(request)
-        if not settings.trace or settings.data_mode != "fixture":
+        if not settings.trace or settings.data_mode != "fixture" or settings.agent_mode != "fixture":
             raise HTTPException(404, "Trace not available")
         with engine.connect() as connection:
             owned(connection, session, conversation_id)
@@ -315,5 +324,34 @@ def create_app(settings=None, engine=None, agent=None):
             httponly=True,
             samesite="lax",
         )
+
+    @app.get("/v1/me/digest")
+    def read_digest(request: Request):
+        session = owner(request)
+        with engine.connect() as connection:
+            enabled = connection.scalar(
+                select(profiles.c.digest_enabled).where(profiles.c.owner == session)
+            )
+            return {
+                "profile_saved": enabled is not None,
+                "enabled": bool(enabled),
+                **inbox(connection, settings, session),
+            }
+
+    @app.put("/v1/me/digest")
+    def subscribe(payload: DigestSubscription, request: Request):
+        session = owner(request, write=True)
+        with engine.begin() as connection:
+            changed = connection.execute(
+                update(profiles).where(profiles.c.owner == session)
+                .values(digest_enabled=payload.enabled)
+            )
+            if changed.rowcount != 1:
+                raise HTTPException(409, "Save search preferences before enabling digests.")
+        return {"enabled": payload.enabled}
+
+    site = Path(os.getenv("CAMPUSMATCH_STATIC_DIR", ROOT / "web/out"))
+    if (site / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=site, html=True), name="web")
 
     return app

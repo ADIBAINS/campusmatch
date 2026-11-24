@@ -15,6 +15,7 @@ from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
 from campusmatch.ingest.worker import embed_once, replay, work
 from campusmatch.search.contracts import Criteria
+from campusmatch.search.daily_digest import generate
 from campusmatch.search.encoder import SentenceEncoder, local_encoder
 from campusmatch.search.repository import eligible, keyword_query
 from campusmatch.search.reranker import CrossReranker, MODEL_KEY as CROSS_MODEL
@@ -28,10 +29,11 @@ from campusmatch.settings import (
 )
 
 
-def migrate(engine, target="head"):
+def migrate(engine, target="head", *, version_schema=None):
     config = Config(str(ROOT / "alembic.ini"))
     with engine.begin() as connection:
         config.attributes["connection"] = connection
+        config.attributes["version_schema"] = version_schema
         command.upgrade(config, target)
 
 
@@ -102,6 +104,7 @@ def main():
     optional = sub.add_parser("explain")
     optional.add_argument("--output", type=Path, required=True)
     sub.add_parser("embed")
+    sub.add_parser("digest")
     corpus = sub.add_parser("corpus")
     corpus.add_argument("--csv", type=Path)
     corpus.add_argument("--collection")
@@ -183,6 +186,8 @@ def main():
             print(f"Processed {count} embedding tasks with {DIMENSIONS} dimensions")
         elif args.command == "explain":
             explain(engine, settings, args.output)
+        elif args.command == "digest":
+            print(f"Created {generate(engine, settings)} daily digests.")
         elif args.command == "corpus":
             if bool(args.csv) != bool(args.collection):
                 sys.exit("Supply both --csv and --collection.")

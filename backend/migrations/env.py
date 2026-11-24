@@ -8,7 +8,11 @@ from campusmatch.settings import Settings
 def migrate():
     supplied = context.config.attributes.get("connection")
     if supplied is not None:
-        context.configure(connection=supplied, target_metadata=metadata)
+        context.configure(
+            connection=supplied,
+            target_metadata=metadata,
+            version_table_schema=context.config.attributes.get("version_schema"),
+        )
         with context.begin_transaction():
             context.run_migrations()
         return

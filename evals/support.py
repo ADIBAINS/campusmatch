@@ -67,7 +67,7 @@ def isolated_database(url):
             url, connect_args={"options": f"-c search_path={schema},public"}
         )
         try:
-            migrate(engine)
+            migrate(engine, version_schema=schema)
             yield engine
         finally:
             engine.dispose()

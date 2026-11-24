@@ -16,7 +16,9 @@ metadata = run_path(str(Path(__file__).parent.parent.joinpath("schema_v1.py")))[
 def upgrade():
     if op.get_bind().dialect.name == "postgresql":
         op.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    metadata.create_all(op.get_bind())
+    # Alembic owns the version check. PostgreSQL's search path can expose other
+    # schemas with tables of the same name, but this revision creates its own.
+    metadata.create_all(op.get_bind(), checkfirst=False)
 
 
 def downgrade():

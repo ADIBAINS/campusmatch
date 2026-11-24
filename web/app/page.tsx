@@ -174,6 +174,7 @@ export default function Home() {
       <div className="brand"><span className="brand-icon"><Compass size={23}/></span>Campus<span>Match</span></div>
       <div className="top-right">
         {mode && <span className="mode"><i/>{mode.data_mode === "fixture" ? "Fixture demo" : "Live listings"}</span>}
+        <a className="top-action" href="/inbox/">Inbox</a>
         <button className="top-action" onClick={() => setDialog("forget")} disabled={disabled}>Reset session</button>
       </div>
     </div></header>
@@ -204,7 +205,7 @@ export default function Home() {
             </div>)}
             {pending && <div className="message-pair"><p className="bubble user">{pending.message}</p><p className="bubble assistant">Checking matches…</p></div>}
           </div>
-          {mode?.data_mode === "fixture" && mode.trace && last && <details className="trace" key={last.trace_id} onToggle={(event) => {
+          {mode?.data_mode === "fixture" && mode.agent_mode === "fixture" && mode.trace && last && <details className="trace" key={last.trace_id} onToggle={(event) => {
             if (event.currentTarget.open && !trace) api(`/conversations/${conversation?.id}/traces/${last.trace_id}`).then(setTrace).catch((failure) => setError(failure.message));
           }}><summary>Tool trace</summary>{trace ? <pre>{JSON.stringify(trace, null, 2)}</pre> : <p className="muted">Loading trace…</p>}</details>}
           <form className="composer" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(message); }}>
