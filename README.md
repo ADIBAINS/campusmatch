@@ -49,10 +49,10 @@ The [hosted demo](https://campusmatch-mu.vercel.app) uses nine fictional listing
 
 ### Run locally with SQLite
 
-Use the deployment branch for the source revision behind the current hosted demo. Run these from a new checkout.
+Run these commands from a new checkout of `main`.
 
 ```bash
-git clone --branch deploy-free https://github.com/ADIBAINS/campusmatch.git
+git clone https://github.com/ADIBAINS/campusmatch.git
 cd campusmatch
 make setup PORTABLE=1
 make up PORTABLE=1
@@ -411,8 +411,6 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 2. Create a topic branch from `main` and make a focused change. Prefix phase commits with an imperative subject such as `P6: document the hosted release`.
 3. Run `make lint`, the relevant tests, and the phase or channel gate for your change. Preserve existing test expectations and record the exact commands, outcomes, and data provenance.
 4. Open a pull request into `main` with what changed and how to reproduce the check. Adil Bains handles merges. Keep credentials, local databases, and generated reports out of Git. Use typed request schemas and bound SQL parameters, and treat employer posting text as untrusted input.
-
-The hosted source comes from `deploy-free`.
 
 ## Known limitations
 

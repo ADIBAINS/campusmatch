@@ -6,7 +6,7 @@ CampusMatch uses two Northflank Sandbox services and a private PostgreSQL add-on
 
 Connect the CampusMatch GitHub repository to a Sandbox project. Give the integration access to this repository. Create a private PostgreSQL 16 add-on in the project. Link its `POSTGRES_URI` to the services and the migration job as `DATABASE_URL`. PostgreSQL provides the task queue for the Telegram worker. The migration enables `pgvector`. [Northflank PostgreSQL](https://northflank.com/docs/v1/application/databases-and-persistence/deploy-databases-on-northflank/deploy-postgresql-on-northflank)
 
-Build both services using the Dockerfile and build context at the repository root.
+Set the source branch to `main` for both services. Use the Dockerfile and build context at the repository root.
 
 - **API** uses the Dockerfile’s default command. Expose port `8000` over public HTTPS and set its readiness check to `/v1/health/ready`.
 - **Telegram worker** uses `python -m campusmatch.cli worker` as its command override. It needs outbound access to Telegram and an internal database connection. Leave its ports unpublished.
