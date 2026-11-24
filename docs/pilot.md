@@ -32,6 +32,8 @@ make pilot-report PILOT_OBSERVATIONS=.state/pilot/observations.csv
 
 The aggregate report is saved to `.state/p6-gate/pilot.json`. It separates data and agent modes and includes each task’s completion count, the share completing all four, median time among students who found a useful result, and failure counts. Publish aggregates after collecting at least five real observations.
 
+Optional columns let the moderator record the number of visible results on the first search, search turns, empty turns, empty turns followed by a non-empty search within two search turns, filter suggestion uses and employer link opens. Leave unobserved values blank. The report includes the denominators for the counts. Ask participants for consent before recording their observations.
+
 ## Relevance and grounding review
 
 The live held-out ranking used 120 human grades. [Gold set and development annotation instructions](../evals/gold/README.md)

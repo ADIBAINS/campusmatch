@@ -26,6 +26,10 @@ FIELDS = (
 MINIMUM_PARTICIPANTS = 5
 TIME_LIMIT_SECONDS = 300
 DEFAULT_OBSERVATIONS = Path(".state/pilot/observations.csv")
+OPTIONAL_COUNTS = (
+    "initial_results", "search_turns", "empty_turns", "recovered_empty_turns",
+    "relaxation_uses", "employer_clicks",
+)
 
 
 def read_observations(path):
@@ -63,6 +67,19 @@ def read_observations(path):
                         raise ValueError("Successful find time must be between 0 and 300 seconds.")
                 elif elapsed:
                     raise ValueError("Leave the time blank when no useful result was found.")
+                for name in OPTIONAL_COUNTS:
+                    number = (row.get(name) or "").strip()
+                    if number and not re.fullmatch(r"[0-9]{1,5}", number):
+                        raise ValueError(f"{name} must be a nonnegative whole number.")
+                    values[name] = int(number) if number else None
+                searches, empty, recovered, relaxations = (
+                    values[name] for name in ("search_turns", "empty_turns", "recovered_empty_turns", "relaxation_uses")
+                )
+                if any(
+                    low is not None and high is not None and low > high
+                    for low, high in ((empty, searches), (recovered, empty), (relaxations, searches))
+                ):
+                    raise ValueError("Search, empty-turn, recovery and relaxation counts are inconsistent.")
                 records.append(values)
                 participants.add(participant)
             except ValueError as error:
@@ -89,6 +106,19 @@ def summarize(observations):
             if row["found_useful"] == "yes"
         ]
         failures = Counter(row[column] for row in rows for column in TASKS.values() if row[column])
+        initial = [row["initial_results"] for row in rows if row.get("initial_results") is not None]
+        recovery = [row for row in rows if row.get("empty_turns") is not None
+                    and row.get("recovered_empty_turns") is not None]
+        empty_total = sum(row["empty_turns"] for row in recovery)
+        measurements = {
+            "initial_result_samples": len(initial),
+            "initial_searches_showing_three_or_more": sum(count >= 3 for count in initial),
+            "empty_turns_observed_for_recovery": empty_total,
+            "empty_turns_recovered_within_two_searches": sum(row["recovered_empty_turns"] for row in recovery),
+        }
+        for field in ("search_turns", "relaxation_uses", "employer_clicks"):
+            counts = [row[field] for row in rows if row.get(field) is not None]
+            measurements[field] = {"observed_sessions": len(counts), "total": sum(counts)}
         groups.append({
             "data_mode": data_mode, "agent_mode": agent_mode,
             "participant_count": len(rows), "completed_all": full,
@@ -96,6 +126,7 @@ def summarize(observations):
             "timed_results": len(times),
             "median_seconds_to_useful_result": median(times) if times else None,
             "failure_causes": {cause: failures[cause] for cause in CAUSES},
+            "search_measurements": measurements,
         })
     return {"status": "measured", **result, "cohorts": groups}
 
