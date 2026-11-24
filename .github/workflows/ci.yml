@@ -45,10 +45,15 @@ jobs:
       - run: make migrate && make seed && make seed
       - run: make test
       - run: make explain OUTPUT=.state/postgres-query-plan.md
-      - name: Evaluate pull request base
+      - name: Evaluate baseline revision
         env:
           CI_EVAL_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: make eval-baseline
+          DATABASE_URL: postgresql+psycopg://campusmatch:campusmatch@127.0.0.1:5432/campusmatch_baseline
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          # Older revisions can see the candidate's Alembic version in the public schema.
+          docker exec "$POSTGRES_CONTAINER" createdb --username=campusmatch campusmatch_baseline
+          make eval-baseline
       - run: make eval-ci
       - run: cd web && npx playwright install --with-deps chromium
       - run: npm --prefix web run build
