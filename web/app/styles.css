@@ -307,3 +307,46 @@ blockquote small { color:var(--muted); }
   .search-toolbar .chips { max-height: 4rem; overflow: auto; }
   .composer textarea { font-size: var(--type-label); }
 }
+
+/* Keep the chat layout stable during the short fade, then remove the content. */
+.conversation { height: auto; min-height: 0; }
+.chat-content { flex: none; height: clamp(330px, calc(70dvh - 70px), 550px); }
+@media (max-width: 720px) {
+  .chat-content { height: 285px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.primary,.secondary,.icon-button,.send,.example,.tabs button):not(:focus-visible) {
+    transition: transform var(--motion-press) var(--ease-out);
+  }
+  :is(.primary,.secondary,.icon-button,.send,.example,.tabs button):active:enabled:not(:focus-visible),
+  a.primary:active:not(:focus-visible) { transform: scale(.97); }
+
+  .chat-toggle:not(:focus-visible) svg { transition: transform var(--motion-quick) var(--ease-out); }
+
+  @supports (transition-behavior: allow-discrete) {
+    .chat-content {
+      transition:
+        opacity var(--motion-panel) var(--ease-out),
+        transform var(--motion-panel) var(--ease-spring),
+        display var(--motion-panel) allow-discrete;
+    }
+    .chat-content[data-open="false"] {
+      opacity: 0;
+      transform: translateY(-4px);
+      transition-duration: var(--motion-quick);
+    }
+    @starting-style {
+      .chat-content[data-open="true"] { opacity: 0; transform: translateY(-4px); }
+    }
+    .conversation:has(.chat-toggle:focus-visible) .chat-content { transition: none; }
+  }
+
+  .job-list > .job-card:not(.job-skeleton):nth-child(-n+6) {
+    transition: opacity var(--motion-quick) var(--ease-out), transform var(--motion-quick) var(--ease-out);
+  }
+  @starting-style {
+    .job-list > .job-card:not(.job-skeleton):nth-child(-n+6) { opacity: 0; transform: translateY(4px); }
+  }
+  body:has(:focus-visible) .job-list > .job-card { transition: none; }
+}
