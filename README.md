@@ -42,7 +42,7 @@ Use `make test-fixture`, `make eval EVAL_ARGS='--database sqlite'` and `make dem
 |---|---|
 | Three-minute interview walkthrough | [Demo script](docs/interview-demo.md) |
 | Architecture, filter rules and API requests | [Architecture and API](docs/architecture.md) |
-| One-host deployment, restore and rollback | [Runbook](docs/runbook.md) |
+| One-host deployment, restore and rollback | [Runbook](docs/RUNBOOK.md) |
 | Offline behavior and synthetic ranking | [Markdown](evals/reports/offline.md) · [JSON](evals/reports/offline.json) |
 | Recorded environment and pending checks | [Verification record](docs/verification.md) |
 | Human annotation and five-student pilot | [Review and pilot guide](docs/pilot.md) · [Blinded sheets](evals/reports/review/) |
@@ -125,13 +125,19 @@ The verification chip explains signal checks for the current revision. Search el
 
 Run `DATA_MODE=live make verification-sample` on the live database to prepare the [calibration review](docs/verification-calibration.md).
 
+## P5 release checks
+
+Run `make setup`, then `make gate-p5` with the pinned pgvector image cached. The local gate evaluates the saved pre-P5 main commit by default. Set `CI_EVAL_BASE_REF` to measure a different base commit. The PR workflow measures the actual base SHA and fails if any mandatory case fails or if held-out nDCG@5 drops more than `CI_NDCG_MARGIN` (default 0.02). The gate uses fixture vectors and authored synthetic judgments.
+
+Use the [runbook](docs/RUNBOOK.md) for the local HTTPS rehearsal or a single-host release. See [observed scale and reranking results](docs/experiments.md) for the configuration and reports.
+
 ## Progress
 
-- Last passing gate: P4 automated checks and live sync (2026-11-24, tested commit `31245ef`). Current phase: P4. The human verification review is recorded, with precision and recall undefined on this sample.
-- `P4_LIVE_BOARD=enterpret GREENHOUSE_BOARDS=enterpret CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p4` exited 0. PostgreSQL ran 70 deterministic tests and the TypeScript check passed. The live Enterpret snapshot contained 14 postings and 2 open internships. The [live source report](.state/live-source-enterpret.json) is separate from recorded fixtures.
-- `make build-static` and `make test-e2e` passed on the static API-served fixture demo with SQLite and the cached Chromium build. Three browser tests passed, including the verification chip and its reasons.
-- With the local live PostgreSQL snapshot selected, `GREENHOUSE_BOARDS=enterpret LEVER_BOARDS= CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make verify-links LINK_ARGS='--limit 5'` recorded five reachable public job links. `make verification-sample VERIFICATION_ARGS='--count 110'` exported 72 internships, 20 other early-career postings and 18 other live postings. No paid model calls were made.
-- `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make verification-report VERIFICATION_ARGS='--sample .state/p4-review/verification-calibration.csv --judgments .state/p4-review/verification-human-validated.csv'` exited 0. Nine rows with changed employer URLs were excluded and two title encoding differences were restored from the original export. All 101 remaining human grades were `legitimate`. At threshold 50 the scorer flagged zero postings. The [calibration report](.state/p4-gate/verification.json) records 101 true negatives and undefined precision and recall.
-- Pending: the P3 live provider smoke test requires a server-side key, model ID and positive spending ceiling. P2 development judgments remain pending.
-- Needs human: review a follow-up sample containing unreliable postings to measure detection, or approve starting P5 with this limitation recorded.
-- Next task: preserve the submitted calibration and wait for the next phase or follow-up sample decision.
+- Last passing gate: P5 (2026-11-24, tested commit `cb4962b`). Current phase: P5, local release checks complete.
+- `UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p5` exited 0. Ruff, TypeScript, 73 PostgreSQL tests, five focused failure checks, the base-branch nDCG@5 comparison and a 1,000-row pgvector smoke benchmark passed.
+- `CAMPUSMATCH_PUBLIC_BUILD_NETWORK=1 CAMPUSMATCH_PUBLIC_BUILD_MAX_USD=0 bash scripts/rehearse-release.sh` exited 0. Loopback HTTPS served the fixture release with a Secure and HttpOnly cookie, rejected a cross-origin write and restored nine postings and 27 evidence spans from backup.
+- `OPENBLAS_NUM_THREADS=1 make benchmark BENCHMARK_ARGS='--engine pgvector --sizes 10000 100000 --queries 20 --output .state/p5-benchmark'` exited 0 using disposable PostgreSQL. The [synthetic scale report](evals/reports/p5/scale-pgvector.md) separates exact and HNSW results.
+- The pinned local cross-encoder ran against the 120 P2 human judgments. The feedback experiment ran separately on authored synthetic judgments. The approved criteria kept keyword as the default and the reason flag off. Results and commands are in [the experiments report](docs/experiments.md).
+- Pending: hosted GitHub Actions was not run in this local session. The P3 live-provider smoke still requires a server-side key, model ID and positive spending ceiling. P4 calibration has 101 human labels and zero unreliable examples, so precision and recall remain undefined.
+- Needs human: approve P6 and provide at least five real pilot participants.
+- Next task: prepare the P6 pilot materials and participant workflow once approved.
