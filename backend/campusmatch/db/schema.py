@@ -163,9 +163,10 @@ embeddings = revision_table(
 tasks = table(
     "tasks",
     pk(),
-    fk("job_id", "jobs.id", nullable=False),
-    C("revision", Integer, nullable=False),
-    C("model", String(150), nullable=False),
+    fk("job_id", "jobs.id"),
+    C("revision", Integer),
+    C("model", String(150)),
+    C("telegram_update_id", BigInteger, ForeignKey("channel_updates.id", name="fk_tasks_telegram_update", ondelete="CASCADE"), unique=True),
     C("state", String(20), nullable=False),
     C("attempts", Integer, nullable=False, default=0),
     time("next_attempt", nullable=False),
@@ -232,6 +233,34 @@ feedback = table(
     C("reason", String(40)),
     time("created_at", nullable=False),
 )
+channel_identities = table(
+    "channel_identities",
+    C("provider", String(24), primary_key=True),
+    C("external_user_id", BigInteger, primary_key=True),
+    fk("owner_id", "sessions.id", nullable=False, unique=True),
+    C("chat_id", BigInteger, nullable=False),
+    time("consent_at"),
+    C("state", String(12), nullable=False),
+    C("conversation_id", String(160)),
+    C("version", Integer, nullable=False, default=0),
+    C("send_after_ms", BigInteger, nullable=False, default=0),
+)
+channel_updates = table(
+    "channel_updates",
+    C("id", BigInteger, primary_key=True, autoincrement=False),
+    fk("owner_id", "channel_identities.owner_id", nullable=False),
+    C("event", JSON, nullable=False),
+    C("reply", JSON),
+    C("next_part", Integer, nullable=False, default=0),
+    C("turn_day", Integer),
+)
+channel_callbacks = table(
+    "channel_callbacks",
+    pk(),
+    fk("owner_id", "channel_identities.owner_id", nullable=False),
+    C("action", JSON, nullable=False),
+    time("expires_at", nullable=False),
+)
 eval_runs = table(
     "eval_runs",
     pk(),
@@ -256,6 +285,8 @@ Index("ix_owner_feedback", feedback.c.owner, feedback.c.state, feedback.c.job_id
 Index("ix_owner_conversations", conversations.c.owner)
 Index("ix_turn_version", turns.c.conversation_id, turns.c.version)
 Index("ix_task_claim", tasks.c.state, tasks.c.next_attempt, tasks.c.lease_until)
+Index("ix_channel_update_owner", channel_updates.c.owner_id, channel_updates.c.id)
+Index("ix_channel_callback_owner", channel_callbacks.c.owner_id)
 Index("ix_sync_source", sync_runs.c.source_id, sync_runs.c.started_at)
 Index("ix_weighted_search", revisions.c.search_vector, postgresql_using="gin").ddl_if(
     dialect="postgresql"

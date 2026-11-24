@@ -166,6 +166,12 @@ Run `make gate-p6` with the pinned pgvector image, cached Python and npm depende
 
 Run at least five campus sessions using the [moderator guide](docs/pilot.md). After recording observations in `.state/pilot/observations.csv`, run `make pilot-report`. The report separates corpus and agent modes.
 
+## Telegram chat
+
+Run `make bot-sim` after `make setup` to try the private-chat flow with fixture data and no network. Type `/start`, then use `/tap TOKEN` with the Accept button’s token. `make bot-poll` starts the local Telegram poller. `make bot-webhook URL=...` registers an HTTPS webhook for the API and worker. [Setup and commands](docs/telegram.md)
+
+`make gate-telegram` covers the Telegram adapter and the existing deterministic backend, evaluation, and browser suites. It uses the cached pgvector image, dependencies, and Chromium. The Telegram delivery smoke runs when both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_TEST_CHAT_ID` are configured.
+
 ## Engineering decisions to discuss
 
 - **SQL and indexing.** Current-revision joins, shared eligibility predicates and the recorded PostgreSQL plan show how filters and indexes interact.
@@ -184,6 +190,8 @@ Run at least five campus sessions using the [moderator guide](docs/pilot.md). Af
 
 ## Progress
 
+- Telegram gate (2026-11-24): `UV_CACHE_DIR=/tmp/campusmatch-uv CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell make gate-telegram` exited 0. It passed 101 PostgreSQL tests, including 13 Telegram tests, and four Chromium tests. The fixture evaluation and demo had zero failures. [Full Telegram gate log](.state/gate-telegram.log)
+- `UV_CACHE_DIR=/tmp/campusmatch-uv UV_OFFLINE=1 uv run --frozen pytest backend/tests/test_telegram.py -q` passed 13 SQLite tests. `make bot-sim` completed the fixture consent and first search over stdin and stdout. PENDING: telegram token. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_TEST_CHAT_ID` for the optional delivery smoke. [Telegram setup](docs/telegram.md)
 - Last passing gate: P6 automated acceptance (2026-11-24, repository cleanup). Current phase: P6, with the student pilot pending.
 - `UV_CACHE_DIR=/tmp/campusmatch-uv CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell P6_HUMAN_REPORT=.state/review-improvements/ranking/p2.json P6_LIVE_BOARD= PROVIDER_API_KEY= OPENAI_API_KEY= SPEND_CEILING_USD= make gate-p6` exited 0. Ruff, TypeScript, 88 PostgreSQL tests and four Chromium tests passed. The fixture evaluation and demo reported zero failures. Live sync, the live model and human reviews remain pending as listed below. [Cleanup acceptance log](.state/cleanup-gate-p6.log)
 - `make gate-p6` exited 0 in a clean detached worktree with `P6_LIVE_BOARD=enterpret`, the approved source settings, the cached Chromium build and `P6_HUMAN_REPORT` pointing to the frozen P2 human report. Setup ran offline, both seeds left identical table counts with nine fixture postings, 75 PostgreSQL tests and three browser tests passed, and `make eval` and `make demo` reported zero failures. [Acceptance log](.state/p6-gate/acceptance.log)

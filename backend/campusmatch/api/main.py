@@ -8,15 +8,14 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import delete, insert, select, text, update
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from campusmatch.agent.fixture import FixtureAgent
 from campusmatch.agent.openai import OpenAIAgent
 from campusmatch.agent.provider import AgentProvider
-from campusmatch.api.conversation import TurnRequest, owned, submit
+from campusmatch.api.accounts import delete_owner, save_profile, set_feedback
+from campusmatch.api.conversation import TurnRequest, owned, start_conversation, submit
 from campusmatch.api.session import (
     COOKIE,
     find_owner,
@@ -24,8 +23,10 @@ from campusmatch.api.session import (
     signature,
     start_session,
 )
-from campusmatch.db.core import epoch, make_engine
-from campusmatch.db.schema import conversations, feedback, profiles, sessions, turns
+from campusmatch.channels.telegram import TelegramConfig
+from campusmatch.channels.webhook import install_webhook
+from campusmatch.db.core import make_engine
+from campusmatch.db.schema import feedback, profiles, turns
 from campusmatch.ingest.store import digest
 from campusmatch.logging import configure_logging
 from campusmatch.search.contracts import Criteria, Input, SearchRequest
@@ -51,7 +52,7 @@ class DigestSubscription(Input):
     enabled: bool
 
 
-def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
+def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *, telegram=None):
     configure_logging()
     settings = settings or Settings()
     engine = engine or make_engine(settings.database_url)
@@ -105,7 +106,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0003":
+                if revision != "0004":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":
@@ -134,25 +135,8 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
     @app.post("/v1/conversations", status_code=201)
     def create_conversation(request: Request):
         session = owner(request, write=True)
-        identifier = str(uuid4())
         with engine.begin() as connection:
-            profile = connection.scalar(
-                select(profiles.c.preferences).where(profiles.c.owner == session)
-            )
-            connection.execute(
-                insert(conversations).values(
-                    id=identifier,
-                    owner=session,
-                    version=0,
-                    state=profile or Criteria().model_dump(),
-                    created_at=epoch(),
-                )
-            )
-        return {
-            "id": identifier,
-            "state_version": 0,
-            "filter_chips": profile or Criteria().model_dump(),
-        }
+            return start_conversation(connection, session)
 
     @app.get("/v1/conversations/{conversation_id}")
     def get_conversation(conversation_id: str, request: Request):
@@ -287,57 +271,21 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
     def record_feedback(job_id: str, payload: Feedback, request: Request):
         session = owner(request, write=True)
         with engine.begin() as connection:
-            if job_details(connection, settings, session, job_id) is None:
-                raise HTTPException(404, "Job not found")
-            if payload.state == "clear":
-                connection.execute(
-                    delete(feedback).where(
-                        feedback.c.job_id == job_id, feedback.c.owner == session
-                    )
-                )
-            else:
-                builder = (
-                    pg_insert
-                    if connection.dialect.name == "postgresql"
-                    else sqlite_insert
-                )
-                values = {
-                    "state": payload.state,
-                    "reason": payload.reason if payload.state == "hidden" else None,
-                }
-                connection.execute(
-                    builder(feedback)
-                    .values(owner=session, job_id=job_id, created_at=epoch(), **values)
-                    .on_conflict_do_update(
-                        index_elements=[feedback.c.owner, feedback.c.job_id],
-                        set_=values,
-                    )
-                )
+            set_feedback(connection, settings, session, job_id, payload.state, payload.reason)
         return {"state": payload.state}
 
     @app.put("/v1/me/profile")
     def remember(payload: Profile, request: Request):
         session = owner(request, write=True)
         with engine.begin() as connection:
-            builder = (
-                pg_insert if connection.dialect.name == "postgresql" else sqlite_insert
-            )
-            values = {
-                "preferences": payload.preferences.model_dump(),
-                "consented_at": epoch(),
-            }
-            connection.execute(
-                builder(profiles)
-                .values(owner=session, **values)
-                .on_conflict_do_update(index_elements=[profiles.c.owner], set_=values)
-            )
+            save_profile(connection, session, payload.preferences)
         return {"saved": True}
 
     @app.delete("/v1/me", status_code=204)
     def forget(request: Request, response: Response):
         session = owner(request, write=True)
         with engine.begin() as connection:
-            connection.execute(delete(sessions).where(sessions.c.id == session))
+            delete_owner(connection, session)
         response.delete_cookie(
             COOKIE,
             path="/",
@@ -371,6 +319,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
                 raise HTTPException(409, "Save search preferences before enabling digests.")
         return {"enabled": payload.enabled}
 
+    install_webhook(app, engine, telegram or TelegramConfig())
     site = Path(os.getenv("CAMPUSMATCH_STATIC_DIR", ROOT / "web/out"))
     if (site / "index.html").is_file():
         app.mount("/", StaticFiles(directory=site, html=True), name="web")

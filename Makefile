@@ -141,3 +141,17 @@ models: fetch-model
 
 eval-label:
 	$(RUN) python -m evals.run offline --p2 --corpus live --encoder local --output .state/p2-review $(EVAL_ARGS)
+
+.PHONY: bot-sim bot-poll bot-webhook gate-telegram
+bot-sim:
+	@TELEGRAM_MODE=fake UV_OFFLINE=1 $(RUN) python -m campusmatch.channels.cli simulate
+
+bot-poll:
+	@TELEGRAM_MODE=polling $(RUN) python -m campusmatch.channels.cli poll
+
+bot-webhook: export TELEGRAM_WEBHOOK_URL = $(URL)
+bot-webhook:
+	@TELEGRAM_MODE=webhook $(RUN) python -m campusmatch.channels.cli webhook
+
+gate-telegram:
+	bash scripts/gate-telegram.sh

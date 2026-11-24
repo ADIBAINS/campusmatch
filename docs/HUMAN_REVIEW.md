@@ -132,3 +132,17 @@ To demonstrate the behavior, reproduce the fixture's remote-only empty result an
 1. Why does the preview keep the existing graduation year when allowing an unspecified rule?
 2. What can the explanation establish about eligibility that it cannot establish about ranking?
 3. Why resample intent-level differences instead of subtracting two independent confidence intervals?
+
+## Telegram identity and idempotency
+
+**What it does.** A verified private Telegram sender resolves to a server-owned UUID in `channel_identities`. This UUID uses the same ownership rules and deletion cascade as a browser session. The Telegram adapter keeps its own conversation ID and version and never constructs a web session cookie. One transaction inserts an update and its queue task. Callback data names an expiring, owner-scoped record.
+
+**Why this design.** The queue can finish a task after an API restart. The chat’s oldest unfinished task holds its place while a reply is rate-limited. If a worker restarts after the shared service commits a turn, `tg:<update_id>` replays the stored turn and its displayed order. Outbound delivery reserves each message before sending because Telegram does not supply a send idempotency key. Only a definite rejection such as a 429 allows a safe retry.
+
+**One-minute explanation.** The webhook authenticates the request, rejects non-private updates and records the update ID once. A worker resolves the private chat to a CampusMatch owner, checks consent, and calls the same versioned turn service used by the web route. It reloads the version and retries once on a conflict. The bot renders a stored response and puts opaque, owner-checked tokens in its buttons. If a student deletes their account, the owner cascade removes their shared data, identity, updates, tokens and related queue tasks.
+
+**Interview questions**
+
+1. What happens if two workers claim updates from the same chat at the same time?
+2. What prevents a retried webhook or an expired worker lease from calling the model again after a successful turn?
+3. Why does the outbox reserve a message before calling Telegram, and when can an interrupted send leave a missing reply?

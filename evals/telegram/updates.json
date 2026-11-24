@@ -1,0 +1,213 @@
+{
+  "provenance": "fixture",
+  "start": {
+    "update_id": 900001,
+    "message": {
+      "message_id": 1,
+      "date": 1768478400,
+      "from": {
+        "id": 909010001,
+        "is_bot": false,
+        "first_name": "Fixture"
+      },
+      "chat": {
+        "id": 909010001,
+        "type": "private"
+      },
+      "text": "/start"
+    }
+  },
+  "pre_consent": {
+    "update_id": 900002,
+    "message": {
+      "message_id": 2,
+      "date": 1768478400,
+      "from": {
+        "id": 909010001,
+        "is_bot": false,
+        "first_name": "Fixture"
+      },
+      "chat": {
+        "id": 909010001,
+        "type": "private"
+      },
+      "text": "Private text before consent"
+    }
+  },
+  "callback": {
+    "update_id": 900003,
+    "callback_query": {
+      "id": "9090100010001",
+      "chat_instance": "909010001",
+      "from": {
+        "id": 909010001,
+        "is_bot": false,
+        "first_name": "Fixture"
+      },
+      "message": {
+        "message_id": 1,
+        "date": 1768478400,
+        "chat": {
+          "id": 909010001,
+          "type": "private"
+        }
+      },
+      "data": "replace_with_rendered_token"
+    }
+  },
+  "group": {
+    "update_id": 900004,
+    "message": {
+      "message_id": 4,
+      "date": 1768478400,
+      "from": {
+        "id": 909010001,
+        "is_bot": false,
+        "first_name": "Fixture"
+      },
+      "chat": {
+        "id": -901020,
+        "type": "group"
+      },
+      "text": "/start"
+    }
+  },
+  "oracle": [
+    {
+      "update": {
+        "update_id": 900010,
+        "message": {
+          "message_id": 10,
+          "date": 1768478400,
+          "from": {
+            "id": 909010001,
+            "is_bot": false,
+            "first_name": "Fixture"
+          },
+          "chat": {
+            "id": 909010001,
+            "type": "private"
+          },
+          "text": "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL."
+        }
+      }
+    },
+    {
+      "update": {
+        "update_id": 900011,
+        "message": {
+          "message_id": 11,
+          "date": 1768478400,
+          "from": {
+            "id": 909010001,
+            "is_bot": false,
+            "first_name": "Fixture"
+          },
+          "chat": {
+            "id": 909010001,
+            "type": "private"
+          },
+          "text": "Remote within India works too. Only show confirmed paid roles."
+        }
+      }
+    },
+    {
+      "update": {
+        "update_id": 900012,
+        "message": {
+          "message_id": 12,
+          "date": 1768478400,
+          "from": {
+            "id": 909010001,
+            "is_bot": false,
+            "first_name": "Fixture"
+          },
+          "chat": {
+            "id": 909010001,
+            "type": "private"
+          },
+          "text": "Why is the second one here? Am I eligible?"
+        }
+      }
+    },
+    {
+      "update": {
+        "update_id": 900013,
+        "message": {
+          "message_id": 13,
+          "date": 1768478400,
+          "from": {
+            "id": 909010001,
+            "is_bot": false,
+            "first_name": "Fixture"
+          },
+          "chat": {
+            "id": 909010001,
+            "type": "private"
+          },
+          "text": "Only roles that explicitly accept my batch."
+        }
+      }
+    },
+    {
+      "event": "close_e"
+    },
+    {
+      "update": {
+        "update_id": 900015,
+        "message": {
+          "message_id": 15,
+          "date": 1768478400,
+          "from": {
+            "id": 909010001,
+            "is_bot": false,
+            "first_name": "Fixture"
+          },
+          "chat": {
+            "id": 909010001,
+            "type": "private"
+          },
+          "text": "Search again"
+        }
+      }
+    },
+    {
+      "update": {
+        "update_id": 900016,
+        "message": {
+          "message_id": 16,
+          "date": 1768478400,
+          "from": {
+            "id": 909010001,
+            "is_bot": false,
+            "first_name": "Fixture"
+          },
+          "chat": {
+            "id": 909010001,
+            "type": "private"
+          },
+          "text": "Details for result 2 on turn 4"
+        }
+      }
+    },
+    {
+      "update": {
+        "update_id": 900017,
+        "message": {
+          "message_id": 17,
+          "date": 1768478400,
+          "from": {
+            "id": 909010001,
+            "is_bot": false,
+            "first_name": "Fixture"
+          },
+          "chat": {
+            "id": 909010001,
+            "type": "private"
+          },
+          "text": "Actually, remote only."
+        }
+      }
+    }
+  ]
+}
