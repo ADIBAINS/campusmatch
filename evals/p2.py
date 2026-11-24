@@ -1,5 +1,6 @@
 """P2 retrieval comparison and blinded review pool."""
 
+import csv
 import json
 from random import Random
 
@@ -12,6 +13,10 @@ from evals.ranking import compare, pooled_ids
 from evals.review import read_judgments, write_csv
 
 GOLD = ROOT / "evals/gold/intents.json"
+
+
+def spreadsheet_text(value):
+    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
 
 
 def evaluate(engine, settings, args, encoder, model_key, encoder_mode, meta, variants):
@@ -94,9 +99,9 @@ def evaluate(engine, settings, args, encoder, model_key, encoder_mode, meta, var
                     "synthetic" if posting.provider == "synthetic"
                     else settings.data_mode
                 ),
-                "title": posting.title,
-                "company": posting.company,
-                "employer_text": posting.text,
+                "title": spreadsheet_text(posting.title),
+                "company": spreadsheet_text(posting.company),
+                "employer_text": spreadsheet_text(posting.text),
                 "pool_fingerprint": fingerprint,
                 "search_as_of": search_as_of,
                 "grade": grades.get(job_id, ""),
@@ -110,7 +115,13 @@ def evaluate(engine, settings, args, encoder, model_key, encoder_mode, meta, var
         "posting_provenance", "title", "company", "employer_text",
         "pool_fingerprint", "search_as_of", "grade", "judgment_provenance",
     ]
-    write_csv(args.output / "relevance-pool.csv", fields, rows)
+    output = args.output / "relevance-pool.csv"
+    # The pool can become a working annotation file between export runs.
+    if output.exists():
+        with output.open(newline="", encoding="utf-8") as current:
+            if any(row.get("grade", "").strip() for row in csv.DictReader(current)):
+                output = args.output / f"relevance-pool-{meta['run_id']}.csv"
+    write_csv(output, fields, rows)
 
     pending = []
     for split in review_counts:
@@ -137,6 +148,7 @@ def evaluate(engine, settings, args, encoder, model_key, encoder_mode, meta, var
         "ranking": ranking,
         "encoder_mode": encoder_mode,
         "judgment_mode": "human" if human else "pending human labels",
+        "review_pool_file": output.name,
         "pending": pending,
         "failures": [],
     }
