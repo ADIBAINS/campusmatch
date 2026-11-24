@@ -15,7 +15,7 @@ TEST_DATABASE_URL ?= postgresql+psycopg://campusmatch:campusmatch@127.0.0.1:5432
 
 setup:
 	@test -f .env || { install -m 600 .env.example .env; if [ "$(PORTABLE)" = 1 ]; then sed -i 's|^DATABASE_URL=.*|DATABASE_URL=sqlite:///.state/fixture.db|' .env; fi; }
-	$(UV) sync --frozen
+	$(UV) sync --frozen --inexact
 	npm --prefix web ci $(NPM_FLAGS)
 
 up:
@@ -51,7 +51,7 @@ eval:
 eval-live:
 	$(RUN) python -m evals.run live $(EVAL_ARGS)
 
-.PHONY: lint eval-baseline eval-ci gate-p5 gate-p6 pilot-report
+.PHONY: lint eval-baseline eval-ci gate-p5 gate-p6 pilot-report coverage
 lint:
 	$(UV) run --frozen ruff check --select E9,F63,F7,F82 backend evals
 	@for script in scripts/*.sh; do bash -n "$$script" || exit; done
@@ -71,6 +71,9 @@ gate-p6:
 
 pilot-report:
 	$(RUN) python -m evals.pilot $(if $(PILOT_OBSERVATIONS),--observations "$(PILOT_OBSERVATIONS)")
+
+coverage:
+	$(RUN) python -m evals.coverage $(COVERAGE_ARGS)
 
 sync:
 	@test -n "$(BOARD)" || { echo "Set BOARD to an allowlisted board token."; exit 2; }
