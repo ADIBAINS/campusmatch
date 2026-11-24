@@ -88,10 +88,11 @@ Annotate `.state/p2-review/relevance-pool.csv` using the [gold set instructions]
 
 ## Progress
 
-- Last passing gate: P2 automated checks (2026-11-24, tested commit `f20d7d7`). P1 passed on PostgreSQL at `294d8e2`. Current phase: P2, awaiting human relevance judgments.
+- Last passing gate: P2 automated checks (2026-11-24, tested commit `f20d7d7`). P1 passed on PostgreSQL at `294d8e2`. Current phase: P2, with the held-out live evaluation complete.
 - `UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p2` exited 0 on PostgreSQL with 7 tests passed and zero fixture comparison failures. `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make test-fixture` passed 62 tests and TypeScript before the final export hardening, which was checked by the P2 gate.
 - With the local P2 PostgreSQL connection loaded from `.state/p2-postgres.env`, `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make corpus CORPUS_ARGS=--fetch` built a live corpus of 3,362 active postings across 14 allowlisted boards. There were 92 live internships or early-career roles, 208 short of the live target. `make corpus CORPUS_ARGS='--synthetic-count 208'` added 208 separately reported synthetic internships.
 - `CAMPUSMATCH_PUBLIC_MODEL_NETWORK=1 CAMPUSMATCH_PUBLIC_MODEL_MAX_USD=0 HF_HUB_DISABLE_IMPLICIT_TOKEN=1 UV_CACHE_DIR=/tmp/campusmatch-uv make models` loaded the pinned 384-dimensional encoder. `make embed` processed 61 tasks on the first import and 11 after the expansion. `make eval-label` completed a live keyword/vector/hybrid comparison with the local encoder and exported 120 held-out and 155 development candidate rows. The [live report](.state/p2-review/p2.md) and [blinded pool](.state/p2-review/relevance-pool.csv) are local.
-- Outstanding checks: human quality metrics remain pending. The live pool has results for 10/10 held-out and 10/20 development intents. Hosted CI and browser checks were not run in this P2 session.
-- Needs human: grade the 120 held-out candidates and review the [retrieval and metric code](docs/HUMAN_REVIEW.md).
-- Next task: rerun the live comparison with the human judgments and the exported search timestamp.
+- `make eval EVAL_ARGS='--p2 --corpus live --encoder local --as-of 2026-11-24T07:06:56.262657+00:00 --judgments .state/p2-review/relevance-human.csv --output .state/p2-human'` exited 0 on the frozen PostgreSQL corpus. All 120 human grades matched the pool for the 10 held-out intents, with no ranker fallbacks. The [report](.state/p2-human/p2.md) records keyword, vector and hybrid nDCG@5 of 0.277, 0.749 and 0.755, and pooled recall@10 of 0.207, 0.760 and 0.871.
+- Outstanding checks: development judgments remain pending for the 10 development intents with candidates. Hosted CI and browser checks were not run in this P2 session.
+- Needs human: review the [retrieval and metric code](docs/HUMAN_REVIEW.md) and approve starting P3.
+- Next task: start P3 from its phase brief once approved.
