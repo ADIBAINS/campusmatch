@@ -34,11 +34,11 @@ export default function Inbox() {
   }
 
   return <main className="shell">
-    <div className="intro">
-      <a href="/">Back to search</a>
+    <div className="intro inbox-heading">
+      <a className="text-button" href="/">Back to search</a>
       <h1>Internship inbox</h1>
     </div>
-    <section className="panel results-body" aria-label="Daily digest">
+    <section className="panel results-body inbox-content" aria-label="Daily digest">
       {error && <p className="alert" role="alert">{error}</p>}
       {!digest && !error && <p role="status">Loading inbox…</p>}
       {digest && <>
@@ -52,9 +52,9 @@ export default function Inbox() {
           <h2>Matches for {digest.day}</h2>
           {digest.matches.map(({ card, reason }) => <article className="job-card" key={card.id}>
             <h3>{card.title}</h3>
-            <p>{card.company}</p>
+            <p className="muted">{card.company}</p>
             <p>{reason}</p>
-            {card.url && <a href={card.url} target="_blank" rel="noreferrer">Employer listing</a>}
+            {card.url && <a className="primary" href={card.url} target="_blank" rel="noreferrer">Employer listing</a>}
           </article>)}
         </div>}
       </>}
