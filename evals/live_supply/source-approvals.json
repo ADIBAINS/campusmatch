@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "required_approval_fields": [
+    "employer_id",
+    "employer_name",
+    "provider",
+    "board_id",
+    "official_career_url",
+    "india_relevance",
+    "terms_url",
+    "reviewer",
+    "reviewed_at",
+    "approved_uses",
+    "takedown_contact",
+    "status"
+  ],
+  "allowed_providers": ["greenhouse", "lever", "csv"],
+  "allowed_statuses": ["pending", "approved", "disabled"],
+  "required_public_uses": ["collection", "public_display"],
+  "sources": []
+}
