@@ -127,9 +127,10 @@ Run `DATA_MODE=live make verification-sample` on the live database to prepare th
 
 ## Progress
 
-- Last passing gate: P3 automated checks (2026-11-24, tested commit `829dfae`). Current phase: P4.
-- `CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p3` exited 0. It passed 65 PostgreSQL tests, TypeScript, 151 assertions across 20 scripted scenarios, and 3 Chromium tests. The [offline evaluation](.state/p3-gate/offline.md) labels fixture chat and synthetic ranking data.
-- `DATA_MODE=fixture AGENT_MODE=fixture DATABASE_URL=sqlite:///.state/p3-demo.db make digest` exited 0 with no subscribed profiles. The P3 integration tests verified digest generation and isolation for opted-in fixture profiles. The same API serves the [local demo](http://localhost:8000/) and inbox using the isolated SQLite database.
-- P2 used 120 human grades on 10 held-out intents, with the pinned local encoder. The [live retrieval report](.state/p2-human/p2.md) contains the measured comparison. Development judgments remain pending.
-- Pending: the live provider smoke test requires a server-side provider key, model ID and positive spending ceiling.
-- Next task: run the P4 fixture and live snapshot gate and export the human verification sample.
+- Last passing gate: P4 automated checks and live sync (2026-11-24, tested commit `31245ef`). Current phase: P4, with human verification calibration pending.
+- `P4_LIVE_BOARD=enterpret GREENHOUSE_BOARDS=enterpret CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p4` exited 0. PostgreSQL ran 70 deterministic tests and the TypeScript check passed. The live Enterpret snapshot contained 14 postings and 2 open internships. The [live source report](.state/live-source-enterpret.json) is separate from recorded fixtures.
+- `make build-static` and `make test-e2e` passed on the static API-served fixture demo with SQLite and the cached Chromium build. Three browser tests passed, including the verification chip and its reasons.
+- With the local live PostgreSQL snapshot selected, `GREENHOUSE_BOARDS=enterpret LEVER_BOARDS= CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make verify-links LINK_ARGS='--limit 5'` recorded five reachable public job links. `make verification-sample VERIFICATION_ARGS='--count 110'` exported 72 internships, 20 other early-career postings and 18 other live postings. The [calibration report](.state/p4-gate/verification.json) is pending human labels. No paid model calls were made.
+- Pending: the P3 live provider smoke test requires a server-side key, model ID and positive spending ceiling. P2 development judgments remain pending.
+- Needs human: label at least 100 of 110 postings in the [blinded verification sample](.state/p4-review/verification-calibration-review.csv).
+- Next task: run the [verification calibration](docs/verification-calibration.md) against the submitted human labels.
