@@ -1,31 +1,27 @@
-# Implementation and verification record
+# Release verification
 
-The repository started with the build spec. The Git metadata directory was empty and read-only in this workspace. The authored corpora and implementation are present as workspace files. Reports use a source hash when a Git commit is unavailable.
+The final acceptance gate starts with a disposable PostgreSQL database and a clean worktree. The shipped demo uses nine fictional postings, keyword retrieval and a scripted assistant. Each evidence source below describes a separate workload.
 
-## Verified in this session
+## Reproduce local acceptance
 
-| Milestone | Verification |
-|---|---|
-| M0 | Python 3.12 dependencies and locked web dependencies installed from local caches. A clean SQLite file migrated. Two separate seed commands each reported six postings. Initial corpus tests verified counts, stable IDs, fictional URLs, fixed timestamps and exact evidence offsets. |
-| M1 | The fixture SQL search and FastAPI tests passed for paid and unknown pay, incomparable rates, Delhi NCR, US-only remote exclusion, owner hides, staleness and closure. Saved a measured [SQLite query plan](../evals/reports/sqlite-query-plan.md). |
-| M2 | Normal FastAPI routes passed fixture and recorded native-tool envelope checks for state, previous order, consent, duplicate replay, concurrent commits, owner isolation, leases, provider timeout and evidence validation. Next.js compiled and TypeScript passed. |
-| M3 | Exact-vector mechanics tests passed with deterministic vectors. Closed and ineligible jobs never enter the result set. Current-revision joins, lexical fallback and soft preference direction passed. |
-| M4 | Provider-shaped regressions passed for accepted, identical and edited snapshots, partial data, timeout, two misses, explicit closure, reopening, worker crashes, late completions and replay. |
-| M5 | `make test-fixture` passed 53 tests and TypeScript. `make eval EVAL_ARGS='--database sqlite'` passed 20 conversation scenarios and evaluated 40 intents. `make demo EVAL_ARGS='--database sqlite'` replayed the seven fixture turns and the closure. Both Compose files parsed. |
-| M6 | The exact NumPy baseline completed at 10k and 100k postings. Four synthetic feedback cases were measured. A deterministic cross-encoder ordering test exercised the 20-candidate cap. |
+```bash
+make gate-p6
+```
 
-The [offline report](../evals/reports/offline.md) contains the p50 and p95 measured through in-process ASGI at concurrency 1 and the hardware and corpus sizes. Use 15 ms direct p95 and 100 ms scripted chat p95 as provisional regression targets for a repeat of that local fixture baseline. Establish network and production concurrency objectives on a representative host.
+Cache the pinned PostgreSQL image, locked Python and npm packages, and Playwright Chromium first. Set `CAMPUSMATCH_CHROMIUM` to use an installed Chromium executable. The gate checks the full deterministic suite, including failure injection, seed idempotence, fixture evaluation, the demo replay and browser smoke tests. The optional public source check needs an allowlisted board and the zero-spend networking settings described in the README.
 
-## Pending acceptance checks
+## Verified outcomes
 
-| Check | Observed blocker | Reproduction |
-|---|---|---|
-| PostgreSQL migration, double seed, integration and actual PostgreSQL EXPLAIN | Docker socket permission denied and PostgreSQL connection unreachable. | On a host with Docker, run `make up`, `make migrate`, two separate `make seed` commands, `make test` and `make explain OUTPUT=.state/postgres-query-plan.md`. |
-| Playwright browser replay after refresh | Cached Chromium stopped at startup when the sandbox denied a socket operation. The portable launcher also hit TCP listen restrictions. | Start the app on a normal host and run `make test-e2e`. CI runs the same tests on the HTTP entry point using the PostgreSQL fixture. |
-| Live Greenhouse ingestion | The public board request for `razorpay` failed with DNS and connection errors. No live posting count or fact coverage was observed. | Allowlist a chosen board, run `make sync BOARD=your_board` and check the actual coverage file. |
-| Native OpenAI provider smoke | `make eval-live` stopped before sending a request because the key was absent. Recorded tool responses exercised the adapter separately. | Supply an owner key and a budget, then run `make eval-live EVAL_ARGS='--turn-limit 4'`. |
-| Real encoder and cross-encoder quality | The offline cache had no optional CPU Torch package, and model downloads were unreachable. | Run `make fetch-model` and `make fetch-cross-encoder` and follow the [experiment commands](experiments.md). |
-| HNSW vs exact on 10k and 100k postings | The benchmark found PostgreSQL unreachable. Only the [NumPy exact baseline](../evals/reports/scale-numpy.md) is measured. | Run `make benchmark` with pgvector 0.8 or newer and the benchmark dependency installed. |
-| Human relevance, grounding, and pilot | No completed human ratings or student participation were available. | Give reviewers the [blinded sheets](../evals/reports/review/) and recruit five students using the [pilot guide](pilot.md). |
+- **Fixture acceptance.** Fresh setup installed dependencies from cache. Both seeds left identical table counts with nine postings. The PostgreSQL gate passed 75 Python tests, Ruff, TypeScript, the fixture evaluation and all three Chromium tests. The separately rehearsed Compose onboarding reached readiness after migration and two seeds. [Acceptance log](../.state/p6-gate/acceptance.log)
+- **Local HTTPS rehearsal.** The release issued a Secure and HttpOnly session cookie, rejected a cross-origin write, returned the expected direct search result and restored nine fixture postings and 27 evidence spans. [Runbook](RUNBOOK.md)
+- **Live ingestion and encoder.** The independent Enterpret sync returned 14 live postings, including two open internships. The pinned local encoder also completed an independent offline ranking run with authored synthetic judgments. [Source report](../.state/p6-gate/live-source-enterpret.json) and [encoder report](../.state/p6-local-encoder/offline.md)
+- **Human relevance.** The frozen P2 live comparison used 120 human grades across 10 held-out intents. Hybrid had the highest pooled recall@10, at 0.871. [Human-judged comparison](../.state/p2-human/p2.md)
+- **Human verification calibration.** At threshold 50 the score flagged zero of the 101 valid human-labeled live postings. All 101 were graded legitimate. This sample leaves precision and recall undefined. [Verification report](../.state/p4-gate/verification.json)
+- **Synthetic scale and ranking experiments.** The pgvector benchmark ran on 10,000 and 100,000 synthetic vectors. The pinned cross-encoder used the live human judgment pool. The separate feedback experiment used authored synthetic judgments. [Conditions and measured results](experiments.md)
 
-This session did not claim the native deployment gate or publish a public instance. The fixture is the active data mode and keyword is the active ranker. Recorded provider cases, live attempts, synthetic evaluations and human sheets are separate artifacts.
+## Open checks
+
+- Collect observations from at least five campus students. The pilot gate reports `PENDING` until real submissions are available. [Pilot kit](pilot.md)
+- Additional development judgments and independent human grounding judgments remain pending. The fixture suite already checks the canonical source spans and rejects invalid claim references. [Review instructions](pilot.md#relevance-and-grounding-review)
+- A native live-provider smoke test needs a server-side key, model ID and positive spending ceiling. The native request envelope, refusal to execute a second tool, and timeout recovery were exercised with recorded or mocked responses. [Provider setup](../README.md#p3-chat-demo-and-daily-inbox)
+- The CI workflow passed local verification. A hosted GitHub Actions run and public deployment are unverified. [Release runbook](RUNBOOK.md)

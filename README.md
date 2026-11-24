@@ -180,11 +180,10 @@ Run at least five campus sessions using the [moderator guide](docs/pilot.md). Af
 
 ## Progress
 
-- Last passing gate: P5 (2026-11-24, tested commit `cb4962b`). Current phase: P6.
-- `UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p5` exited 0. Ruff, TypeScript, 73 PostgreSQL tests, five focused failure checks, the base-branch nDCG@5 comparison and a 1,000-row pgvector smoke benchmark passed.
-- `CAMPUSMATCH_PUBLIC_BUILD_NETWORK=1 CAMPUSMATCH_PUBLIC_BUILD_MAX_USD=0 bash scripts/rehearse-release.sh` exited 0. Loopback HTTPS served the fixture release with a Secure and HttpOnly cookie, rejected a cross-origin write and restored nine postings and 27 evidence spans from backup.
-- `OPENBLAS_NUM_THREADS=1 make benchmark BENCHMARK_ARGS='--engine pgvector --sizes 10000 100000 --queries 20 --output .state/p5-benchmark'` exited 0 using disposable PostgreSQL. The [synthetic scale report](evals/reports/p5/scale-pgvector.md) separates exact and HNSW results.
-- The pinned local cross-encoder ran against the 120 P2 human judgments. The feedback experiment ran separately on authored synthetic judgments. The approved criteria kept keyword as the default and the reason flag off. Results and commands are in [the experiments report](docs/experiments.md).
-- Pending: hosted GitHub Actions was not run in this local session. The P3 live-provider smoke still requires a server-side key, model ID and positive spending ceiling. P4 calibration has 101 human labels and zero unreliable examples, so precision and recall remain undefined.
-- Needs human: provide observations from at least five campus participants, choose the public demo data mode and supply any remaining human judgments.
-- Next task: run the final acceptance gate from a clean checkout.
+- Last passing gate: P6 automated acceptance (2026-11-24, tested commit `b38a79c`). Current phase: P6, with the student pilot pending.
+- `make gate-p6` exited 0 in a clean detached worktree with `P6_LIVE_BOARD=enterpret`, the approved source settings, the cached Chromium build and `P6_HUMAN_REPORT` pointing to the frozen P2 human report. Setup ran offline, both seeds left identical table counts with nine fixture postings, 75 PostgreSQL tests and three browser tests passed, and `make eval` and `make demo` reported zero failures. [Acceptance log](.state/p6-gate/acceptance.log)
+- The separate Compose `make up`, `make migrate`, `make seed`, `make seed` rehearsal reached PostgreSQL fixture readiness on remapped loopback ports. The static [local demo](http://localhost:8001/) serves the fixture corpus with a scripted agent and an isolated SQLite file.
+- `make eval EVAL_ARGS='--encoder local --ranker keyword --ranker vector --ranker hybrid --output .state/p6-local-encoder'` exited 0 with the pinned local encoder and authored synthetic judgments. The P6 public sync returned 14 Enterpret postings and two open internships. The previously completed human-held-out report covered all 10 live intents with 120 human grades. [Verification record](docs/verification.md)
+- Pending: real student observations, development and human grounding judgments, native live-provider credentials and spending ceiling, hosted CI and public deployment. No paid model calls were made.
+- Needs human: run the four tasks with at least five students and return the completed [observation CSV](docs/pilot/observations.csv).
+- Next task: run `make pilot-report` on the observations and use the failures to prioritize product improvements.
