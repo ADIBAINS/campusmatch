@@ -95,8 +95,8 @@ function split(value: FormDataEntryValue | null) {
   return String(value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
 }
 
-export function Filters({ criteria, apply, remember, close }: {
-  criteria: Criteria; apply: (criteria: Criteria) => void; remember: (criteria: Criteria) => void; close: () => void;
+export function Filters({ criteria, apply, remember, close, profileOnly = false }: {
+  criteria: Criteria; apply: (criteria: Criteria) => void; remember: (criteria: Criteria) => void; close: () => void; profileOnly?: boolean;
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -108,11 +108,11 @@ export function Filters({ criteria, apply, remember, close }: {
     const result: Criteria = {
       query: String(data.get("query") ?? ""), role: String(data.get("role") || "") || null,
       locations, graduation_year: Number(data.get("year")) || null, explicit_eligibility: data.has("explicit"),
-      pay_policy: data.get("pay") as Criteria["pay_policy"],
+      pay_policy: amount && data.get("pay") !== "unpaid" ? "min_amount" : data.get("pay") as Criteria["pay_policy"],
       minimum_pay: amount ? { amount, currency: data.get("currency") as MinimumPay["currency"], period: data.get("period") as MinimumPay["period"] } : null,
       preferred_skills: split(data.get("preferred")), required_skills: split(data.get("required")),
     };
-    (button?.value === "remember" ? remember : apply)(result);
+    (profileOnly || button?.value === "remember" ? remember : apply)(result);
   }
   const countries = criteria.locations.flatMap((item) => item.mode === "remote" ? [item.country] : []);
   return <Dialog title="Edit search filters" close={close}>
@@ -127,7 +127,7 @@ export function Filters({ criteria, apply, remember, close }: {
       </fieldset>
       <label>Graduation year<input name="year" type="number" min={2000} max={2100} defaultValue={criteria.graduation_year ?? ""} placeholder="2028"/></label>
       <label className="checkbox"><input name="explicit" type="checkbox" defaultChecked={criteria.explicit_eligibility}/> Require explicit employer acceptance</label>
-      <label>Pay<select name="pay" defaultValue={criteria.pay_policy}><option value="any">Any pay status</option><option value="confirmed_paid">Confirmed paid</option><option value="unpaid">Unpaid</option></select></label>
+      <label>Pay<select name="pay" defaultValue={criteria.pay_policy === "min_amount" ? "confirmed_paid" : criteria.pay_policy}><option value="any">Any pay status</option><option value="confirmed_paid">Confirmed paid</option><option value="unpaid">Unpaid</option></select></label>
       <fieldset className="pay-input"><legend>Minimum pay</legend>
         <input name="minimum" type="number" min={1} max={100000000} aria-label="Minimum amount" defaultValue={criteria.minimum_pay?.amount ?? ""} placeholder="Amount"/>
         <select name="currency" aria-label="Currency" defaultValue={criteria.minimum_pay?.currency ?? "INR"}>{["INR", "USD", "EUR", "GBP"].map((item) => <option key={item}>{item}</option>)}</select>
@@ -136,8 +136,8 @@ export function Filters({ criteria, apply, remember, close }: {
       <label>Preferred skills<input name="preferred" defaultValue={criteria.preferred_skills.join(", ")} placeholder="Go, SQL…"/></label>
       <label>Required skills<input name="required" defaultValue={criteria.required_skills.join(", ")} placeholder="PostgreSQL…"/></label>
       <div className="dialog-actions">
-        <button className="primary" type="submit" value="apply"><Check size={17}/> Apply filters</button>
-        <button className="secondary" type="submit" value="remember"><Bookmark size={16}/> Save preferences</button>
+        {!profileOnly && <button className="primary" type="submit" value="apply"><Check size={17}/> Apply filters</button>}
+        <button className={profileOnly ? "primary" : "secondary"} type="submit" value="remember"><Bookmark size={16}/> Save preferences</button>
       </div>
     </form>
   </Dialog>;

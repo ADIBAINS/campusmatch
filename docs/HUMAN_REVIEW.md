@@ -146,3 +146,15 @@ To demonstrate the behavior, reproduce the fixture's remote-only empty result an
 1. What happens if two workers claim updates from the same chat at the same time?
 2. What prevents a retried webhook or an expired worker lease from calling the model again after a successful turn?
 3. Why does the outbox reserve a message before calling Telegram, and when can an interrupted send leave a missing reply?
+
+## Web accounts and Telegram linking
+
+Browser credentials expire separately from the account’s data owner. Registration rotates the browser credential and preserves the guest data. Passwords are salted and hashed with scrypt. Login attempts have database-backed limits, and a password change revokes older browser credentials.
+
+The web account issues a short-lived code. Telegram stores its hash in a queued update and requires an identity-bound confirmation in the private chat. On confirmation, one transaction consumes the code, copies the web profile and decisions, and moves web conversations under the existing Telegram owner. Retaining that owner preserves the current bot conversation and queued update references. The account’s browser credentials can immediately resolve the merged owner.
+
+For a one-minute explanation, trace a saved job from the guest web session through registration, linking, and `/saved` in Telegram. Finish with how disconnecting keeps the combined library in the web account.
+
+1. Why are browser credentials separate from the data owner?
+2. How do expiry, chat confirmation, and the transaction protect the link?
+3. Which job decision wins if the channels disagree when linking, and what happens after disconnecting?

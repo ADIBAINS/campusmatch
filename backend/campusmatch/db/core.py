@@ -1,7 +1,8 @@
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import make_url
 
 
@@ -11,6 +12,14 @@ def epoch(value=None):
 
 def utc(value):
     return datetime.fromtimestamp(value, UTC).isoformat()
+
+
+@contextmanager
+def write_transaction(engine):
+    with engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            connection.execute(text("BEGIN IMMEDIATE"))
+        yield connection
 
 
 def make_engine(url):

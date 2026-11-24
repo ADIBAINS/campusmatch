@@ -68,3 +68,15 @@ export function placeName(place: {mode: string; place: string}) {
 export function verified(value: string) {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
 }
+
+export function criteriaChips(criteria: Criteria) {
+  return [
+    criteria.role, criteria.query !== criteria.role ? criteria.query : null,
+    ...criteria.locations.map((p) => p.mode === "office" ? p.city : p.country === "IN" ? "Remote within India" : p.country === "WORLD" ? "Remote worldwide" : `Remote · ${p.country}`),
+    criteria.graduation_year && `Class of ${criteria.graduation_year}`,
+    criteria.pay_policy === "confirmed_paid" ? "Confirmed paid" : criteria.pay_policy === "unpaid" ? "Unpaid" : "",
+    criteria.explicit_eligibility && "Explicit eligibility",
+    criteria.minimum_pay && `${criteria.minimum_pay.currency} ${criteria.minimum_pay.amount.toLocaleString("en-IN")} / ${criteria.minimum_pay.period} minimum`,
+    ...criteria.preferred_skills.map((skill) => `Prefer ${skill}`), ...criteria.required_skills.map((skill) => `Require ${skill}`),
+  ].filter(Boolean);
+}

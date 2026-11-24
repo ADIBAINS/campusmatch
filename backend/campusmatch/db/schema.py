@@ -188,6 +188,30 @@ sessions = table(
     time("rate_window", nullable=False),
     C("rate_count", Integer, nullable=False, default=0),
 )
+auth_accounts = table(
+    "auth_accounts",
+    C("username", String(32), primary_key=True),
+    fk("owner", "sessions.id", nullable=False, unique=True),
+    C("password_hash", String(128), nullable=False),
+)
+auth_sessions = table(
+    "auth_sessions",
+    pk(),
+    C("username", String(32), ForeignKey("auth_accounts.username", ondelete="CASCADE"), nullable=False),
+    time("expires_at", nullable=False),
+)
+auth_attempts = table(
+    "auth_attempts",
+    C("bucket", String(64), primary_key=True),
+    C("window", BigInteger, primary_key=True),
+    C("count", Integer, nullable=False),
+)
+telegram_links = table(
+    "telegram_links",
+    C("username", String(32), ForeignKey("auth_accounts.username", ondelete="CASCADE"), primary_key=True),
+    C("code_hash", String(64), nullable=False, unique=True),
+    time("expires_at", nullable=False),
+)
 profiles = table(
     "profiles",
     fk("owner", "sessions.id", primary_key=True),
@@ -283,6 +307,7 @@ Index(
 Index("ix_skill_lookup", skills.c.skill, skills.c.job_id)
 Index("ix_owner_feedback", feedback.c.owner, feedback.c.state, feedback.c.job_id)
 Index("ix_owner_conversations", conversations.c.owner)
+Index("ix_auth_session_username", auth_sessions.c.username)
 Index("ix_turn_version", turns.c.conversation_id, turns.c.version)
 Index("ix_task_claim", tasks.c.state, tasks.c.next_attempt, tasks.c.lease_until)
 Index("ix_channel_update_owner", channel_updates.c.owner_id, channel_updates.c.id)

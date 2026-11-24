@@ -4,7 +4,7 @@ CampusMatch helps Indian engineering students find internships through chat, key
 
 ## Overview
 
-Describe a role and your constraints, refine the same search, and inspect the employer text behind pay, location, and graduation requirements. A browser session keeps your conversations and saved or hidden jobs. Opt in to an in-app digest after saving preferences. Telegram offers the same conversation engine in a private chat.
+Describe a role and your constraints, refine the same search, and inspect the employer text behind pay, location, and graduation requirements. Search as a guest or create an account to access your searches and job library across browsers. Link the Telegram bot to share saved jobs, hidden jobs, search history, and saved preferences. You can opt in to an in-app digest after saving preferences.
 
 The [hosted demo](https://campusmatch-mu.vercel.app) uses nine fictional listings and a scripted assistant. The repository also supports live employer feeds, optional semantic ranking, and OpenAI tool calling. Those modes require separate configuration. The hosted Telegram rollout currently uses a test allowlist.
 
@@ -111,6 +111,10 @@ Copy [.env.example](.env.example) through `make setup`. Backend processes load `
 `PORTABLE_DATABASE_URL` overrides the portable launcher's fixture database. `CAMPUSMATCH_STATIC_DIR` overrides the API-served static directory, which defaults to `web/out`. Test and deployment overrides are described below.
 
 ## Usage
+
+Open **Sign in** at `/account/` to create an account with a username and password. Registration keeps the searches and decisions from your current guest session. The account workspace lets you reopen recent searches, search your saved and hidden jobs, inspect evidence, edit shared defaults, and change your password.
+
+To connect Telegram, choose **Get link code** in your workspace. In the private CampusMatch chat, accept the bot’s consent prompt, send the generated `/link` command, and tap **Connect account**. Refresh the workspace to confirm the connection. Send `/saved` to see the shared library or `/remember` to use your current Telegram filters for future searches. [Telegram channel guide](docs/telegram.md)
 
 <a id="p3-chat-demo-and-daily-inbox"></a>
 
@@ -236,7 +240,7 @@ erDiagram
 
 #### Browser session
 
-The browser uses an anonymous server-owned session. The signed `campusmatch` cookie is HttpOnly, SameSite=Lax, and valid for seven days. HTTPS hosting enables Secure cookies. The API reconciles writes against the configured origin. Command-line clients can send `X-CampusMatch: 1` when they omit `Origin`.
+Guest browsers receive an anonymous server-owned session. Registration promotes the guest’s data and issues a new browser credential. A signed `campusmatch` cookie is HttpOnly, SameSite=Lax, and valid for seven days. HTTPS hosting enables Secure cookies. Signed-in sessions resolve to one account owner and can be revoked independently. Passwords use salted scrypt. Changing a password revokes older browser credentials. The API checks writes against the configured origin. Command-line clients can send `X-CampusMatch: 1` when they omit `Origin`.
 
 ```mermaid
 sequenceDiagram
@@ -415,7 +419,7 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 ## Known limitations
 
 - The hosted MVP uses fixture postings and a scripted assistant. Live ingestion coverage for Delhi NCR and India-remote internships is still limited. [Sources and coverage workflow](docs/SOURCES.md)
-- Identity is scoped to an anonymous browser session or a private Telegram chat. Portable account login, cross-device sync, and an application dashboard are roadmap items.
+- Accounts support username and password, including password changes. Self-service recovery and email sign-in are pending. Each account can link one Telegram identity. Existing chats keep their own active filters until you start a new conversation or reopen the same conversation from your workspace.
 - The digest is an in-app inbox. Telegram access is currently limited to the hosted test allowlist. Users open employer links to apply.
 - The five-student pilot, development relevance judgments, and independent grounding review remain pending. [Pilot and review materials](docs/pilot.md)
 
@@ -432,3 +436,5 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 - Current phase: P6. The MIT license is in place and `git diff --cached --check` passed. Needs human: five real student observations. Next task: collect the observations and run `make pilot-report`.
 - CI baseline fix (2026-11-24): reproduced the `0004` migration failure with a shared PostgreSQL database. With separate databases, `make eval-baseline` and `make eval-ci` passed locally against the pre-merge revision using fixture and synthetic data.
 - CI runtime (2026-11-24): after a hosted run timed out on the uv cache lock, the browser step now starts the API from the installed virtual environment and stops both test servers before cleanup. `actionlint` passed for the updated workflow.
+- Account workspace and Telegram linking (2026-11-24): `make gate-telegram` passed 104 PostgreSQL-backed tests and five Chromium tests. Offline evaluation and replay reported zero failures. `PENDING: telegram token` for live delivery. The hosted rollout needs migration `0005` and a frontend redeploy.
+- Account test credentials are generated at runtime. This resolves the static test password reported by GitGuardian in the original account commit.
