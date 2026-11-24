@@ -54,8 +54,25 @@ assert not report["failures"]
 assert all(report["ranking"]["heldout"][ranker]["heldout_scored"] == 10
            for ranker in ("keyword", "vector", "hybrid"))
 print("Found human-judged real-encoder results for all ten live held-out intents.")
+for pending in report.get("pending", []):
+    print(pending)
 PY
 else
     echo "PENDING: provide the existing human held-out report via P6_HUMAN_REPORT."
 fi
-echo "PENDING: P2 development judgments and independent human grounding review."
+
+if [[ -n ${P6_GROUNDING_REPORT:-} ]]; then
+    PYTHONPATH=backend:. uv run --frozen python - "$P6_GROUNDING_REPORT" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+report = json.loads(Path(sys.argv[1]).read_text())
+tally = report["human_grounding"]["tally"]
+assert tally["supported"] > 0
+assert not (tally["unsupported"] or tally["contradicted"] or report["failures"])
+print(f"Verified {tally['supported']} human grounding decisions.")
+PY
+else
+    echo "PENDING: independent human grounding review."
+fi
