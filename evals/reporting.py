@@ -27,7 +27,7 @@ def metadata(engine, settings, mode, model):
             *ROOT.glob("backend/campusmatch/**/*.py"),
             *ROOT.glob("backend/migrations/**/*.py"),
             *ROOT.glob("evals/*.py"),
-            *ROOT.glob("web/app/*"),
+            *(path for path in ROOT.glob("web/app/**/*") if path.is_file()),
             ROOT / "pyproject.toml",
             ROOT / "web/package-lock.json",
         ]
