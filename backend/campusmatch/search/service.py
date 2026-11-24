@@ -129,9 +129,10 @@ def rank(
             entry["final_score"] = entry["fusion_score"]
         return keyword, trace, warnings
     scores = {identifier: entry["fusion_score"] for identifier, entry in trace.items()}
-    if variant == "personalized":
+    if variant in {"hybrid", "personalized", "cross_encoder"}:
         preference_scores(
-            connection, settings, owner, criteria, list(all_rows.values()), scores
+            connection, settings, owner if variant == "personalized" else None,
+            criteria, list(all_rows.values()), scores
         )
     order = sorted(all_rows, key=lambda identifier: (-scores[identifier], identifier))
     for identifier in order:
