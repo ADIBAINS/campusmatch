@@ -1,0 +1,37 @@
+{
+  "provenance": "measured-offline-fixture",
+  "data_provenance": "fixture",
+  "corpus_sha256": "6cf23b4742703ebebeb8b5b7091852ca0116faefd67d32725203aa216aa454ce",
+  "posting_count": 2,
+  "source_transport": "httpx2.MockTransport",
+  "database": "PostgreSQL",
+  "search_query": "backend",
+  "search_samples": 100,
+  "search_p95_ms_nearest_rank": 5.46,
+  "sync": [
+    {
+      "scenario": "cold",
+      "requests": 1,
+      "response_bytes": 718,
+      "sql_statements": 30,
+      "revision_writes": 2,
+      "sync_ms": 75.95
+    },
+    {
+      "scenario": "unchanged",
+      "requests": 1,
+      "response_bytes": 718,
+      "sql_statements": 14,
+      "revision_writes": 0,
+      "sync_ms": 19.5
+    },
+    {
+      "scenario": "edit",
+      "requests": 1,
+      "response_bytes": 715,
+      "sql_statements": 27,
+      "revision_writes": 1,
+      "sync_ms": 17.55
+    }
+  ]
+}

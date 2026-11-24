@@ -438,3 +438,11 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 - CI runtime (2026-11-24): after a hosted run timed out on the uv cache lock, the browser step now starts the API from the installed virtual environment and stops both test servers before cleanup. `actionlint` passed for the updated workflow.
 - Account workspace and Telegram linking (2026-11-24): `make gate-telegram` passed 104 PostgreSQL-backed tests and five Chromium tests. Offline evaluation and replay reported zero failures. `PENDING: telegram token` for live delivery. The hosted rollout needs migration `0005` and a frontend redeploy.
 - Account test credentials are generated at runtime. This resolves the static test password reported by GitGuardian in the original account commit.
+
+### Live supply experiment
+
+- Base revision `9046c06e1d2e1312075af7f69e87abd7e5e9aa67` from `main`. The baseline was prepared on `feature/live-supply-v3`. The [decision log](evals/live_supply/decision-log.md) records the [ten frozen searches](evals/live_supply/launch-searches.json), classifier protocol, and launch thresholds.
+- Offline commands. `make test` passed 101 PostgreSQL-backed tests and the web checks. `make test-e2e` passed four tests using the installed Chromium executable. `make gate-p6` exited 0 with that executable and fixture data and agent mode. The initial clean run required the locally installed Ruff package, and the default Playwright browser build was missing. Logs are in `.state/live-supply-baseline/`.
+- The [fixture benchmark](evals/live_supply/baseline.json) uses the recorded two-posting Greenhouse response and a disposable PostgreSQL database. Reproduce it with `bash -c 'source scripts/fixture-postgres.sh && PYTHONPATH=backend:. uv run --frozen python evals/live_supply/benchmark.py'`.
+- Needs human. Name a terms reviewer and approve a board for collection and public display in the [source register](evals/live_supply/source-approvals.json). Live coverage, the factual audits, and the P6 student observations and judgments remain pending.
+- Next task. Run the P6 live-source smoke test on the approved board with the source network opt-in and zero-dollar ceiling, then collect the approved boards for the supply report.

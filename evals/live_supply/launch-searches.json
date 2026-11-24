@@ -1,0 +1,506 @@
+{
+  "version": 1,
+  "ranker": "keyword",
+  "geography": {
+    "office_group": "India includes any verified Indian office; the city entries retain support for explicit office filters.",
+    "remote": "Explicit India or worldwide unless India is excluded; APAC-only requires explicit India eligibility."
+  },
+  "count": {
+    "unit": "distinct eligible role keys across all returned pages after live URL deduplication",
+    "minimum_roles_per_search": 3,
+    "minimum_employers_per_search": 2,
+    "minimum_passing_searches": 9
+  },
+  "searches": [
+    {
+      "id": "backend-internship",
+      "criteria": {
+        "query": "backend",
+        "job_type": "internship",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "backend-graduate",
+      "criteria": {
+        "query": "backend",
+        "job_type": "graduate",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-internship",
+      "criteria": {
+        "query": "frontend",
+        "job_type": "internship",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-graduate",
+      "criteria": {
+        "query": "frontend",
+        "job_type": "graduate",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "data-internship",
+      "criteria": {
+        "query": "data",
+        "job_type": "internship",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "data-graduate",
+      "criteria": {
+        "query": "data",
+        "job_type": "graduate",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fullstack-internship",
+      "criteria": {
+        "query": "full-stack",
+        "job_type": "internship",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fullstack-graduate",
+      "criteria": {
+        "query": "full-stack",
+        "job_type": "graduate",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "software-internship",
+      "criteria": {
+        "query": "software engineering",
+        "job_type": "internship",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    },
+    {
+      "id": "software-graduate",
+      "criteria": {
+        "query": "software engineering",
+        "job_type": "graduate",
+        "locations": [
+          {
+            "mode": "office",
+            "city": "India"
+          },
+          {
+            "mode": "office",
+            "city": "Delhi NCR"
+          },
+          {
+            "mode": "office",
+            "city": "Bengaluru"
+          },
+          {
+            "mode": "office",
+            "city": "Hyderabad"
+          },
+          {
+            "mode": "office",
+            "city": "Pune"
+          },
+          {
+            "mode": "office",
+            "city": "Chennai"
+          },
+          {
+            "mode": "office",
+            "city": "Mumbai"
+          },
+          {
+            "mode": "office",
+            "city": "Kolkata"
+          },
+          {
+            "mode": "office",
+            "city": "Ahmedabad"
+          },
+          {
+            "mode": "remote",
+            "country": "IN"
+          }
+        ]
+      }
+    }
+  ]
+}
