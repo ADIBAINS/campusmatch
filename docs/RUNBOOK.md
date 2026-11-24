@@ -9,9 +9,9 @@ Set `CAMPUSMATCH_DOMAIN`, `PUBLIC_ORIGIN=https://your-domain`, `SECURE_COOKIE=tr
 ```bash
 docker compose -f compose.yaml -f deploy/compose.https.yaml up -d --wait db
 docker compose -f compose.yaml -f deploy/compose.https.yaml build
-docker compose -f compose.yaml -f deploy/compose.https.yaml run --rm api python -m campusmatch.cli migrate
+docker compose -f compose.yaml -f deploy/compose.https.yaml run --rm --no-deps migrate
 # Fixture releases only
-docker compose -f compose.yaml -f deploy/compose.https.yaml run --rm api python -m campusmatch.cli seed
+docker compose -f compose.yaml -f deploy/compose.https.yaml run --rm --no-deps api python -m campusmatch.cli seed
 docker compose -f compose.yaml -f deploy/compose.https.yaml up -d --wait
 ```
 
@@ -31,7 +31,7 @@ Check migration version, source counts and one known evidence span in the restor
 
 ## Failed imports and task recovery
 
-Inspect the worker JSON logs and `sync_runs` by board and trace ID. Failed and partial snapshots do not advance missed-posting counters or the completion timestamp. Confirm the token is in `GREENHOUSE_BOARDS`, then run `make sync BOARD=your_board`. Check the aggregate counts and last-verified age. To disable a board, set its `sources.enabled` flag to false through the operator database connection. Historical cards remain available as unverified.
+Inspect the worker JSON logs and `sync_runs` by board and trace ID. Failed and partial snapshots do not advance missed-posting counters or the completion timestamp. Confirm the token is in `GREENHOUSE_BOARDS` or `LEVER_BOARDS` and set `DATA_MODE=live`, `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1` and `CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0`. Run `make sync BOARD=your_board` for Greenhouse or pass `PROVIDER=lever`. Check the aggregate counts and last-verified age. To disable a board, set its `sources.enabled` flag to false through the operator database connection. Historical cards remain available as unverified.
 
 Check `tasks.state`, attempts and lease expiry for stalled embedding work. After fixing the encoder or cache, run `make replay JOB=gh:your_board:123 REASON='model cache repaired'`. Only quarantined tasks are requeued. A worker that dies after a claim leaves a lease that becomes reclaimable. Nightly imports use the UTC calendar day and poll every 15 minutes. An interrupted run is recorded as abandoned at the next attempt.
 
@@ -42,3 +42,18 @@ Check provider status and the per-turn timeout, then use a trace ID to find the 
 ## Rollback
 
 Record the prior image tags and database backup before migration. Repoint services to the prior tags and restart without a rebuild when the schema is compatible. For a breaking migration, rehearse restoration to a fresh database from the pre-release dump and switch connection URLs in a maintenance window. Verify readiness, a direct search and an owned conversation after rollback.
+
+## Rehearse a release locally
+
+```bash
+CAMPUSMATCH_PUBLIC_BUILD_NETWORK=1 CAMPUSMATCH_PUBLIC_BUILD_MAX_USD=0 bash scripts/rehearse-release.sh
+```
+
+The rehearsal uses a separate Compose project, a loopback-only HTTPS port, a local Caddy CA and generated credentials. It builds the release images, migrates and loads fixtures, then checks readiness, cookie attributes, cross-origin write rejection, direct search and a backup restored into a separate database. Its result is written to `.state/p5-rehearsal`.
+
+## Observed failure behavior
+
+- Provider timeout after tool execution returns a retryable 503. The conversation retains its prior committed version and direct keyword search remains available.
+- Missing local encoder returns keyword matches and an explanation that semantic search is unavailable.
+- A source timeout on a later page preserves the previous complete snapshot. Direct search remains available.
+- A database connection failure leaves process liveness at 200, reports readiness 503, and returns a retryable search 503 with a trace ID for the redacted logs. This deployment uses a single primary.

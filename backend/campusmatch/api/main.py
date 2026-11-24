@@ -72,15 +72,18 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
 
     @app.middleware("http")
     async def no_client_caching(request, call_next):
+        request.state.trace_id = uuid4().hex
         response = await call_next(request)
         if request.url.path.startswith("/v1/"):
             response.headers["Cache-Control"] = "private, no-store"
+            response.headers["X-CampusMatch-Trace"] = request.state.trace_id
         return response
 
     @app.exception_handler(SQLAlchemyError)
     async def database_unavailable(request, error):
         logging.getLogger("campusmatch").error(
-            "database_error", extra={"error_type": type(error).__name__}
+            "database_error",
+            extra={"error_type": type(error).__name__, "trace_id": request.state.trace_id},
         )
         return JSONResponse(
             {"detail": "Database temporarily unavailable"},

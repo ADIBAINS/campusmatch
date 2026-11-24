@@ -1,0 +1,24 @@
+services:
+  db:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      PUBLIC_ORIGIN: https://localhost:8443
+      DATA_MODE: fixture
+      AGENT_MODE: fixture
+      EMBEDDING_MODE: "off"
+      RANKER: keyword
+      SESSION_SECRET: ${SESSION_SECRET:?Set an isolated rehearsal session secret}
+  migrate:
+    environment:
+      DATA_MODE: fixture
+  worker:
+    environment:
+      DATA_MODE: fixture
+      AGENT_MODE: fixture
+      EMBEDDING_MODE: "off"
+  web:
+    ports: !reset []
+  caddy:
+    ports: !override ["127.0.0.1:8443:443"]
