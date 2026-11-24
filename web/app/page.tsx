@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUp, Bookmark, ChevronRight, Compass, GitCompareArrows, GraduationCap, Layers3, ListFilter, Plus, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Compare, Dialog, Evidence, Filters, JobCard } from "./components";
-import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type Turn, emptyCriteria, compareFields } from "./types";
+import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type Turn, emptyCriteria, compareFields, criteriaChips } from "./types";
 
 const examples = [
   ["Backend internships in Delhi NCR", "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL."],
@@ -14,19 +14,8 @@ const sessionKey = "campusmatch-conversation";
 type Pending = { id: string; message: string; criteria?: Criteria };
 type DialogState = "filters" | "compare" | "forget" | "hide" | null;
 
-function chips(criteria: Criteria) {
-  return [
-    criteria.role, criteria.query !== criteria.role ? criteria.query : null,
-    ...criteria.locations.map((p) => p.mode === "office" ? p.city : p.country === "IN" ? "Remote within India" : p.country === "WORLD" ? "Remote worldwide" : `Remote · ${p.country}`),
-    criteria.graduation_year && `Class of ${criteria.graduation_year}`,
-    criteria.pay_policy === "confirmed_paid" ? "Confirmed paid" : criteria.pay_policy === "unpaid" ? "Unpaid" : "",
-    criteria.explicit_eligibility && "Explicit eligibility",
-    criteria.minimum_pay && `${criteria.minimum_pay.currency} ${criteria.minimum_pay.amount.toLocaleString("en-IN")} / ${criteria.minimum_pay.period} minimum`,
-    ...criteria.preferred_skills.map((skill) => `Prefer ${skill}`), ...criteria.required_skills.map((skill) => `Require ${skill}`),
-  ].filter(Boolean);
-}
-
 export default function Home() {
+  const [signedIn, setSignedIn] = useState(false);
   const [mode, setMode] = useState<Mode | null>(null);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [cards, setCards] = useState<Card[]>([]);
@@ -59,8 +48,16 @@ export default function Home() {
       const info = await api<Mode>("/sessions", "POST");
       setMode(info);
       let state: Conversation | null = null;
-      const prior = localStorage.getItem(sessionKey);
-      if (prior) {
+      const url = new URL(window.location.href);
+      const requested = url.searchParams.get("conversation");
+      const fresh = url.searchParams.has("new");
+      const prior = fresh ? null : requested ?? localStorage.getItem(sessionKey);
+      if (requested || fresh) {
+        url.searchParams.delete("conversation");
+        url.searchParams.delete("new");
+        window.history.replaceState(window.history.state, "", url);
+      }
+      if (prior && /^[a-f0-9-]{36}$/i.test(prior)) {
         try { state = await api<Conversation>(`/conversations/${prior}`); }
         catch (failure) {
           if (!(failure instanceof ApiError && [401, 404].includes(failure.status))) throw failure;
@@ -68,13 +65,15 @@ export default function Home() {
       }
       if (!state) {
         state = { ...await api<Omit<Conversation, "turns">>("/conversations", "POST"), turns: [] };
-        localStorage.setItem(sessionKey, state.id);
       }
+      localStorage.setItem(sessionKey, state.id);
       setConversation(state);
-      const [decisions, current] = await Promise.all([
+      const [decisions, current, account] = await Promise.all([
         api<{ cards: Card[] }>("/me/jobs"),
         api<{ cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[] }>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
+        api<{ username: string | null }>("/account"),
       ]);
+      setSignedIn(!!account.username);
       const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
       const displayed = lastSearch?.cards;
       const byId = new Map(current.cards.map((card) => [card.id, card]));
@@ -176,7 +175,7 @@ export default function Home() {
   }
 
   const criteria = conversation?.filter_chips ?? emptyCriteria;
-  const active = chips(criteria);
+  const active = criteriaChips(criteria);
   const display = view === "matches" ? cards : saved;
   const last = conversation?.turns.at(-1)?.response;
   const savedCount = saved.filter((item) => item.feedback === "saved").length;
@@ -193,7 +192,8 @@ export default function Home() {
       <div className="top-right">
         {mode && <span className="mode"><i/>{mode.data_mode === "fixture" ? "Fixture demo" : "Live listings"}</span>}
         <a className="top-action" href="/inbox/">Inbox</a>
-        <button className="top-action" onClick={() => setDialog("forget")} disabled={disabled}>Reset session</button>
+        <a className="top-action" href="/account/">{signedIn ? "Account" : "Sign in"}</a>
+        {!signedIn && <button className="top-action" onClick={() => setDialog("forget")} disabled={disabled}>Reset session</button>}
       </div>
     </div></header>
     <main className="shell">

@@ -23,8 +23,10 @@ Keep `DATA_MODE=fixture` and `AGENT_MODE=fixture` to try a real Telegram chat wi
 
 - `/start` explains storage and offers an Accept button. CampusMatch stores the Telegram identity so it can associate the button with the sender. Searches and the saved profile start after acceptance.
 - `/new` starts a fresh conversation. `/filters` lists active filters and lets you clear them one at a time.
+- `/profile` displays saved defaults. `/remember` saves the active search filters for future conversations on the web and Telegram.
 - `/saved` shows saved postings. Tap a result number for the employer facts, evidence, and link. Save or Hide changes your decision in place. Why here? reads the stored display position. Back returns to the original list.
-- `/delete_me` asks for confirmation. It removes the CampusMatch owner record, profile, conversations, turns, decisions, digests, Telegram identity, callback tokens and queued or completed updates. Messages already in the Telegram app follow Telegram’s own retention.
+- `/link CODE` previews the web account named in a one-time code. Confirm in the bot to share search history, filter defaults, and saved or hidden jobs. Generate the code in the web workspace. It expires in 10 minutes. If both channels made a decision about the same job or saved different defaults, the web copy wins at linking time. Disconnecting from the web workspace preserves the merged account data and clears the bot identity and its queued updates.
+- `/delete_me` asks for confirmation. It removes the CampusMatch owner record, profile, conversations, turns, decisions, digests, Telegram identity, callback tokens and queued or completed updates. For a linked account this also deletes the web credentials and revokes all browser sessions. Messages already in the Telegram app follow Telegram’s own retention.
 - `/help` lists the commands.
 
 ## Security and delivery

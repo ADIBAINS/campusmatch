@@ -10,14 +10,18 @@ from sqlalchemy import delete, func, insert, select, update
 from campusmatch.agent.contracts import Reference, SearchAction
 from campusmatch.agent.fixture import FixtureAgent
 from campusmatch.agent.openai import OpenAIAgent
+from campusmatch.api.account_links import attach_telegram, eligible_account
 from campusmatch.api.accounts import delete_owner, save_profile, set_feedback
 from campusmatch.api.conversation import TurnRequest, owned, start_conversation, submit
+from campusmatch.db.core import write_transaction
 from campusmatch.db.schema import (
+    auth_accounts,
     channel_callbacks,
     channel_identities,
     channel_updates,
     conversations,
     feedback,
+    profiles,
     tasks,
     turns,
 )
@@ -33,7 +37,7 @@ from .messages import (
     parts,
     results_text,
 )
-from .store import command_of, receive, save_reply, transaction
+from .store import command_of, receive, save_reply
 from .telegram import TelegramError
 from .transport import ChatTransport
 
@@ -49,7 +53,10 @@ HELP = (
     "/start — consent and privacy\n"
     "/new — start a new search\n"
     "/filters — see or clear filters\n"
+    "/profile — view your saved filters\n"
+    "/remember — use current filters for new searches on both channels\n"
     "/saved — view saved jobs\n"
+    "/link — connect using a code from the web account page\n"
     "/delete_me — delete your data"
 )
 
@@ -254,6 +261,15 @@ class TelegramBot:
         if kind == "accept" or identity["consent_at"] is None:
             self.reply(connection, row, "", notice="Use /start to check your consent.")
             return None
+        if kind == "link":
+            linked = attach_telegram(connection, owner, action["code_hash"], int(self.clock()))
+            self.reply(
+                connection, row,
+                "Telegram connected. Saved jobs and preferences now sync with your web account."
+                if linked else "This link expired or was used. Generate a new code on the web.",
+                edit=True,
+            )
+            return None
         if kind == "clear":
             field = action["field"]
             state = self.current_state(connection, identity)
@@ -379,16 +395,26 @@ class TelegramBot:
                 confirm_token=confirm["callback_data"],
             )
             buttons = [confirm, cancel]
+            linked = connection.scalar(select(auth_accounts.c.username).where(auth_accounts.c.owner == owner))
             self.reply(
                 connection,
                 row,
-                "Delete your CampusMatch conversations, profile and saved or hidden jobs?",
+                "Delete your linked web account and all CampusMatch data on both channels?"
+                if linked else "Delete your CampusMatch conversations, profile and saved or hidden jobs?",
                 [buttons],
             )
         elif command == "/help":
             self.reply(connection, row, HELP)
         elif identity["consent_at"] is None:
             self.reply(connection, row, "Use /start and tap Accept before searching.")
+        elif command == "/link":
+            code_hash = event.get("link_hash", "")
+            account = eligible_account(connection, owner, code_hash, int(self.clock()))
+            if account:
+                button = self.button(connection, owner, "Connect account", "link", code_hash=code_hash)
+                self.reply(connection, row, f"Share your CampusMatch data with web account {account['username']}?", [[button]])
+            else:
+                self.reply(connection, row, "Use a fresh link code from your CampusMatch web account. Each Telegram chat can link to one account.")
         elif command == "/new":
             self.start_conversation(connection, identity)
             self.reply(
@@ -408,6 +434,15 @@ class TelegramBot:
         elif command == "/saved":
             message, buttons = self.saved(connection, identity)
             self.reply(connection, row, message, buttons)
+        elif command == "/profile":
+            saved = connection.scalar(select(profiles.c.preferences).where(profiles.c.owner == owner))
+            self.reply(connection, row, filter_text(saved) if saved else "No saved preferences yet.")
+        elif command == "/remember":
+            if identity["conversation_id"]:
+                save_profile(connection, owner, Criteria.model_validate(self.current_state(connection, identity)))
+                self.reply(connection, row, "Saved. New searches will start with these filters.")
+            else:
+                self.reply(connection, row, "Start a search before saving its filters.")
         elif command:
             self.reply(connection, row, HELP)
         elif event.get("too_long"):
@@ -608,7 +643,7 @@ class TelegramBot:
 
     def deliver(self, task):
         while True:
-            with transaction(self.engine) as connection:
+            with write_transaction(self.engine) as connection:
                 row, identity = self.load(connection, task)
                 if not row:
                     return
@@ -644,7 +679,7 @@ class TelegramBot:
                 else:
                     self.transport.send(identity["chat_id"], part)
             except TelegramError as error:
-                with transaction(self.engine) as connection:
+                with write_transaction(self.engine) as connection:
                     row, identity = self.load(connection, task)
                     if not row:
                         return
@@ -701,7 +736,7 @@ class TelegramBot:
                 sleep(max(1, error.retry_after))
 
     def process(self, task):
-        with transaction(self.engine) as connection:
+        with write_transaction(self.engine) as connection:
             row, identity = self.load(connection, task)
             if not row:
                 return
@@ -719,7 +754,7 @@ class TelegramBot:
                 self.transport.typing(identity["chat_id"])
             except TelegramError as error:
                 if error.status in {403, 429}:
-                    with transaction(self.engine) as connection:
+                    with write_transaction(self.engine) as connection:
                         row, identity = self.load(connection, task)
                         if row:
                             if error.status == 403:
@@ -742,7 +777,7 @@ class TelegramBot:
                     if error.status_code == 404
                     else "Your search changed while I was working. Please try again."
                 )
-            with transaction(self.engine) as connection:
+            with write_transaction(self.engine) as connection:
                 row, identity = self.load(connection, task)
                 if not row:
                     return

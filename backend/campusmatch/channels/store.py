@@ -1,23 +1,17 @@
-from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import uuid4
 
-from sqlalchemy import delete, insert, select, text, update
+from sqlalchemy import delete, insert, select, update
 
 from campusmatch.api.accounts import upsert
+from campusmatch.api.account_links import link_hash
+from campusmatch.api.session import PERSISTENT_OWNER
+from campusmatch.db.core import write_transaction
 from campusmatch.db.schema import channel_identities, channel_updates, sessions, tasks
 
 from .telegram import telegram_event
 
 PROVIDER = "telegram"
-
-
-@contextmanager
-def transaction(engine):
-    with engine.begin() as connection:
-        if connection.dialect.name == "sqlite":
-            connection.execute(text("BEGIN IMMEDIATE"))
-        yield connection
 
 
 @dataclass(frozen=True)
@@ -62,7 +56,7 @@ def identity_for(connection, user_id):
 
 
 def enqueue(engine, update_id, user_id, chat_id, event, now):
-    with transaction(engine) as connection:
+    with write_transaction(engine) as connection:
         identity = identity_for(connection, user_id)
         if not identity:
             if command_of(event) != "/start":
@@ -71,7 +65,7 @@ def enqueue(engine, update_id, user_id, chat_id, event, now):
             connection.execute(
                 insert(sessions).values(
                     id=owner,
-                    expires_at=2**62,
+                    expires_at=PERSISTENT_OWNER,
                     rate_window=now,
                     rate_count=0,
                 )
@@ -109,6 +103,9 @@ def enqueue(engine, update_id, user_id, chat_id, event, now):
                 if command in {"/start", "/help", "/delete_me"}
                 else {}
             )
+        elif command_of(event) == "/link":
+            parts = event["text"].split(maxsplit=1)
+            event = {"text": "/link", "link_hash": link_hash(parts[1]) if len(parts) == 2 else ""}
         added = connection.execute(
             upsert(connection, channel_updates)
             .values(
