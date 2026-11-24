@@ -423,7 +423,7 @@ The hosted source comes from `deploy-free`.
 
 ## License and maintainers
 
-- License — **TODO: confirm** the license and add a license file.
+- License — [MIT](LICENSE).
 - Maintainer — Adil Bains. [Email Adil](mailto:adilbains.work@gmail.com).
 
 ## Progress
@@ -431,4 +431,4 @@ The hosted source comes from `deploy-free`.
 - README rehearsal (2026-11-24): verified `make setup PORTABLE=1` and `make up PORTABLE=1` in a clean checkout with cached dependencies. Verified `make setup`, `make up`, and `make seed` with Compose. `make test-fixture` and `make test` each passed 101 backend tests, and `make test-e2e` passed four Chromium tests against each stack. SQLite evaluation and replay each reported zero failures.
 - Hosted fixture deployment (2026-11-24, revision `a21b2a0`): Vercel Hobby and Northflank Developer Sandbox. PostgreSQL migration `0004`, pgvector 0.8.3, and idempotent seeding of nine fixtures were verified. Hosted web search, refinement, history, and secure cookies passed.
 - Last recorded P6 automated gate passed on 2026-11-24. The later `make gate-telegram` run passed 101 PostgreSQL tests and four Chromium tests with fixture data. The hosted Telegram webhook accepted updates from the allowlisted chat. The full hosted Telegram search check is pending consent and a first search.
-- Current phase: P6. Needs human: five real student observations and a license choice. Next task: collect the observations and run `make pilot-report`.
+- Current phase: P6. The MIT license is in place and `git diff --cached --check` passed. Needs human: five real student observations. Next task: collect the observations and run `make pilot-report`.
