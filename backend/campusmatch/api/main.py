@@ -14,18 +14,21 @@ from sqlalchemy.exc import SQLAlchemyError
 from campusmatch.agent.fixture import FixtureAgent
 from campusmatch.agent.openai import OpenAIAgent
 from campusmatch.agent.provider import AgentProvider
+from campusmatch.api.account_routes import install_accounts
 from campusmatch.api.accounts import delete_owner, save_profile, set_feedback
 from campusmatch.api.conversation import TurnRequest, owned, start_conversation, submit
+from campusmatch.api.credentials import browser_account
 from campusmatch.api.session import (
-    COOKIE,
+    clear_session_cookie,
     find_owner,
     protect,
+    session_id,
     signature,
     start_session,
 )
 from campusmatch.channels.telegram import TelegramConfig
 from campusmatch.channels.webhook import install_webhook
-from campusmatch.db.core import make_engine
+from campusmatch.db.core import make_engine, write_transaction
 from campusmatch.db.schema import feedback, profiles, turns
 from campusmatch.ingest.store import digest
 from campusmatch.logging import configure_logging
@@ -106,7 +109,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0004":
+                if revision != "0005":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":
@@ -284,15 +287,15 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
     @app.delete("/v1/me", status_code=204)
     def forget(request: Request, response: Response):
         session = owner(request, write=True)
-        with engine.begin() as connection:
+        with write_transaction(engine) as connection:
+            if len(session_id(settings, request) or "") == 33:
+                # Linking can move the data owner while the browser session stays valid.
+                account = browser_account(connection, settings, request, lock=True)
+                if not account:
+                    raise HTTPException(401, "Sign in first")
+                session = account["owner"]
             delete_owner(connection, session)
-        response.delete_cookie(
-            COOKIE,
-            path="/",
-            secure=settings.secure_cookie,
-            httponly=True,
-            samesite="lax",
-        )
+        clear_session_cookie(settings, response)
 
     @app.get("/v1/me/digest")
     def read_digest(request: Request):
@@ -319,7 +322,9 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
                 raise HTTPException(409, "Save search preferences before enabling digests.")
         return {"enabled": payload.enabled}
 
-    install_webhook(app, engine, telegram or TelegramConfig())
+    telegram = telegram or TelegramConfig()
+    install_accounts(app, engine, settings, telegram)
+    install_webhook(app, engine, telegram)
     site = Path(os.getenv("CAMPUSMATCH_STATIC_DIR", ROOT / "web/out"))
     if (site / "index.html").is_file():
         app.mount("/", StaticFiles(directory=site, html=True), name="web")

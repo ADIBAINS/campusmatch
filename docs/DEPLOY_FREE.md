@@ -20,6 +20,8 @@ python -m campusmatch.cli migrate
 python -m campusmatch.cli seed
 ```
 
+For the account update, apply migration `0005` using the new backend revision before activating that revision on either service. This adds the account and linking tables alongside existing data. Coordinate the migration and Northflank rollout because readiness checks expect the schema version shipped with the API. Redeploy the Vercel frontend after the new API reports ready.
+
 Confirm that the API’s `/v1/health/ready` returns 200 and says `database=postgresql`, `data_mode=fixture` and `agent_mode=fixture`.
 
 ## Vercel

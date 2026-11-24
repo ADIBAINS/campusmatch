@@ -4,6 +4,7 @@ from dataclasses import replace
 from html import unescape
 from io import BytesIO, StringIO
 import json
+from secrets import token_urlsafe
 from threading import Event
 from time import time
 from urllib.error import HTTPError
@@ -627,3 +628,61 @@ def test_live_smoke_needs_both_inputs(monkeypatch, capsys, missing):
     monkeypatch.setattr(cli, "TelegramTransport", forbidden)
     cli.smoke()
     assert capsys.readouterr().out == "PENDING: telegram token\n"
+
+
+def test_linked_account_shares_jobs_preferences_and_history(channel, seeded, settings):
+    from campusmatch.api.account_links import link_hash
+    from campusmatch.db.schema import telegram_links
+
+    bot, transport, _ = channel
+    web = TestClient(create_app(settings, seeded, telegram=bot.config), headers={"X-CampusMatch": "1"})
+    assert web.post("/v1/account/telegram").status_code == 401
+    assert web.post("/v1/account/register", json={"username": "student", "password": token_urlsafe(24)}).status_code == 201
+    web_id = web.post("/v1/conversations").json()["id"]
+    assert web.put("/v1/me/jobs/B/feedback", json={"state": "saved"}).status_code == 200
+    assert web.put("/v1/me/profile", json={"consent": True, "preferences": {"graduation_year": 2028}}).status_code == 200
+
+    accept(bot, transport)
+    drain(bot, UPDATES["oracle"][0]["update"])
+    turn = committed(seeded, 900010)["response"]
+    position = next(index for index, card in enumerate(turn["cards"], 1) if card["id"] == "A")
+    drain(bot, tap(910001, transport.button(str(position))))
+    drain(bot, tap(910002, transport.button("Save")))
+
+    code = web.post("/v1/account/telegram").json()["code"]
+    with seeded.begin() as connection:
+        connection.execute(update(telegram_links).values(expires_at=0))
+    drain(bot, message(910003, f"/link {code}"))
+    assert "fresh link code" in transport.last["text"]
+    assert not web.get("/v1/account").json()["telegram"]["linked"]
+
+    code = web.post("/v1/account/telegram").json()["code"]
+    queued = bot.enqueue(message(910004, f"/link {code}"))
+    assert queued.queued
+    with seeded.connect() as connection:
+        event = connection.scalar(select(channel_updates.c.event).where(channel_updates.c.id == 910004))
+        assert event == {"text": "/link", "link_hash": link_hash(code)}
+    assert bot.work_once()
+    assert "student" in transport.last["text"]
+    confirm = transport.button("Connect account")
+    accept(bot, transport, 910005, user=FIRST + 1)
+    drain(bot, tap(910007, confirm, user=FIRST + 1))
+    assert transport.events[-1]["notice"] == "This button is no longer available."
+    drain(bot, tap(910008, confirm))
+    assert "Telegram connected" in transport.last["text"]
+    assert web.get(f"/v1/conversations/{web_id}").status_code == 200
+    assert web.get("/v1/account").json()["telegram"]["linked"]
+    assert {card["id"] for card in web.get("/v1/me/jobs").json()["cards"]} == {"A", "B"}
+    drain(bot, message(910009, "/saved"))
+    assert "Orbit Stack" in transport.last["text"] and "Pebble" in transport.last["text"]
+    drain(bot, message(910010, "/profile"))
+    assert "2028" in transport.last["text"]
+    drain(bot, message(910011, f"/link {code}", user=FIRST + 1))
+    assert "fresh link code" in transport.last["text"]
+    drain(bot, message(910012, "/remember"))
+    assert web.get("/v1/account").json()["preferences"]["preferred_skills"] == ["go", "sql"]
+
+    assert web.delete("/v1/account/telegram").status_code == 204
+    assert not web.get("/v1/account").json()["telegram"]["linked"]
+    assert {card["id"] for card in web.get("/v1/me/jobs").json()["cards"]} == {"A", "B"}
+    assert bot.enqueue(message(910013, "/saved")) is None
