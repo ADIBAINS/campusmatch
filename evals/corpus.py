@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import embeddings, jobs, revisions, skills, sources
@@ -111,6 +111,12 @@ def add_synthetic(engine, *, count=None):
                 },
                 now,
                 enqueue=False,
+            )
+        if count is not None:
+            connection.execute(
+                update(jobs)
+                .where(jobs.c.source_id == source, jobs.c.id.not_in([item["id"] for item in synthetic]))
+                .values(active=False)
             )
     return len(synthetic)
 
