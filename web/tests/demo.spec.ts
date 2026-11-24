@@ -17,10 +17,13 @@ test("chat, evidence, refresh, comparison and owner decisions", async ({ page })
   await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
   await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
   const pebble = page.getByRole("article", { name: "Backend Engineering Intern" });
+  await expect(pebble.getByText("Unverified", { exact: true })).toBeVisible();
   await pebble.getByRole("button", { name: "View evidence" }).click();
   const evidence = page.getByRole("dialog", { name: "Employer evidence" });
   await expect(evidence.getByText("₹20,000 per month", { exact: false })).toBeVisible();
   await expect(evidence.getByRole("link", { name: "Employer listing" })).toHaveAttribute("href", /example.org/);
+  await evidence.getByText("Listing verification", { exact: true }).click();
+  await expect(evidence.getByText("No conclusive link check in the last seven days.")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
