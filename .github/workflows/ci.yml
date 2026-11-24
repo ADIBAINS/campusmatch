@@ -37,11 +37,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24.13.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - uses: astral-sh/setup-uv@v6
         with:
           version: 0.11.9
-          # Cache uploads stalled after all release checks had passed.
-          enable-cache: false
+          enable-cache: true
       - run: make setup
       - run: make lint
       - name: Verify P1 on a fresh PostgreSQL instance
@@ -63,13 +64,21 @@ jobs:
       - run: npm --prefix web run build
       - name: Browser replay
         run: |
-          PYTHONPATH=backend:. uv run --frozen uvicorn campusmatch.api.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log > /tmp/campusmatch-api.log 2>&1 &
-          npm --prefix web run start > /tmp/campusmatch-web.log 2>&1 &
+          # Use the installed environment so the API server never holds uv's cache lock.
+          PYTHONPATH=backend:. .venv/bin/python -m uvicorn campusmatch.api.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log > /tmp/campusmatch-api.log 2>&1 &
+          api_pid=$!
+          node web/node_modules/next/dist/bin/next start web > /tmp/campusmatch-web.log 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true; wait "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
           for _ in $(seq 1 30); do
-            if curl -fsS http://localhost:3000/v1/health/ready; then break; fi
+            if curl -fs --max-time 2 http://localhost:3000/v1/health/ready >/dev/null; then break; fi
+            if ! kill -0 "$api_pid" "$web_pid" 2>/dev/null; then
+              cat /tmp/campusmatch-api.log /tmp/campusmatch-web.log
+              exit 1
+            fi
             sleep 1
           done
-          curl -fsS http://localhost:3000/v1/health/ready
+          curl -fsS --max-time 2 http://localhost:3000/v1/health/ready
           make test-e2e
       - uses: actions/upload-artifact@v4
         if: always()
