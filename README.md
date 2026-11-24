@@ -2,6 +2,19 @@
 
 CampusMatch is a chat-first internship search for Indian engineering students. Search by role or keyword, refine the same conversation, and open the employer text behind a result’s location, pay or graduation rule. Saved and hidden decisions belong to the current browser session.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Chat, filters and inbox"] --> API["FastAPI"]
+    API --> Agent["Scripted or native tool-calling agent"]
+    API --> Search["Eligibility SQL, keyword and exact vector retrieval"]
+    Search --> DB[("PostgreSQL 16 + pgvector")]
+    ATS["Greenhouse, Lever and curated CSV"] --> Ingest["Importer and leased embedding worker"]
+    Ingest --> DB
+    DB --> Eval["Offline evaluation and human review"]
+```
+
 ## Start the fixture demo
 
 Install Docker with Compose v2, Node 22 or newer and [uv](https://docs.astral.sh/uv/). Python is pinned to 3.12. The fixture uses nine fictional listings and a labeled scripted assistant. It needs no API keys.
@@ -40,13 +53,26 @@ Use `make test-fixture`, `make eval EVAL_ARGS='--database sqlite'` and `make dem
 
 | Deliverable | Location |
 |---|---|
-| Three-minute interview walkthrough | [Demo script](docs/interview-demo.md) |
+| Three-minute interview walkthrough | [Demo script](docs/DEMO.md) |
 | Architecture, filter rules and API requests | [Architecture and API](docs/architecture.md) |
 | One-host deployment, restore and rollback | [Runbook](docs/RUNBOOK.md) |
 | Offline behavior and synthetic ranking | [Markdown](evals/reports/offline.md) · [JSON](evals/reports/offline.json) |
 | Recorded environment and pending checks | [Verification record](docs/verification.md) |
-| Human annotation and five-student pilot | [Review and pilot guide](docs/pilot.md) · [Blinded sheets](evals/reports/review/) |
-| Scale and reranking experiments | [Experiment record](docs/experiments.md) · [Synthetic benchmark](evals/reports/scale-numpy.md) |
+| Human annotation and five-student pilot | [Pilot guide](docs/pilot.md) · [Student tasks](docs/pilot/student-tasks.md) · [Observation template](docs/pilot/observations.csv) |
+| Scale and reranking experiments | [Experiment record](docs/experiments.md) · [PostgreSQL benchmark](evals/reports/p5/scale-pgvector.md) |
+
+The [measured PostgreSQL query plan](docs/query-plan.md) uses 9 fixture postings. The plan records the bound role, pay, graduation and location criteria plus actual buffer and timing output.
+
+## Try the API
+
+```bash
+curl -fsS http://localhost:8000/v1/health/ready
+curl -fsS http://localhost:8000/v1/search \
+  -H 'X-CampusMatch: 1' -H 'Content-Type: application/json' \
+  -d '{"criteria":{"query":"backend","graduation_year":2028,"locations":[{"mode":"office","city":"Delhi NCR"}]},"limit":5}'
+```
+
+See the [session, chat and feedback requests](docs/architecture.md#api-requests) for versioned conversations and prior-result references.
 
 ## Runtime settings
 
@@ -107,6 +133,8 @@ The P2 live retrieval evaluation used 120 **human** grades across 10 held-out in
 | Vector | 0.749 | 0.760 | 1.000 |
 | Hybrid | 0.755 | 0.871 | 1.000 |
 
+The **fixture** chat evaluation uses authored conversation expectations and a scripted provider. The CI comparison uses fixture vectors and **synthetic** ranking judgments. The PostgreSQL scale benchmark also uses synthetic vectors. These reports measure different workloads.
+
 Run `make gate-p3` with the pinned pgvector image and Playwright Chromium already installed. Set `CAMPUSMATCH_CHROMIUM` to use an existing Chromium executable. The gate records an offline regression report in `.state/p3-gate` and exercises the local demo in Chromium. For the optional live smoke test, set `PROVIDER_API_KEY`, `MODEL_ID` and a positive `SPEND_CEILING_USD` in the server environment. For a non-default model, supply `PROVIDER_INPUT_PER_MTOK` and `PROVIDER_OUTPUT_PER_MTOK`. Each API process enforces its own spending ceiling.
 
 ## P4 live sync and verification
@@ -131,13 +159,32 @@ Run `make setup`, then `make gate-p5` with the pinned pgvector image cached. The
 
 Use the [runbook](docs/RUNBOOK.md) for the local HTTPS rehearsal or a single-host release. See [observed scale and reranking results](docs/experiments.md) for the configuration and reports.
 
+## Final acceptance and pilot
+
+Run `make gate-p6` with the pinned pgvector image, cached Python and npm dependencies, and Playwright Chromium available. The gate creates a disposable PostgreSQL database, runs setup, compares two seeds, exercises failure cases in the full suite, replays the scripted demo, and tests the API-served browser build. Set `P6_LIVE_BOARD` and the public-source settings for an independent live check. Use `P6_HUMAN_REPORT` to verify a prior complete live held-out report.
+
+Run at least five campus sessions using the [moderator guide](docs/pilot.md). After recording observations in `.state/pilot/observations.csv`, run `make pilot-report`. The report separates corpus and agent modes.
+
+## Engineering decisions to discuss
+
+- **SQL and indexing.** Current-revision joins, shared eligibility predicates and the recorded PostgreSQL plan show how filters and indexes interact.
+- **Retrieval and evaluation.** Reciprocal rank fusion, current-revision vectors, pooled judgments and the regression gate make quality measurable.
+- **Agent tool calling.** Typed patches, owner-scoped references, versioned commits and evidence validation constrain the assistant’s behavior.
+- **Reliability and delivery.** Snapshot completeness, task leases, dependency fallbacks, HTTPS and the restore rehearsal cover failure handling and operations.
+
+## Observed failures and improvements
+
+- The cross-encoder moved an HR role above a human-judged operations match. The next experiment should judge new top-ten candidates and test evidence-based ranking before promotion. [Ranking experiments](docs/experiments.md)
+- HNSW with a 1% filter underfilled all 20 queries at 100,000 synthetic vectors with `ef_search=40`. Exact filtered search stays enabled. A future index experiment should test selective subsets at acceptable recall. [Scale results](evals/reports/p5/scale-pgvector.md)
+- The verification review had zero unreliable postings among 101 valid human grades. A follow-up set needs confirmed unreliable postings before measuring detection. [Calibration guide](docs/verification-calibration.md)
+
 ## Progress
 
-- Last passing gate: P5 (2026-11-24, tested commit `cb4962b`). Current phase: P5, local release checks complete.
+- Last passing gate: P5 (2026-11-24, tested commit `cb4962b`). Current phase: P6.
 - `UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p5` exited 0. Ruff, TypeScript, 73 PostgreSQL tests, five focused failure checks, the base-branch nDCG@5 comparison and a 1,000-row pgvector smoke benchmark passed.
 - `CAMPUSMATCH_PUBLIC_BUILD_NETWORK=1 CAMPUSMATCH_PUBLIC_BUILD_MAX_USD=0 bash scripts/rehearse-release.sh` exited 0. Loopback HTTPS served the fixture release with a Secure and HttpOnly cookie, rejected a cross-origin write and restored nine postings and 27 evidence spans from backup.
 - `OPENBLAS_NUM_THREADS=1 make benchmark BENCHMARK_ARGS='--engine pgvector --sizes 10000 100000 --queries 20 --output .state/p5-benchmark'` exited 0 using disposable PostgreSQL. The [synthetic scale report](evals/reports/p5/scale-pgvector.md) separates exact and HNSW results.
 - The pinned local cross-encoder ran against the 120 P2 human judgments. The feedback experiment ran separately on authored synthetic judgments. The approved criteria kept keyword as the default and the reason flag off. Results and commands are in [the experiments report](docs/experiments.md).
 - Pending: hosted GitHub Actions was not run in this local session. The P3 live-provider smoke still requires a server-side key, model ID and positive spending ceiling. P4 calibration has 101 human labels and zero unreliable examples, so precision and recall remain undefined.
-- Needs human: approve P6 and provide at least five real pilot participants.
-- Next task: prepare the P6 pilot materials and participant workflow once approved.
+- Needs human: provide observations from at least five campus participants, choose the public demo data mode and supply any remaining human judgments.
+- Next task: run the final acceptance gate from a clean checkout.

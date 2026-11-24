@@ -1,6 +1,6 @@
 # Three-minute interview demo
 
-Use a disposable fixture database. Start the app, seed it and open [localhost:3000](http://localhost:3000). The screen should say **Fixture demo** and **Scripted demo**. For a deterministic terminal replay against an isolated database, run `make demo EVAL_ARGS='--database sqlite'`.
+Use a disposable fixture database. Follow the [fixture demo setup](../README.md#start-the-fixture-demo) and open [localhost:8000](http://localhost:8000). The screen should say **Fixture demo** and **Scripted demo**. For a deterministic terminal replay against an isolated database, run `make demo EVAL_ARGS='--database sqlite'`.
 
 | Time | What to do | What to show |
 |---|---|---|
