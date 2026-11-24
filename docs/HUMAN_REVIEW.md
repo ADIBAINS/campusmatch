@@ -60,3 +60,27 @@ Interview questions
 3. How would you test whether the planner chooses a different access path on a larger corpus?
 
 Human review pending.
+
+### Hybrid retrieval | P2
+
+The lexical and vector branches start with the same eligibility query. Each branch produces up to 50 candidates from current revisions. Reciprocal rank fusion adds `1 / (60 + rank)` for each branch in which a posting appears. Hybrid divides the fusion scores by the highest score in that query, then blends them with preferred-skill coverage. Each ordering has a stable posting-ID tie breaker. Search rechecks visibility and revision before rendering.
+
+For a one-minute walkthrough, take a listing ranked first by keyword and third by cosine distance. Add the two reciprocal terms, divide by the maximum fusion score, then add the configured weight for its preferred skills. Follow a listing with a closed job or stale vector through the same query.
+
+1. How do we keep the vector branch from admitting an ineligible job?
+2. How can a listing that ranks in both branches gain an advantage?
+3. What does search return when the encoder is unavailable?
+
+Read `backend/campusmatch/search/service.py`, `backend/campusmatch/search/repository.py`, and `backend/tests/test_m3.py`. Human review pending.
+
+### Retrieval evaluation | P2
+
+The annotation export shuffles the union of the first ten results from keyword, vector and hybrid for each intent. The pool, posting revisions, model and search time identify the review run. Only completed pools contribute quality scores. nDCG@5 rewards high grades near the top, recall@10 measures retrieval against known relevant jobs in the pool, and MRR measures the reciprocal position of the first relevant job. The bootstrap samples whole intent groups so paraphrases stay together.
+
+For a one-minute walkthrough, open one annotated query and its three ordered results. Calculate each metric, compare each nDCG@5 to keyword, then explain what happens to a query with no graded relevant job.
+
+1. What can pooled recall miss?
+2. Why does sampling individual paraphrases give misleading uncertainty intervals?
+3. Which configuration and dataset fields are needed to reproduce a run?
+
+Read `evals/ranking.py`, `evals/p2.py`, and `evals/gold/README.md`. Human review pending.

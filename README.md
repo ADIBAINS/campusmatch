@@ -68,6 +68,24 @@ make eval EVAL_ARGS='--encoder local --output .state/real-encoder'
 
 The sync command writes an aggregate board coverage report to `.state`. Recorded provider cases and fixture data do not contribute to live counts. Live-model evaluation sends public fixture turns to OpenAI after the operator supplies credentials. Human reviews remain distinct from authored and synthetic labels.
 
+## Build the P2 corpus and review pools
+
+Run `make setup` first. Use `make gate-p2` with the pinned pgvector image cached in Docker for the offline PostgreSQL gate. The report and optional fixture review pool go to `.state/p2-gate`.
+
+For a live comparison, configure an isolated PostgreSQL database in `DATABASE_URL`, set `DATA_MODE=live`, and set comma-separated `GREENHOUSE_BOARDS` and `LEVER_BOARDS`. Review the [source notes](docs/SOURCES.md) before fetching.
+
+```bash
+make migrate
+CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make corpus CORPUS_ARGS=--fetch
+make models
+make embed
+make eval-label
+```
+
+`make corpus` reports the current counts and live target shortfalls. Use `CORPUS_ARGS='--csv curated.csv --collection campus'` for a curated import. The required CSV columns are `id,title,company,description,location,url`. Use `CORPUS_ARGS='--synthetic-count 239'` to generate synthetic templates in a separately reported fixture source. Use the observed shortfall to choose the count.
+
+Annotate `.state/p2-review/relevance-pool.csv` using the [gold set instructions](evals/gold/README.md). Keep the corpus snapshot for the evaluation rerun.
+
 ## Progress
 
 - Last passing v2 gate: P1 (2026-11-24, tested commit `294d8e2`). Current phase: P1, awaiting approval to start P2.

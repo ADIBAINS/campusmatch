@@ -78,6 +78,17 @@ embed:
 fixture-close:
 	$(CLI) close-fixture-e
 
-.PHONY: gate-p1
+.PHONY: gate-p1 gate-p2 corpus models eval-label
 gate-p1:
 	bash scripts/gate-p1.sh
+
+gate-p2:
+	bash scripts/gate-p2.sh
+
+corpus:
+	$(CLI) corpus $(CORPUS_ARGS)
+
+models: fetch-model
+
+eval-label:
+	$(RUN) python -m evals.run offline --p2 --corpus live --encoder local --output .state/p2-review $(EVAL_ARGS)
