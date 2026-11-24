@@ -1,16 +1,13 @@
 """Import curated listings and summarize active postings by source."""
 
 import csv
-import os
 import re
 
-import httpx2
 from sqlalchemy import case, func, insert, select, update
 
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import jobs, revisions, sources
-from campusmatch.ingest.greenhouse import Greenhouse, normalize_job, SourceReadError
-from campusmatch.ingest.lever import Lever
+from campusmatch.ingest.greenhouse import normalize_job, run_sync, SourceReadError, source_network_enabled
 from campusmatch.ingest.store import upsert_job
 
 IDENTIFIER = re.compile(r"[A-Za-z0-9_.-]{1,64}")
@@ -67,26 +64,18 @@ def import_postings(engine, provider, source, board, items):
 
 
 def fetch_corpus(engine, settings):
-    if (
-        os.getenv("CAMPUSMATCH_PUBLIC_SOURCE_NETWORK") != "1"
-        or os.getenv("CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD") != "0"
-    ):
+    if not source_network_enabled():
         raise ValueError("Set CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 and CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 for public downloads.")
     if not (settings.boards or settings.lever_boards):
         raise ValueError("Set GREENHOUSE_BOARDS or LEVER_BOARDS before fetching.")
     errors = []
-    with httpx2.Client(trust_env=False, follow_redirects=False) as client:
-        for provider, prefix, boards, adapter in (
-            ("greenhouse", "gh", settings.boards, Greenhouse(settings, client)),
-            ("lever", "lever", settings.lever_boards, Lever(settings, client)),
-        ):
-            for board in dict.fromkeys(boards):
-                try:
-                    snapshot = adapter.fetch(board)
-                    count = import_postings(engine, provider, f"{prefix}:{board}", board, snapshot.jobs)
-                    print(f"Imported {count} live postings from {provider}/{board}.")
-                except SourceReadError as error:
-                    errors.append(f"{provider}/{board}: {error}")
+    for provider, boards in (("greenhouse", settings.boards), ("lever", settings.lever_boards)):
+        for board in dict.fromkeys(boards):
+            try:
+                report = run_sync(engine, settings, board, provider_name=provider)
+                print(f"Imported {report['postings']} live postings from {provider}/{board}.")
+            except SourceReadError as error:
+                errors.append(f"{provider}/{board}: {error}")
     return errors
 
 

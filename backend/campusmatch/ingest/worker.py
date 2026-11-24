@@ -7,7 +7,7 @@ from sqlalchemy import and_, insert, or_, select, text, update
 
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import embeddings, jobs, revisions, skills, tasks
-from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
+from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync, source_network_enabled
 from campusmatch.ingest.store import MODEL_KEY
 from campusmatch.search.encoder import (
     EncoderUnavailable,
@@ -15,6 +15,7 @@ from campusmatch.search.encoder import (
     local_encoder,
     passage,
 )
+from campusmatch.search.daily_digest import generate
 from campusmatch.settings import DIMENSIONS
 
 LEASE_SECONDS = 120
@@ -203,15 +204,21 @@ def embed_once(engine, encoder, now=None):
 
 def work(engine, settings, once=False):
     next_nightly_poll = 0
+    digest_day = None
     while True:
         now = epoch()
-        if settings.data_mode == "live" and now >= next_nightly_poll:
-            for board in settings.boards:
-                try:
-                    run_sync(engine, settings, board, nightly=True)
-                except (SourceReadError, SyncBusy):
-                    continue
+        if settings.data_mode == "live" and source_network_enabled() and now >= next_nightly_poll:
+            for provider, boards in (("greenhouse", settings.boards), ("lever", settings.lever_boards)):
+                for board in dict.fromkeys(boards):
+                    try:
+                        run_sync(engine, settings, board, nightly=True, provider_name=provider)
+                    except (SourceReadError, SyncBusy):
+                        continue
             next_nightly_poll = now + 900
+        if digest_day != now // 86400:
+            count = generate(engine, settings)
+            digest_day = now // 86400
+            logger.info("daily_digest", extra={"result_count": count})
         encoder = (
             local_encoder(settings.model_cache)
             if settings.embedding_mode == "local"
