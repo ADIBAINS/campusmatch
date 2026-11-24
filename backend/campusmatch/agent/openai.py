@@ -5,6 +5,7 @@ from time import monotonic
 import httpx2
 from pydantic import ValidationError
 
+from campusmatch.agent.budget import Budget, ProviderUnavailable
 from campusmatch.agent.contracts import TOOLS, verified_claims
 
 PROMPT = """You operate an internship search UI. Use exactly one function to satisfy each turn.
@@ -23,15 +24,16 @@ ENDPOINT = "https://api.openai.com/v1/chat/completions"
 MAX_CALLS_PER_TURN = 3
 
 
-class ProviderUnavailable(Exception):
-    pass
-
-
 class OpenAIAgent:
     def __init__(self, settings, *, client=None, reserve=None):
         self.settings = settings
         self.client = client
         self.reserve = reserve
+        if client is None and reserve is None and settings.api_key:
+            try:
+                self.reserve = Budget(settings).reserve
+            except ValueError:
+                pass
         self.usage = {"input_tokens": 0, "output_tokens": 0, "calls": 0}
         self.tools = [
             {
@@ -55,6 +57,10 @@ class OpenAIAgent:
         if not self.settings.api_key:
             raise ProviderUnavailable(
                 "OpenAI credentials missing. Direct search is available."
+            )
+        if self.client is None and self.reserve is None:
+            raise ProviderUnavailable(
+                "Assistant spending ceiling is not configured. Direct search is available."
             )
         start = monotonic()
         messages = [
@@ -115,7 +121,7 @@ class OpenAIAgent:
                 continue
             if result is not None and not calls:
                 try:
-                    verified_claims(output.get("content") or "", result.cards)
+                    verified_claims(output.get("content") or "", result.cards[:12])
                 except (ValueError, TypeError):
                     if repair:
                         break

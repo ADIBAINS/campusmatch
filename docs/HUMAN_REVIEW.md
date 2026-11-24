@@ -84,3 +84,39 @@ For a one-minute walkthrough, open one annotated query and its three ordered res
 3. Which configuration and dataset fields are needed to reproduce a run?
 
 Read `evals/ranking.py`, `evals/p2.py`, and `evals/gold/README.md`. Human review pending.
+
+### Agent loop | P3
+
+The provider sees a validated tool schema and the current conversation state. The server executes one requested tool against the session's own history and returns a typed result. Calls share a deadline, spending allocation and one repair. The database transaction commits the new state, displayed IDs and response after checking the previous version and request lease.
+
+For a one-minute walkthrough, follow a search from the user message to the provider call, SQL search, typed tool result and atomic commit. Then follow an identical retry to the saved response.
+
+1. When can an identical request replay a response?
+2. Where is the database transaction during provider inference?
+3. How does the server prevent an abandoned turn from committing after another request acquires its lease?
+
+Read `backend/campusmatch/agent/openai.py`, `backend/campusmatch/agent/provider.py` and `backend/campusmatch/api/conversation.py`. Human review pending.
+
+### Preference patches | P3
+
+Each allowed operation and field has a Pydantic schema. Server-side merge preserves omitted fields, adds a distinct location or skill, replaces an explicit list, and clears the requested constraint. The combined criteria undergo validation before search. A contradiction or ambiguous pay unit produces a focused clarification and retains the current filters.
+
+For a one-minute walkthrough, start with Delhi NCR, add India remote, then replace both with remote only. Point out the fields that survive unchanged and how a pay minimum needs both currency and period.
+
+1. When does a location become an additional alternative?
+2. What happens to explicit eligibility when there is no graduation year?
+3. Why validate the merged criteria after validating each patch?
+
+Read `backend/campusmatch/agent/contracts.py` and `backend/tests/test_m2.py`. Human review pending.
+
+### Grounding validator | P3
+
+The provider may cite exact evidence tuples consisting of job ID, revision, field and quote. The validator checks those tuples against the cards sent to the provider. It offers one repair for an invalid reply. The UI renders sensitive facts from current database fields. Tool calls are unavailable during the evidence response, and the server executes at most one tool.
+
+For a one-minute walkthrough, follow a stored amount and a fabricated quote through validation. Explain how a new posting revision affects the evidence shown and where the response falls back to templates.
+
+1. Why does a citation include the posting revision?
+2. How is employer text kept from controlling tool execution?
+3. What does the student see after an unsupported claim fails repair?
+
+Read `backend/campusmatch/agent/contracts.py`, `backend/campusmatch/agent/service.py` and `backend/tests/test_p3.py`. Human review pending.

@@ -13,7 +13,8 @@ from sqlalchemy import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from campusmatch.db.core import make_engine
-from campusmatch.agent.openai import OpenAIAgent, ProviderUnavailable
+from campusmatch.agent.budget import Budget
+from campusmatch.agent.openai import OpenAIAgent
 from campusmatch.api.main import create_app
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import eval_runs
@@ -32,43 +33,6 @@ from evals.review import agreement, export_review, grounding_review, read_judgme
 from evals.support import isolated_database, local_asyncio_wakeup
 
 VARIANTS = ["keyword", "vector", "hybrid", "personalized"]
-DEFAULT_MODEL = "gpt-4.1-mini-2025-04-14"
-
-
-class Budget:
-    def __init__(self, settings):
-        self.calls = 0
-        self.spent_upper = 0.0
-        self.max_calls = int(os.getenv("LIVE_EVAL_MAX_CALLS", "10"))
-        self.max_usd = float(os.getenv("LIVE_EVAL_MAX_USD", ".10"))
-        default_input, default_output = (
-            ("0.4", "1.6") if settings.model == DEFAULT_MODEL else ("0", "0")
-        )
-        self.input_price = float(os.getenv("LIVE_EVAL_INPUT_PER_MTOK", default_input))
-        self.output_price = float(
-            os.getenv("LIVE_EVAL_OUTPUT_PER_MTOK", default_output)
-        )
-        if not (
-            0 < self.max_calls <= 100
-            and 0 < self.max_usd <= 100
-            and self.input_price > 0
-            and self.output_price > 0
-        ):
-            raise ValueError(
-                "Configure positive call and spending ceilings and verified model rates"
-            )
-
-    def reserve(self, body):
-        # UTF-8 byte count with protocol allowance is a conservative input token bound.
-        tokens = len(json.dumps(body, ensure_ascii=False).encode()) + 1024
-        upper = (
-            tokens * self.input_price
-            + body["max_completion_tokens"] * self.output_price
-        ) / 1e6
-        if self.calls + 1 > self.max_calls or self.spent_upper + upper > self.max_usd:
-            raise ProviderUnavailable("Live evaluation budget exhausted")
-        self.calls += 1
-        self.spent_upper += upper
 
 
 def direct_baseline(engine, settings):
@@ -227,9 +191,9 @@ def main():
         variants = args.ranker or ["keyword", "vector", "hybrid"]
         if set(variants) != {"keyword", "vector", "hybrid"} or len(variants) != 3:
             sys.exit("P2 pools require keyword, vector and hybrid.")
-    if args.mode == "live" and not settings.api_key:
+    if args.mode == "live" and not (settings.api_key and settings.spend_ceiling):
         sys.exit(
-            "Live-model evaluation requires OPENAI_API_KEY and an approved spending ceiling."
+            "Live-model evaluation requires PROVIDER_API_KEY and SPEND_CEILING_USD."
         )
     if args.second_reviewer and not args.judgments:
         sys.exit("Supply --judgments before --second-reviewer.")
@@ -273,7 +237,10 @@ def main():
                 for pending in report["pending"]:
                     print(pending)
                 return
-            budget = Budget(settings) if args.mode == "live" else None
+            budget = (
+                Budget(settings, max_calls=int(os.getenv("LIVE_EVAL_MAX_CALLS", "10")))
+                if args.mode == "live" else None
+            )
             agent = OpenAIAgent(settings, reserve=budget.reserve) if budget else None
             mode = {
                 "offline": "offline-fixture-and-synthetic",

@@ -25,8 +25,9 @@ class Settings:
     secure_cookie: bool = env("SECURE_COOKIE", "false") == "true"
     data_mode: str = env("DATA_MODE", "fixture")
     agent_mode: str = env("AGENT_MODE", "fixture")
-    api_key: str = env("OPENAI_API_KEY", "")
-    model: str = env("OPENAI_MODEL", "gpt-4.1-mini-2025-04-14")
+    api_key: str = env("PROVIDER_API_KEY", "") or env("OPENAI_API_KEY", "")
+    model: str = env("MODEL_ID", "") or env("OPENAI_MODEL", "gpt-4.1-mini-2025-04-14")
+    spend_ceiling: str = env("SPEND_CEILING_USD", "")
     agent_timeout: float = float(env("AGENT_TIMEOUT", "12"))
     max_output_tokens: int = int(env("AGENT_MAX_OUTPUT_TOKENS", "400"))
     freshness_hours: int = int(env("FRESHNESS_HOURS", "48"))
