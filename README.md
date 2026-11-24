@@ -1,212 +1,434 @@
 # CampusMatch
 
-CampusMatch is a chat-first internship search for Indian engineering students. Search by role or keyword, refine the same conversation, and open the employer text behind a result’s location, pay or graduation rule. Saved and hidden decisions belong to the current browser session.
+CampusMatch helps Indian engineering students find internships through chat, keyword search, and employer-backed eligibility filters.
 
-## Architecture
+## Overview
 
-```mermaid
-flowchart LR
-    UI["Chat, filters and inbox"] --> API["FastAPI"]
-    API --> Agent["Scripted or native tool-calling agent"]
-    API --> Search["Eligibility SQL, keyword and exact vector retrieval"]
-    Search --> DB[("PostgreSQL 16 + pgvector")]
-    ATS["Greenhouse, Lever and curated CSV"] --> Ingest["Importer and leased embedding worker"]
-    Ingest --> DB
-    DB --> Eval["Offline evaluation and human review"]
-```
+Describe a role and your constraints, refine the same search, and inspect the employer text behind pay, location, and graduation requirements. A browser session keeps your conversations and saved or hidden jobs. Opt in to an in-app digest after saving preferences. Telegram offers the same conversation engine in a private chat.
 
-## Start the fixture demo
+The [hosted demo](https://campusmatch-mu.vercel.app) uses nine fictional listings and a scripted assistant. The repository also supports live employer feeds, optional semantic ranking, and OpenAI tool calling. Those modes require separate configuration. The hosted Telegram rollout currently uses a test allowlist.
 
-Install Docker with Compose v2, Node 22 or newer and [uv](https://docs.astral.sh/uv/). Python is pinned to 3.12. The fixture uses nine fictional listings and a labeled scripted assistant. It needs no API keys.
+## Contents
+
+- [Tech stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Usage](#usage)
+- [Project structure](#project-structure)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [API documentation](#api-documentation)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [Known limitations](#known-limitations)
+- [License and maintainers](#license-and-maintainers)
+- [Progress](#progress)
+
+## Tech stack
+
+| Layer | Versions used by the repository |
+| --- | --- |
+| API and worker | Python 3.12, FastAPI 0.141.1, Uvicorn 0.52.4, Pydantic 2.13.5 |
+| Persistence | SQLAlchemy 2.0.52, Alembic 1.19.1, psycopg 3.3.4, PostgreSQL 16 and pgvector 0.8.1 in local Compose. SQLite is available for fixtures. |
+| Web | Next.js 16.4.6, React 19.2.8, TypeScript 5.9.3 |
+| Tooling and infrastructure | uv 0.11.9 in CI and Docker, npm, Docker Compose, GitHub Actions, Caddy for single-host HTTPS |
+| Tests | pytest 9.1.1, Ruff 0.17.6 in the lockfile, Playwright 1.61.0 |
+
+## Prerequisites
+
+- Git and access to the GitHub repository, plus Bash, GNU Make, and curl. The commands below use Linux or WSL.
+- Python 3.12 through [uv](https://docs.astral.sh/uv/) and Node.js 22 or newer with npm. CI and the web Dockerfile use Node.js 24.13.0.
+- Docker and Docker Compose for PostgreSQL, CI-equivalent integration tests, and release gates. The SQLite quickstart runs without Docker.
+- Network access for the first dependency and image install. With dependencies installed, fixture mode needs neither external credentials nor an internet connection. Live Telegram and OpenAI modes need the corresponding credentials in [Configuration](#configuration).
+
+## Getting started
+
+<a id="start-the-fixture-demo"></a>
+
+### Run locally with SQLite
+
+Use the deployment branch for the source revision behind the current hosted demo. Run these from a new checkout.
 
 ```bash
-make setup
-make up
-make migrate
-make seed
-make seed
-```
-
-Open [http://localhost:3000](http://localhost:3000). API docs are at [http://localhost:8000/docs](http://localhost:8000/docs). After migration, [the readiness endpoint](http://localhost:3000/v1/health/ready) should return `ready`. Start with **Backend internships in Delhi NCR** in the chat. The keyword field and **Filters** work independently of the model.
-
-For a laptop without Docker, the SQLite fixture path runs the same API and UI.
-
-```bash
+git clone --branch deploy-free https://github.com/ADIBAINS/campusmatch.git
+cd campusmatch
 make setup PORTABLE=1
 make up PORTABLE=1
 ```
 
-The portable launcher migrates and seeds its local file in `.state`. It runs in the foreground and stops with Ctrl+C. To return to the PostgreSQL workflow, set `DATABASE_URL` in `.env` to its PostgreSQL value in [.env.example](.env.example).
+Open [the web app on port 3000](http://localhost:3000) or [Swagger UI on port 8000](http://localhost:8000/docs). `make setup` creates `.env` from the example when it is absent and installs locked dependencies. The portable launcher migrates and seeds `.state/fixture.db`, builds the web app, and starts both processes. Stop it with Ctrl+C.
 
-## Verify and operate
+### Run with PostgreSQL and Docker Compose
+
+Use a fresh checkout or restore the PostgreSQL `DATABASE_URL` from [.env.example](.env.example) after using the SQLite setup. Stop any previous local server before starting Compose.
 
 ```bash
-make test                         # PostgreSQL integration suite and TypeScript
-cd web && npx playwright install chromium && cd ..
-make test-e2e                     # Against the running seeded demo
-make eval                         # Isolated evaluation in the configured database
-make demo                         # Isolated, frozen interview replay with E closing
-make explain OUTPUT=.state/postgres-query-plan.md
+make setup
+make up
+make seed
+curl -fsS --retry 8 --retry-connrefused http://localhost:3000/v1/health/ready
 ```
 
-Use `make test-fixture`, `make eval EVAL_ARGS='--database sqlite'` and `make demo EVAL_ARGS='--database sqlite'` for credential-free tests without a database service. SQLite exercises invariants and API behavior. Its text search and vectors differ from PostgreSQL. Use `PLAYWRIGHT_BASE_URL` for a different browser endpoint or `TEST_DATABASE_URL` for a different PostgreSQL test server. Tests and evaluations create and drop isolated schemas when using PostgreSQL.
+Compose starts PostgreSQL, runs migrations through the `migrate` service, and starts the API, worker, and web app. `make seed` loads the fixtures into that PostgreSQL database and can be run again. Open [the web app](http://localhost:3000). Run `make down` to stop the containers and retain the database volume.
 
-| Deliverable | Location |
-|---|---|
-| Three-minute interview walkthrough | [Demo script](docs/DEMO.md) |
-| Architecture, filter rules and API requests | [Architecture and API](docs/architecture.md) |
-| One-host deployment, restore and rollback | [Runbook](docs/RUNBOOK.md) |
-| Hosted fixture demo on free plans | [Northflank and Vercel deployment](docs/DEPLOY_FREE.md) |
-| Recorded environment and pending checks | [Verification record](docs/verification.md) |
-| Human annotation and five-student pilot | [Pilot guide](docs/pilot.md) · [Student tasks](docs/pilot/student-tasks.md) · [Observation template](docs/pilot/observations.csv) |
-| Scale and reranking experiments | [Experiment record](docs/experiments.md) · [PostgreSQL benchmark](evals/reports/p5/scale-pgvector.md) |
+## Configuration
 
-The [measured PostgreSQL query plan](docs/query-plan.md) uses 9 fixture postings. The plan records the bound role, pay, graduation and location criteria plus actual buffer and timing output.
+Copy [.env.example](.env.example) through `make setup`. Backend processes load `.env` and respect variables supplied by the process environment. The Next.js build reads its own environment. Keep keys and database credentials in private server configuration.
 
-`make eval` and `make demo` write JSON and Markdown reports to `.state/eval/`. The `--output` option sets a different directory.
+| Variable | Purpose | Required? | Example or default |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Database used by host commands and the standalone API. | PostgreSQL or live mode | `.env.example` uses local PostgreSQL on port 5432. Without an env file the API defaults to SQLite. |
+| `CONTAINER_DATABASE_URL` | Database URL injected into Compose services. | Custom Compose database | Defaults to the `db` service on port 5432. |
+| `POSTGRES_PASSWORD` | Database password for Compose. Update both connection URLs when changing it. | Hosted Compose | `campusmatch` for local Compose |
+| `PUBLIC_ORIGIN` | Browser origin allowed to make writes. | Hosted or custom origin | `http://localhost:3000` |
+| `SESSION_SECRET` | Signs browser session cookies. | Unique secret of at least 32 characters for HTTPS | Local fixture default in `.env.example` |
+| `SECURE_COOKIE` | Add the Secure attribute to session cookies. | `true` for HTTPS | `false` locally |
+| `DATA_MODE` | Select the `fixture` or `live` corpus. | No | `fixture` |
+| `AGENT_MODE` | Select the scripted `fixture` or tool-calling `openai` agent. | No | `fixture` |
+| `PROVIDER_API_KEY`, `OPENAI_API_KEY` | OpenAI key. The first takes precedence. | OpenAI mode | Empty |
+| `MODEL_ID`, `OPENAI_MODEL` | OpenAI model. The first takes precedence. | To override the default | `gpt-4.1-mini-2025-04-14` |
+| `SPEND_CEILING_USD` | Positive spending ceiling enforced per provider process. | OpenAI mode | Empty |
+| `PROVIDER_INPUT_PER_MTOK`, `PROVIDER_OUTPUT_PER_MTOK` | Input and output rates per million tokens for the budget calculation. | Non-default provider model | Built-in rates for the default model |
+| `AGENT_TIMEOUT`, `AGENT_MAX_OUTPUT_TOKENS` | Turn timeout in seconds and completion limit per call. | No | `12`, `400` |
+| `LIVE_EVAL_MAX_CALLS` | Call limit for the live evaluation. | No | `10` |
+| `GREENHOUSE_BOARDS`, `LEVER_BOARDS` | Comma-separated allowlists of employer board identifiers. | Live import for the selected provider | Empty |
+| `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK`, `CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD` | Explicit opt-in for public board requests and link checks. | Networked source operations | Set to `1` and `0` together |
+| `SOURCE_TIMEOUT`, `FRESHNESS_HOURS` | Source timeout in seconds and maximum posting age in hours for search. | No | `15`, `48` |
+| `VERIFICATION_THRESHOLD` | Minimum score to label a posting verified. | No | `50` |
+| `EMBEDDING_MODE`, `EMBEDDING_CACHE` | Enable the pinned local encoder and point it at the model cache. | Optional semantic search | `off`, `.state/models` |
+| `RANKER` | `auto`, `keyword`, `vector`, `hybrid`, `personalized`, or `cross_encoder`. | No | `auto` |
+| `FUSION_WEIGHT`, `REASON_RERANK` | Retrieval weight when preferred skills contribute to ranking, and opt-in reason-based reranking. | No | `0.85`, `false` |
+| `DEMO_TRACE` | Allow redacted trace access in scripted fixture mode. | No | `true` locally |
+| `INTERNAL_API_URL` | Upstream origin for the Next.js `/v1` rewrite. Set at build time. | Separate API host | `http://127.0.0.1:8000` locally, `http://api:8000` in Compose |
+| `TELEGRAM_MODE` | `off`, `fake`, `polling`, or `webhook`. | No | `off` |
+| `TELEGRAM_BOT_TOKEN` | Server-side Telegram Bot API credential. | Polling, webhook registration, and live worker | Empty |
+| `TELEGRAM_WEBHOOK_SECRET` | Shared secret for Telegram’s webhook header. | Webhook mode and registration | Empty |
+| `TELEGRAM_ALLOWED_USER_IDS`, `TELEGRAM_MAX_TURNS_PER_DAY` | Optional comma-separated private-chat allowlist and UTC daily turn cap per user. | No | Empty allowlist, `30` turns |
+| `TELEGRAM_TEST_CHAT_ID` | Private chat that receives the optional live smoke-test message. | Live Telegram smoke | Empty |
 
-## Try the API
+`PORTABLE_DATABASE_URL` overrides the portable launcher's fixture database. `CAMPUSMATCH_STATIC_DIR` overrides the API-served static directory, which defaults to `web/out`. Test and deployment overrides are described below.
+
+## Usage
+
+<a id="p3-chat-demo-and-daily-inbox"></a>
+
+1. Start a conversation with “I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL.”
+2. Refine with “Remote within India works too. Only show confirmed paid roles.”
+3. Ask “Why is the second one here? Am I eligible?” and open **View evidence**. Use **Filters** or direct keyword search for typed criteria. Save preferences and enable the daily digest in **Inbox** to use the in-app digest.
+
+The direct search endpoint also works without a session cookie. This command uses the local web proxy and returns the eligible fixture IDs `A`, `D`, and `E` for the requested constraints.
 
 ```bash
-curl -fsS http://localhost:8000/v1/health/ready
-curl -fsS http://localhost:8000/v1/search \
-  -H 'X-CampusMatch: 1' -H 'Content-Type: application/json' \
+curl -fsS http://localhost:3000/v1/search \
+  -H 'X-CampusMatch: 1' \
+  -H 'Content-Type: application/json' \
   -d '{"criteria":{"query":"backend","graduation_year":2028,"locations":[{"mode":"office","city":"Delhi NCR"}]},"limit":5}'
 ```
 
-See the [session, chat and feedback requests](docs/architecture.md#api-requests) for versioned conversations and prior-result references.
+Each card includes an ID, employer facts, evidence spans, and a source link. The response also includes `applied_filters`, `warnings`, `suggestions`, and `next_cursor`. See the [session and turn request examples](docs/architecture.md#api-requests) for creating a cookie-backed conversation.
 
-## Runtime settings
+Response excerpt with one field per card:
 
-Put settings in `.env` or the application environment. Keep keys and session secrets on the server.
-
-- `DATABASE_URL` is the host connection. `CONTAINER_DATABASE_URL` is the Compose connection. Run migrations before serving traffic. PostgreSQL 16 and pgvector are the production storage.
-- `SESSION_SECRET` signs seven-day session cookies. Use a unique secret of at least 32 characters with `SECURE_COOKIE=true` and set `PUBLIC_ORIGIN` to the exact HTTPS origin when hosted.
-- `DATA_MODE=fixture` uses frozen demo jobs. `DATA_MODE=live` uses only live sources. `GREENHOUSE_BOARDS` lists comma-separated allowlisted board tokens. `SOURCE_TIMEOUT` bounds each import attempt and `FRESHNESS_HOURS` defaults to 48.
-- `AGENT_MODE=fixture` uses the scripted demo grammar. `AGENT_MODE=openai` uses native tool calls with `PROVIDER_API_KEY`, `MODEL_ID` and `SPEND_CEILING_USD`. `AGENT_TIMEOUT` defaults to 12 seconds and `AGENT_MAX_OUTPUT_TOKENS` to 400 per call. `DEMO_TRACE` enables the scripted fixture disclosure.
-- `LIVE_EVAL_MAX_CALLS` caps the opt-in live evaluation alongside `SPEND_CEILING_USD`. Set `PROVIDER_INPUT_PER_MTOK` and `PROVIDER_OUTPUT_PER_MTOK` when changing models.
-- `EMBEDDING_MODE=local` reads the pinned all-MiniLM-L6-v2 revision from `EMBEDDING_CACHE`. `make fetch-model` installs optional CPU dependencies and downloads the model. `make embed` drains embedding tasks. The default `RANKER=auto` selects hybrid retrieval in live mode with local embeddings enabled and keyword search for fixture mode and exact known skill lookups. Set `RANKER=keyword` to use lexical retrieval throughout. `FUSION_WEIGHT=0.85` and `REASON_RERANK=false` are the tested settings.
-
-```bash
-make sync BOARD=your_allowlisted_board
-make replay JOB=gh:your_allowlisted_board:123 REASON='encoder cache restored'
-make eval-live EVAL_ARGS='--turn-limit 4'
-make eval EVAL_ARGS='--encoder local --output .state/real-encoder'
+```json
+{
+  "cards": [{"id": "A"}, {"id": "D"}, {"id": "E"}],
+  "next_cursor": null
+}
 ```
 
-The sync command writes an aggregate board coverage report to `.state`. Recorded provider cases and fixture data do not contribute to live counts. Live-model evaluation sends public fixture turns to OpenAI after the operator supplies credentials. Human reviews remain distinct from authored and synthetic labels.
+[Configuration](#configuration) covers the OpenAI provider settings. [Testing](#testing) includes the recorded relevance comparison and fixture replay commands.
 
-## Build the P2 corpus and review pools
+| Command | Use |
+| --- | --- |
+| `make demo EVAL_ARGS='--database sqlite'` | Replay the deterministic fixture conversation in an isolated database. |
+| `make bot-sim` | Run an offline private chat on stdin/stdout. Enter `/start`, then `/tap TOKEN` with the printed Accept token. |
+| `make digest` | Generate today's in-app matches for opted-in profiles in the configured database. |
+| `make explain OUTPUT=.state/postgres-query-plan.md` | Record the eligibility query plan for the configured database. |
+| `make corpus` | Report current source counts and coverage shortfalls in the configured database. |
 
-Run `make setup` first. Use `make gate-p2` with the pinned pgvector image cached in Docker for the offline PostgreSQL gate. The report and optional fixture review pool go to `.state/p2-gate`.
+For live employer feeds, use a separate migrated PostgreSQL database and a configured allowlist. `make sync BOARD=...` defaults to Greenhouse. Pass `PROVIDER=lever` for a Lever board. Follow the [source notes](docs/SOURCES.md) and [runbook](docs/RUNBOOK.md) before enabling source networking. `make fetch-model` installs optional dependencies and downloads the pinned encoder. `make embed` processes queued embeddings. For live Telegram polling or webhook setup, see the [Telegram guide](docs/telegram.md).
 
-For a live comparison, configure an isolated PostgreSQL database in `DATABASE_URL`, set `DATA_MODE=live`, and set comma-separated `GREENHOUSE_BOARDS` and `LEVER_BOARDS`. Review the [source notes](docs/SOURCES.md) before fetching.
+## Project structure
 
-```bash
-make migrate
-CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make corpus CORPUS_ARGS=--fetch
-CAMPUSMATCH_PUBLIC_MODEL_NETWORK=1 CAMPUSMATCH_PUBLIC_MODEL_MAX_USD=0 HF_HUB_DISABLE_IMPLICIT_TOKEN=1 make models
-make embed
-make eval-label
+```text
+.
+├── backend/
+│   ├── campusmatch/
+│   │   ├── api/           # FastAPI routes, session ownership, versioned turns
+│   │   ├── agent/         # Tool schemas, patch merge, grounding, provider adapters
+│   │   ├── channels/      # Telegram ingress, transports, deduplication, rendering
+│   │   ├── db/            # SQLAlchemy schema and engine setup
+│   │   ├── ingest/        # Employer feeds, revision storage, leased task worker
+│   │   ├── search/        # Eligibility SQL, ranking, evidence, and digests
+│   │   ├── cli.py         # Migration, ingestion, and worker entry points
+│   │   └── settings.py    # Backend runtime configuration
+│   ├── migrations/       # Alembic schema revisions
+│   └── tests/             # Backend, integration, and Telegram tests
+├── web/                   # Next.js application and Playwright tests
+├── evals/                 # Corpora, fixtures, evaluation runners, and reports
+├── scripts/               # Fixture launchers, phase gates, and release rehearsal
+├── deploy/                # Caddy configuration and Compose overlays
+├── .github/workflows/     # CI verification
+├── docs/                  # Specification, runbooks, and evaluation guidance
+├── compose.yaml           # Database, migration, API, worker, and web services
+└── Makefile               # Developer commands
 ```
 
-`make corpus` reports the current counts and live target shortfalls. Use `CORPUS_ARGS='--csv curated.csv --collection campus'` for a curated import. The required CSV columns are `id,title,company,description,location,url`. Set `CORPUS_ARGS='--synthetic-count N'` to maintain a separately reported synthetic fixture source at the observed shortfall.
+## Architecture
 
-Annotate `.state/p2-review/relevance-pool.csv` using the [gold set instructions](evals/gold/README.md). Keep the corpus snapshot for the evaluation rerun.
+### High-level design
 
-## P3 chat demo and daily inbox
+The web app proxies `/v1` to FastAPI on the user's origin. Telegram sends HTTPS webhook requests with a shared secret, and FastAPI queues them for the worker. PostgreSQL stores listings, state, and both embedding and Telegram tasks. Fixture mode keeps listing and assistant operations local.
 
-With dependencies installed and a local PostgreSQL database, build and serve the static chat page from the API.
-
-```bash
-make migrate
-make seed
-make build-static
-PUBLIC_ORIGIN=http://localhost:8000 PYTHONPATH=backend:. uv run --frozen uvicorn campusmatch.api.main:create_app --factory --host 127.0.0.1 --port 8000
+```mermaid
+flowchart LR
+    Browser["Browser"] --> Web["Next.js"]
+    Web -->|"/v1 proxy"| API["FastAPI"]
+    Telegram["Telegram Bot API"] -->|"HTTPS webhook"| API
+    API -->|"Sessions, search, turns, incoming updates"| DB[("PostgreSQL 16 + pgvector")]
+    Worker["CampusMatch worker"] -->|"Claims leased tasks"| DB
+    Worker -->|"Sends replies"| Telegram
+    Worker -->|"Fetches allowlisted boards in live mode"| ATS["Greenhouse and Lever"]
+    API -.->|"Optional tool calls"| OpenAI["OpenAI API"]
+    Worker -.->|"Optional document embeddings"| Encoder["Pinned local encoder"]
+    API -.->|"Optional query embeddings"| Encoder
 ```
 
-[Open the local demo](http://localhost:8000/). The fixture assistant is scripted and direct keyword search also works. To receive a digest, save preferences in **Filters**, open **Inbox**, and turn on the daily digest. Run `make digest` against the same database to generate today’s matches.
+Local Compose runs the API, web app, worker, and database together. The hosted demo runs Next.js on Vercel and keeps the API, worker, and private PostgreSQL on Northflank. The worker shares the API image and runs a different command.
 
-The P2 live retrieval evaluation used 120 **human** grades across 10 held-out intents and the pinned local encoder. Recall@10 is measured against the judged pool.
+### Low-level design
 
-| Ranker | nDCG@5 | Recall@10 | MRR |
+| Module | Responsibility |
+| --- | --- |
+| `api.main`, `api.session`, `api.accounts` | Validate requests, create and verify sessions, and store or delete owner data. |
+| `api.conversation.submit` | Reserve a request lease, execute a tool, recheck results, and commit a turn against a conversation version. |
+| `agent.contracts`, `agent.service` | Validate tool inputs, merge explicit filter changes, resolve scoped result references, and render grounded facts. |
+| `search.repository`, `search.service` | Build shared eligibility predicates, rank candidates, and read current evidence. |
+| `ingest.store`, `ingest.worker` | Preserve source revisions and claim, retry, or quarantine durable tasks. |
+| `channels.webhook`, `channels.bot` | Authenticate Telegram requests, map consenting chat identities to owners, and delegate turns to the conversation service. |
+
+These are selected relationships from the [SQLAlchemy schema](backend/campusmatch/db/schema.py). Revision facts and embeddings use the composite `(job_id, revision)` key. A turn has a unique `(conversation_id, client_request_id)` pair. Telegram update IDs are unique and can each own one queue task.
+
+```mermaid
+erDiagram
+    SOURCES ||--o{ SYNC_RUNS : records
+    SOURCES ||--o{ JOBS : publishes
+    JOBS ||--o{ JOB_REVISIONS : versions
+    JOB_REVISIONS ||--o{ JOB_LOCATIONS : describes
+    JOB_REVISIONS ||--o{ JOB_SKILLS : describes
+    JOB_REVISIONS ||--o{ ELIGIBILITY_RULES : records
+    JOB_REVISIONS ||--o{ EVIDENCE : grounds
+    JOB_REVISIONS ||--o{ EMBEDDINGS : indexes
+    JOB_REVISIONS |o--o{ TASKS : "embedding task"
+    SESSIONS ||--o| PROFILES : "consented preferences"
+    PROFILES ||--o{ DIGESTS : receives
+    SESSIONS ||--o{ CONVERSATIONS : owns
+    CONVERSATIONS ||--o{ TURNS : contains
+    SESSIONS ||--o{ FEEDBACK : records
+    JOBS ||--o{ FEEDBACK : receives
+    SESSIONS ||--o| CHANNEL_IDENTITIES : identifies
+    CHANNEL_IDENTITIES ||--o{ CHANNEL_CALLBACKS : owns
+    CHANNEL_IDENTITIES ||--o{ CHANNEL_UPDATES : receives
+    CHANNEL_UPDATES |o--o| TASKS : "Telegram task"
+```
+
+#### Browser session
+
+The browser uses an anonymous server-owned session. The signed `campusmatch` cookie is HttpOnly, SameSite=Lax, and valid for seven days. HTTPS hosting enables Secure cookies. The API reconciles writes against the configured origin. Command-line clients can send `X-CampusMatch: 1` when they omit `Origin`.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant W as Next.js
+    participant A as API
+    participant P as PostgreSQL
+    B->>W: POST /v1/sessions
+    W->>A: Forward request and origin
+    A->>P: Reuse valid session or create owner
+    A-->>B: 201 with cookie on new session
+    B->>A: POST /v1/conversations via /v1 proxy
+    A->>A: Verify cookie, origin and write limit
+    A->>P: Create owned conversation at version 0
+    A-->>B: 201 with ID and filter state
+```
+
+#### Conversation turn and retry
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as Conversation service
+    participant P as PostgreSQL
+    participant R as Agent and search
+    C->>A: Message, client_request_id, expected_version
+    A->>P: Read owned conversation and reserve lease
+    alt Identical committed retry
+        P-->>A: Stored response
+        A-->>C: Replay response
+    else New turn at matching version
+        A->>R: Validate tool and apply eligible search or details
+        R->>P: Read eligible jobs or current revision evidence
+        R-->>A: Result and filter state
+        A->>P: Recheck lease, version, and results, then commit
+        A-->>C: Cards, warnings, filter state, and new version
+    else Conflicting version, payload, or active lease
+        A-->>C: 409
+    end
+```
+
+#### Telegram webhook
+
+```mermaid
+sequenceDiagram
+    participant T as Telegram
+    participant A as FastAPI webhook
+    participant P as PostgreSQL
+    participant W as Worker
+    T->>A: Update with webhook secret header
+    A->>A: Check secret and private-chat rules
+    A->>P: Insert unique update and task together
+    A-->>T: 200 after queueing
+    W->>P: Claim next task for chat
+    W->>W: Check consent or owner-scoped callback
+    W->>P: Run shared turn service and store reply
+    W->>T: Send HTML-escaped reply
+```
+
+#### Data flow and business rules
+
+- **Ingestion.** A complete employer snapshot upserts postings by source identity. Changed text creates a revision with evidence offsets and queues embedding work. Two consecutive misses in complete snapshots close a posting. Partial imports preserve existing jobs.
+- **Eligibility.** SQL filters by corpus, source status, internship type, freshness, location, pay, skills, and graduation rules before ranking. Role or keyword search stays within the eligible set. Delhi NCR expands to supported nearby cities, and an India-remote search accepts explicitly worldwide-remote listings. Explicit graduation conflicts are excluded. A request for explicit eligibility requires affirmative evidence.
+- **Ranking and evidence.** Keyword search uses PostgreSQL weighted full-text search. Optional exact cosine retrieval uses current-revision vectors. Hybrid combines branch ranks with reciprocal rank fusion and breaks ties by stable ID. The final response rechecks current revisions. When available, a thin-results response previews single-filter changes for the user to apply.
+- **Ownership.** Saving preferences requires consent. Feedback belongs to the active owner, and hiding a job excludes it from that owner's searches. `DELETE /v1/me` deletes the owner's records and clears the browser cookie. Telegram starts with separate private-chat ownership and processes explicit consent before creating a profile.
+
+#### Error handling and design decisions
+
+| Behavior | Reason and trade-off |
+| --- | --- |
+| PostgreSQL is the deployment database and task queue | One transactional store coordinates revisions, turns, and task leases. SQLite keeps local setup simple and uses different text search and vector execution. |
+| Lease plus version check | Inference runs outside the short write transaction. Concurrent updates can return 409, and an identical committed retry replays its response. |
+| Eligibility before ranking | A good keyword or vector score cannot override requirements. Exact vector search favors reliable filtered recall at the cost of greater search work as the corpus grows. |
+| Grounded fields and bounded provider calls | Provider tools emit typed changes and validated references. Employer text supplies evidence. Direct keyword search remains available during provider failure, and Telegram can fall back to it. |
+| Durable Telegram delivery | The webhook acknowledges a stored update and the worker processes it later. Reserving a send before calling Telegram avoids duplicates, with a risk of a missing reply if delivery is ambiguous. |
+| Explicit HTTP failures | Missing sessions return 401, cross-site writes or invalid webhook secrets return 403, and unowned resources return 404. A 409 signals a conflict, 429 a session write limit, and 503 a dependency or migration failure. A successful empty search returns 200. |
+
+See the [architecture notes](docs/architecture.md), [recorded PostgreSQL plan](docs/query-plan.md), and [engineering review guide](docs/HUMAN_REVIEW.md) for implementation details.
+
+## Testing
+
+After setup, start with the offline checks.
+
+```bash
+make lint
+make test-fixture
+make eval EVAL_ARGS='--database sqlite'
+make demo EVAL_ARGS='--database sqlite'
+```
+
+With the Compose database running, use the PostgreSQL suite and browser smoke test.
+
+```bash
+make test
+npm --prefix web exec -- playwright install chromium
+make test-e2e
+```
+
+Set `TEST_DATABASE_URL` to use a different PostgreSQL test server. Tests and evaluations create isolated databases or schemas. Playwright defaults to `http://localhost:3000`. Use `PLAYWRIGHT_BASE_URL` for a different local origin or `CAMPUSMATCH_CHROMIUM` for an existing Chromium binary.
+
+| Check | Scope |
+| --- | --- |
+| `make test-fixture` | pytest suite against SQLite and the web TypeScript check. |
+| `make test` | Same suite round-tripped through PostgreSQL, including Telegram tests. |
+| `make test-e2e` | Chat, filters, evidence, saved decisions, inbox, and recovery in Chromium against a running fixture app. |
+| `make eval`, `make demo` | Deterministic fixture behavior and replay. Offline ranking also uses separately labeled synthetic judgments. Reports default to `.state/eval/`. |
+| `make gate-p6` | Disposable PostgreSQL, idempotent seeds, lint, test, evaluation, demo, and browser checks. Optional live and human checks can report PENDING. |
+| `make gate-telegram` | Deterministic backend, Telegram, and browser tests. A live test message is sent only when both Telegram smoke credentials are set. |
+| `make coverage` | Listing and gold-intent coverage for the configured corpus. Line coverage has no configured runner or threshold. |
+
+The release gates need the pinned pgvector image and the Python, npm, and Chromium dependencies in their local caches. To keep the Telegram gate offline even in a configured checkout, run `TELEGRAM_BOT_TOKEN= TELEGRAM_TEST_CHAT_ID= make gate-telegram`.
+
+One recorded retrieval comparison used a frozen **live** corpus, a pinned local encoder, and 120 **human** relevance grades for 10 held-out intents. Recall is measured against the judged pool.
+
+| Ranker | nDCG@5 | Pooled recall@10 | MRR |
 | --- | ---: | ---: | ---: |
 | Keyword | 0.277 | 0.207 | 0.533 |
 | Vector | 0.749 | 0.760 | 1.000 |
 | Hybrid | 0.755 | 0.871 | 1.000 |
 
-The **fixture** chat evaluation uses authored conversation expectations and a scripted provider. The CI comparison uses fixture vectors and **synthetic** ranking judgments. The PostgreSQL scale benchmark also uses synthetic vectors. These reports measure different workloads.
+See the [verification record](docs/verification.md), [ranking experiments](docs/experiments.md), and [judgment instructions](evals/gold/README.md) for provenance and repeatable evaluation commands.
 
-Run `make gate-p3` with the pinned pgvector image and Playwright Chromium already installed. Set `CAMPUSMATCH_CHROMIUM` to use an existing Chromium executable. The gate records an offline regression report in `.state/p3-gate` and exercises the local demo in Chromium. For the optional live smoke test, set `PROVIDER_API_KEY`, `MODEL_ID` and a positive `SPEND_CEILING_USD` in the server environment. For a non-default model, supply `PROVIDER_INPUT_PER_MTOK` and `PROVIDER_OUTPUT_PER_MTOK`. Each API process enforces its own spending ceiling.
+## Deployment
 
-## P4 live sync and verification
+| Environment | How it runs |
+| --- | --- |
+| Local development | SQLite portable launcher or Docker Compose with PostgreSQL and pgvector. |
+| Hosted fixture demo | Vercel builds `web` with the Northflank API origin in `INTERNAL_API_URL`. Northflank runs the API and worker beside private PostgreSQL. |
+| Single-host HTTPS | Compose and Caddy on a Linux host. The release includes schema migration, readiness, and backup or rollback steps. |
 
-Run `make migrate` before starting the worker. In live mode it checks both board allowlists and runs one complete import per board per UTC day. It also generates a daily digest for opted-in profiles. The sync needs `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1` and `CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0`. Manual imports use the same snapshot rules.
+[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It starts PostgreSQL, runs the P1 gate, checks migrations and seed idempotence, runs lint and tests, compares deterministic ranking against the base commit, and replays the browser flow. It uploads evaluation and test artifacts.
 
-```bash
-DATA_MODE=live GREENHOUSE_BOARDS=enterpret CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make sync BOARD=enterpret
-DATA_MODE=live GREENHOUSE_BOARDS=enterpret CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make verify-links LINK_ARGS='--limit 5'
-make gate-p4
-```
+For a hosted release, publish the intended revision, apply database migrations, verify API readiness, and deploy the web build with its upstream origin. Check a cookie-backed search through the public site before registering Telegram's webhook. Production requires HTTPS, `SECURE_COOKIE=true`, a unique session secret, and the exact public origin. See [free-tier deployment](docs/DEPLOY_FREE.md) and the [single-host release and rollback procedure](docs/RUNBOOK.md).
 
-Pass `PROVIDER=lever` with a board in `LEVER_BOARDS` for a manual Lever sync. For the optional live gate check, set `P4_LIVE_BOARD` and the applicable allowlist and networking settings. Use `P4_LIVE_PROVIDER=lever` for Lever.
+## API documentation
 
-The verification chip explains signal checks for the current revision. Search eligibility stays independent of this score. Set `RANKER=personalized` to diversify the top five results and `REASON_RERANK=true` to use an explicitly selected “too senior” reason in soft ranking.
+Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://localhost:8000/openapi.json) on the running local API. The Telegram webhook is registered only in webhook mode and is excluded from the schema.
 
-Run `DATA_MODE=live make verification-sample` on the live database to prepare the [calibration review](docs/verification-calibration.md).
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/health/live`, `/v1/health/ready` | Process liveness and database, migration, and pgvector readiness. |
+| POST | `/v1/sessions` | Create or reuse a browser session. |
+| POST | `/v1/conversations` | Start a conversation for the current owner. |
+| GET | `/v1/conversations/{conversation_id}` | Restore current filters and committed turns. |
+| POST | `/v1/conversations/{conversation_id}/turns` | Submit a versioned and idempotent chat turn. |
+| GET | `/v1/conversations/{conversation_id}/traces/{trace_id}` | Read a redacted trace in scripted fixture mode. |
+| POST | `/v1/search` | Search typed criteria with a limit and optional cursor. |
+| GET | `/v1/jobs/{job_id}` | Read current job facts and employer evidence. |
+| GET | `/v1/jobs/{job_id}/why-not?conversation_id=...` | Explain failed eligibility constraints for an owned conversation. |
+| GET | `/v1/me/jobs` | List jobs with owner-scoped feedback. |
+| PUT | `/v1/me/jobs/{job_id}/feedback` | Save, hide, or clear a decision. |
+| PUT | `/v1/me/profile` | Save preferences with consent. |
+| GET, PUT | `/v1/me/digest` | Read daily matches or change the inbox subscription. |
+| DELETE | `/v1/me` | Delete the current owner's data and clear the cookie. |
+| POST | `/v1/telegram/webhook` | Authenticate a Telegram update and enqueue it. |
 
-## P5 release checks
+## Troubleshooting
 
-Run `make setup`, then `make gate-p5` with the pinned pgvector image cached. The local gate evaluates the saved pre-P5 main commit by default. Set `CI_EVAL_BASE_REF` to measure a different base commit. The PR workflow measures the actual base SHA and fails if any mandatory case fails or if held-out nDCG@5 drops more than `CI_NDCG_MARGIN` (default 0.02). The gate uses fixture vectors and authored synthetic judgments.
+| Symptom | What to check |
+| --- | --- |
+| Readiness returns 503 | Check the database URL, connection, and pgvector. Run `make migrate` against the API's configured database. In Compose check `docker compose logs migrate`. |
+| Port 3000, 8000, or 5432 is busy | Stop the process using the port or stop the other local CampusMatch stack. Both quickstarts use ports 3000 and 8000. |
+| Search is empty after setup | Confirm `DATA_MODE=fixture`, run `make seed` for the database used by the API, and try the Delhi NCR example. The hosted dataset is fictional. |
+| A write returns 403 | Set `PUBLIC_ORIGIN` to the exact browser origin and access the API through `/v1` on the web origin. For curl without `Origin`, send `X-CampusMatch: 1`. |
+| A turn returns 409 | Read the current conversation version. Retry an interrupted identical submission with the same request ID. Use a new request ID for a changed payload and honor any `Retry-After` header. |
+| Semantic search falls back to keywords | Check `EMBEDDING_MODE`, the local model cache, and pending embedding tasks. Prepare the encoder before running `make embed`. |
+| Telegram stays silent | Confirm the API and worker share PostgreSQL and the webhook secret, check worker health and the allowlist, then open the bot's private chat, send `/start`, and tap Accept. See [Telegram troubleshooting and modes](docs/telegram.md). |
 
-Use the [runbook](docs/RUNBOOK.md) for the local HTTPS rehearsal or a single-host release. See [observed scale and reranking results](docs/experiments.md) for the configuration and reports.
+## Contributing
 
-## Final acceptance and pilot
+1. Read [AGENTS.md](AGENTS.md), the [spec](docs/SPEC.md), and the relevant [phase brief](docs/phases/).
+2. Create a topic branch from the agreed contribution base and make a focused change. Prefix phase commits with an imperative subject such as `P6: document the hosted release`.
+3. Run `make lint`, the relevant tests, and the phase or channel gate for your change. Preserve existing test expectations and record the exact commands, outcomes, and data provenance.
+4. Open a pull request with what changed and how to reproduce the check. Keep credentials, local databases, and generated reports out of Git. Use typed request schemas and bound SQL parameters, and treat employer posting text as untrusted input.
 
-Run `make gate-p6` with the pinned pgvector image, cached Python and npm dependencies, and Playwright Chromium available. The gate creates a disposable PostgreSQL database, runs setup, compares two seeds, exercises failure cases in the full suite, replays the scripted demo, and tests the API-served browser build. Set `P6_LIVE_BOARD` and the public-source settings for an independent live check. Use `P6_HUMAN_REPORT` to verify a prior complete live held-out report.
+The GitHub default is `main`. The hosted source comes from `deploy-free`. **TODO: confirm** the contribution base branch and the maintainers' merge and review policy.
 
-Run at least five campus sessions using the [moderator guide](docs/pilot.md). After recording observations in `.state/pilot/observations.csv`, run `make pilot-report`. The report separates corpus and agent modes.
+## Known limitations
 
-## Telegram chat
+- The hosted MVP uses fixture postings and a scripted assistant. Live ingestion coverage for Delhi NCR and India-remote internships is still limited. [Sources and coverage workflow](docs/SOURCES.md)
+- Identity is scoped to an anonymous browser session or a private Telegram chat. Portable account login, cross-device sync, and an application dashboard are roadmap items.
+- The digest is an in-app inbox. Telegram access is currently limited to the hosted test allowlist. Users open employer links to apply.
+- The five-student pilot, development relevance judgments, and independent grounding review remain pending. [Pilot and review materials](docs/pilot.md)
 
-Run `make bot-sim` after `make setup` to try the private-chat flow with fixture data and no network. Type `/start`, then use `/tap TOKEN` with the Accept button’s token. `make bot-poll` starts the local Telegram poller. `make bot-webhook URL=...` registers an HTTPS webhook for the API and worker. [Setup and commands](docs/telegram.md)
+## License and maintainers
 
-`make gate-telegram` covers the Telegram adapter and the existing deterministic backend, evaluation, and browser suites. It uses the cached pgvector image, dependencies, and Chromium. The Telegram delivery smoke runs when both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_TEST_CHAT_ID` are configured.
-
-## Engineering decisions to discuss
-
-- **SQL and indexing.** Current-revision joins, shared eligibility predicates and the recorded PostgreSQL plan show how filters and indexes interact.
-- **Retrieval and evaluation.** Reciprocal rank fusion, current-revision vectors, pooled judgments and the regression gate make quality measurable.
-- **Agent tool calling.** Typed patches, owner-scoped references, versioned commits and evidence validation constrain the assistant’s behavior.
-- **Reliability and delivery.** Snapshot completeness, task leases, dependency fallbacks, HTTPS and the restore rehearsal cover failure handling and operations.
-
-## Observed failures and improvements
-
-- Run `DATA_MODE=live make coverage` against the live PostgreSQL database to count current internships, India-eligible and Delhi NCR listings, unknown pay and graduation fields, and eligible versus keyword-matching listings per gold intent. To reproduce a saved snapshot, pass a timezone-aware `--as-of` through `COVERAGE_ARGS`.
-- Searches with fewer than three results can preview one filter change at a time. The filters change only on click. A conversation-scoped `GET /v1/jobs/{id}/why-not?conversation_id=...` explains which eligibility rules an earlier result fails. It includes the current employer evidence when available.
-
-- The cross-encoder moved an HR role above a human-judged operations match. The next experiment should judge new top-ten candidates and test evidence-based ranking before promotion. [Ranking experiments](docs/experiments.md)
-- HNSW with a 1% filter underfilled all 20 queries at 100,000 synthetic vectors with `ef_search=40`. Exact filtered search stays enabled. A future index experiment should test selective subsets at acceptable recall. [Scale results](evals/reports/p5/scale-pgvector.md)
-- The verification review had zero unreliable postings among 101 valid human grades. A follow-up set needs confirmed unreliable postings before measuring detection. [Calibration guide](docs/verification-calibration.md)
+- License — **TODO: confirm** the license and add a license file.
+- Maintainer and preferred contact — **TODO: confirm** the name and where contributors should report issues or ask questions.
 
 ## Progress
 
-- Free hosting rehearsal (2026-11-24): `make migrate` and `make seed` worked with a standard `postgresql://` connection URL. `npm --prefix web run build` and `make test-e2e` passed all four Chromium tests through the Next.js proxy to a separate FastAPI process. The run used the fixture corpus and scripted agent. [Rehearsal log](.state/free-hosting-check.log)
-- Hosted fixture demo (2026-11-24, deployed revision `a21b2a0`): `vercel deploy --prod` reached READY on Hobby. Northflank Developer Sandbox runs the API, Telegram worker and private PostgreSQL 16. Migration `0004`, pgvector 0.8.3 and nine fixture postings were verified after two seeds. The [production site](https://campusmatch-mu.vercel.app) passed the secure-cookie search, refinement, history and test-owner deletion checks.
-- Telegram accepted the hosted HTTPS webhook. An unsigned request returned 403. The worker processed two updates from the allowlisted test chat. PENDING: confirm consent and one hosted Telegram search. [Free hosting setup](docs/DEPLOY_FREE.md)
-- Telegram gate (2026-11-24): `UV_CACHE_DIR=/tmp/campusmatch-uv CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell make gate-telegram` exited 0. It passed 101 PostgreSQL tests, including 13 Telegram tests, and four Chromium tests. The fixture evaluation and demo had zero failures. [Full Telegram gate log](.state/gate-telegram.log)
-- `UV_CACHE_DIR=/tmp/campusmatch-uv UV_OFFLINE=1 uv run --frozen pytest backend/tests/test_telegram.py -q` passed 13 SQLite tests. `make bot-sim` completed the fixture consent and first search over stdin and stdout. PENDING: telegram token. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_TEST_CHAT_ID` for the optional delivery smoke. [Telegram setup](docs/telegram.md)
-- Last passing gate: P6 automated acceptance (2026-11-24, repository cleanup). Current phase: P6, with the student pilot pending.
-- `UV_CACHE_DIR=/tmp/campusmatch-uv CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell P6_HUMAN_REPORT=.state/review-improvements/ranking/p2.json P6_LIVE_BOARD= PROVIDER_API_KEY= OPENAI_API_KEY= SPEND_CEILING_USD= make gate-p6` exited 0. Ruff, TypeScript, 88 PostgreSQL tests and four Chromium tests passed. The fixture evaluation and demo reported zero failures. Live sync, the live model and human reviews remain pending as listed below. [Cleanup acceptance log](.state/cleanup-gate-p6.log)
-- `make gate-p6` exited 0 in a clean detached worktree with `P6_LIVE_BOARD=enterpret`, the approved source settings, the cached Chromium build and `P6_HUMAN_REPORT` pointing to the frozen P2 human report. Setup ran offline, both seeds left identical table counts with nine fixture postings, 75 PostgreSQL tests and three browser tests passed, and `make eval` and `make demo` reported zero failures. [Acceptance log](.state/p6-gate/acceptance.log)
-- The separate Compose `make up`, `make migrate`, `make seed`, `make seed` rehearsal reached PostgreSQL fixture readiness on remapped loopback ports. The static [local demo](http://localhost:8001/) serves the fixture corpus with a scripted agent and an isolated SQLite file.
-- `make eval EVAL_ARGS='--encoder local --ranker keyword --ranker vector --ranker hybrid --output .state/p6-local-encoder'` exited 0 with the pinned local encoder and authored synthetic judgments. The P6 public sync returned 14 Enterpret postings and two open internships. The previously completed human-held-out report covered all 10 live intents with 120 human grades. [Verification record](docs/verification.md)
-- Pending: real student observations, development and human grounding judgments, native live-provider credentials and spending ceiling, hosted CI and public deployment. No paid model calls were made.
-- Needs human: run the four tasks with at least five students and return the completed [observation CSV](docs/pilot/observations.csv).
-- Next task: run `make pilot-report` on the observations and use the failures to prioritize product improvements.
-- Review implementation at `0622aec`: `UV_CACHE_DIR=/tmp/campusmatch-uv CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell P6_HUMAN_REPORT=.state/review-improvements/ranking/p2.json make gate-p6` exited 0. It passed 88 PostgreSQL and four Chromium tests, including one-click recovery and evidence for a prior exclusion. [Review acceptance log](.state/review-improvements/gate.log)
-- With the frozen live PostgreSQL snapshot configured, `make coverage COVERAGE_ARGS='--as-of 2026-11-24T07:06:56.262657+00:00 --output .state/review-improvements/coverage.json'` found 14 India-eligible internships among 72 eligible internships worldwide, zero Delhi NCR offices and zero India-remote listings. All 14 lacked known pay status and graduation rules. Twenty of 30 gold intents had at least three eligible postings, and four had three keyword matches, with India applied where an intent had no location filter. [Coverage counts](.state/review-improvements/coverage.json)
-- `make eval EVAL_ARGS='--p2 --corpus live --encoder local --as-of 2026-11-24T07:06:56.262657+00:00 --judgments .state/p2-review/relevance-human.csv --output .state/review-improvements/ranking'` completed with 10/10 hybrid wins versus keyword and a paired 95% nDCG@5 gain interval of +0.343 to +0.633. The warm local API benchmark measured 717 ms hybrid versus 175 ms keyword p95, with 10 serial requests per mode. Cold app creation took 10.9 seconds with the local encoder. Deployment-host latency is pending. [Ranker report](.state/review-improvements/ranking/p2.md) and [local API timings](.state/review-improvements/auto-latency.json)
-- Next review follow-up: grow verified Delhi NCR and India-remote supply and use the expanded pilot sheet to measure recovery and useful results. The [updated fixture demo](http://localhost:8002/) demonstrates the search changes.
-- Repository cleanup: `make gate-p1` exited 0 in an archive of the staged tree with 20 PostgreSQL tests passing. `make eval EVAL_ARGS='--database sqlite'` and `make demo EVAL_ARGS='--database sqlite'` each reported zero failures. `PYTHONPATH=backend:. uv run --frozen python -m evals.feedback_experiment --database sqlite` and `OPENBLAS_NUM_THREADS=1 make benchmark BENCHMARK_ARGS='--engine numpy --sizes 1000 --queries 3'` wrote synthetic reports under `.state`. [P1 gate log](.state/cleanup-gate-p1.log)
-- `PYTHONPATH=backend:. uv run --frozen python -m evals.ci_gate .state/ci-main/offline.json .state/p6-gate/offline/offline.json --margin 0.02` exited 0. Held-out nDCG@5 matched the recorded synthetic CI baseline for keyword, vector and hybrid.
+- README rehearsal (2026-11-24): verified `make setup PORTABLE=1` and `make up PORTABLE=1` in a clean checkout with cached dependencies. Verified `make setup`, `make up`, and `make seed` with Compose. `make test-fixture` and `make test` each passed 101 backend tests, and `make test-e2e` passed four Chromium tests against each stack. SQLite evaluation and replay each reported zero failures.
+- Hosted fixture deployment (2026-11-24, revision `a21b2a0`): Vercel Hobby and Northflank Developer Sandbox. PostgreSQL migration `0004`, pgvector 0.8.3, and idempotent seeding of nine fixtures were verified. Hosted web search, refinement, history, and secure cookies passed.
+- Last recorded P6 automated gate passed on 2026-11-24. The later `make gate-telegram` run passed 101 PostgreSQL tests and four Chromium tests with fixture data. The hosted Telegram webhook accepted updates from the allowlisted chat. The full hosted Telegram search check is pending consent and a first search.
+- Current phase: P6. Needs human: five real student observations, license, maintainer contact, and contribution policy. Next task: collect the observations and run `make pilot-report`.
