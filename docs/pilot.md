@@ -38,6 +38,14 @@ Optional columns let the moderator record the number of visible results on the f
 
 The live held-out ranking used 120 human grades. [Gold set and development annotation instructions](../evals/gold/README.md)
 
-Human grounding review compares a displayed fact with the canonical employer quote. Enter `supported`, `unsupported` or `contradicted` in the grounding export. Keep these judgments separate from the automated span checks and publish them with their provenance. [Grounding template](../evals/reports/review/review-grounding.csv)
+Human grounding review compares a displayed fact with the canonical employer quote. Make a copy before editing, since later evaluations regenerate the export.
 
-Run `make eval EVAL_ARGS='--grounding-judgments path/to/reviewed-grounding.csv --output .state/p6-grounding'` against the same fixture version. Pass the resulting `human-reviewed.json` to the acceptance gate via `P6_GROUNDING_REPORT`.
+```bash
+make eval
+mkdir -p .state/p6-grounding
+cp -n .state/eval/review/review-grounding.csv .state/p6-grounding/reviewed-grounding.csv
+```
+
+Enter `supported`, `unsupported` or `contradicted` in the copy. Keep these judgments separate from the automated span checks and publish them with their provenance.
+
+Run `make eval EVAL_ARGS='--grounding-judgments .state/p6-grounding/reviewed-grounding.csv --output .state/p6-grounding'` against the same fixture version. Pass the resulting `human-reviewed.json` to the acceptance gate via `P6_GROUNDING_REPORT`.

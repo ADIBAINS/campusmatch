@@ -81,7 +81,7 @@ def main():
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("--output", default=ROOT / "evals/reports", type=Path)
+    parser.add_argument("--output", default=ROOT / ".state/feedback", type=Path)
     parser.add_argument(
         "--database", choices=["configured", "sqlite"], default="configured"
     )

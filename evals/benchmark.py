@@ -244,7 +244,7 @@ def main():
     parser.add_argument("--engine", choices=("pgvector", "numpy"), default="pgvector")
     parser.add_argument("--sizes", type=int, nargs="+", default=[10_000, 100_000])
     parser.add_argument("--queries", type=int, default=20)
-    parser.add_argument("--output", type=Path, default=ROOT / "evals/reports")
+    parser.add_argument("--output", type=Path, default=ROOT / ".state/benchmark")
     args = parser.parse_args()
     if (
         any(not 1000 <= size <= 100_000 for size in args.sizes)

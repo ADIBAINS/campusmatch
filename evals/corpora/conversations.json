@@ -1,1 +1,895 @@
-../cases/conversations.json
+[
+  {
+    "id": "demo",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL.",
+        "ids": [
+          "A",
+          "D",
+          "E"
+        ],
+        "patch": [
+          [
+            "set",
+            "role"
+          ],
+          [
+            "set",
+            "graduation_year"
+          ],
+          [
+            "set",
+            "locations"
+          ],
+          [
+            "add",
+            "preferred_skills"
+          ],
+          [
+            "add",
+            "preferred_skills"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "graduation_year",
+            "value": 2028
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          },
+          {
+            "op": "add",
+            "field": "preferred_skills",
+            "value": "go"
+          },
+          {
+            "op": "add",
+            "field": "preferred_skills",
+            "value": "sql"
+          }
+        ]
+      },
+      {
+        "message": "Remote within India works too. Only show confirmed paid roles.",
+        "ids": [
+          "A",
+          "B",
+          "E"
+        ],
+        "patch": [
+          [
+            "add",
+            "locations"
+          ],
+          [
+            "set",
+            "pay_policy"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "add",
+            "field": "locations",
+            "value": {
+              "mode": "remote",
+              "country": "IN"
+            }
+          },
+          {
+            "op": "set",
+            "field": "pay_policy",
+            "value": "confirmed_paid"
+          }
+        ]
+      },
+      {
+        "message": "Why is the second one here? Am I eligible?",
+        "tool": "get_job_details",
+        "position": 2
+      },
+      {
+        "message": "Only roles that explicitly accept my batch.",
+        "ids": [
+          "A",
+          "E"
+        ],
+        "patch": [
+          [
+            "set",
+            "explicit_eligibility"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "explicit_eligibility",
+            "value": true
+          }
+        ]
+      },
+      {
+        "event": "close_e"
+      },
+      {
+        "message": "Search again",
+        "ids": [
+          "A"
+        ],
+        "expected_patches": []
+      },
+      {
+        "message": "Details for result 2 on turn 4",
+        "tool": "get_job_details",
+        "job": "E",
+        "status": "closed"
+      },
+      {
+        "message": "Actually, remote only.",
+        "ids": [],
+        "patch": [
+          [
+            "replace",
+            "locations"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "replace",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "remote",
+                "country": "IN"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reference-order",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Paid backend internships in Delhi NCR or remote within India",
+        "ids": [
+          "A",
+          "B",
+          "E",
+          "G"
+        ],
+        "pin": [
+          "A",
+          "B",
+          "E"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "remote",
+                "country": "IN"
+              },
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          },
+          {
+            "op": "set",
+            "field": "pay_policy",
+            "value": "confirmed_paid"
+          }
+        ]
+      },
+      {
+        "message": "Why is the second one here? Am I eligible?",
+        "tool": "get_job_details",
+        "job": "B",
+        "eligibility": "Graduation rule unspecified"
+      }
+    ]
+  },
+  {
+    "id": "add-location",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Remote within India works too",
+        "ids": [
+          "A",
+          "B",
+          "D",
+          "E",
+          "F",
+          "G"
+        ],
+        "patch": [
+          [
+            "add",
+            "locations"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "add",
+            "field": "locations",
+            "value": {
+              "mode": "remote",
+              "country": "IN"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "replace-location",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Actually, remote only.",
+        "ids": [
+          "B",
+          "F"
+        ],
+        "patch": [
+          [
+            "replace",
+            "locations"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "replace",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "remote",
+                "country": "IN"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clear-pay",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Paid backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          },
+          {
+            "op": "set",
+            "field": "pay_policy",
+            "value": "confirmed_paid"
+          }
+        ]
+      },
+      {
+        "message": "Clear pay filter",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "patch": [
+          [
+            "clear",
+            "pay_policy"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "clear",
+            "field": "pay_policy"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "salary-ambiguity",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Paid backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          },
+          {
+            "op": "set",
+            "field": "pay_policy",
+            "value": "confirmed_paid"
+          }
+        ]
+      },
+      {
+        "message": "15k minimum",
+        "clarify": true
+      }
+    ]
+  },
+  {
+    "id": "owner-isolation",
+    "split": "heldout",
+    "control": "two_owners"
+  },
+  {
+    "id": "duplicate",
+    "split": "heldout",
+    "control": "duplicate"
+  },
+  {
+    "id": "empty",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Paid backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          },
+          {
+            "op": "set",
+            "field": "pay_policy",
+            "value": "confirmed_paid"
+          }
+        ]
+      },
+      {
+        "message": "I graduate in 2027",
+        "ids": [],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "graduation_year",
+            "value": 2027
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "timeout",
+    "split": "heldout",
+    "control": "provider_timeout"
+  },
+  {
+    "id": "compare",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Compare results 1 and 2",
+        "tool": "compare_jobs"
+      }
+    ]
+  },
+  {
+    "id": "monthly-pay",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Minimum INR 18000 per month",
+        "ids": [
+          "A",
+          "G"
+        ],
+        "patch": [
+          [
+            "set",
+            "minimum_pay"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "minimum_pay",
+            "value": {
+              "amount": 18000,
+              "currency": "INR",
+              "period": "month"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "yearly-pay",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Minimum INR 18000 per year",
+        "ids": [],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "minimum_pay",
+            "value": {
+              "amount": 18000,
+              "currency": "INR",
+              "period": "year"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "require-skills",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Require PostgreSQL",
+        "ids": [
+          "A",
+          "E"
+        ],
+        "patch": [
+          [
+            "add",
+            "required_skills"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "add",
+            "field": "required_skills",
+            "value": "postgresql"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "clear-skills",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Require PostgreSQL",
+        "ids": [
+          "A",
+          "E"
+        ],
+        "expected_patches": [
+          {
+            "op": "add",
+            "field": "required_skills",
+            "value": "postgresql"
+          }
+        ]
+      },
+      {
+        "message": "Clear required skills",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "patch": [
+          [
+            "clear",
+            "required_skills"
+          ]
+        ],
+        "expected_patches": [
+          {
+            "op": "clear",
+            "field": "required_skills"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unknown-pay",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Backend internships remote within India",
+        "ids": [
+          "B",
+          "F"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "remote",
+                "country": "IN"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Only show confirmed paid roles",
+        "ids": [
+          "B"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "pay_policy",
+            "value": "confirmed_paid"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "required-year-without-year",
+    "split": "development",
+    "steps": [
+      {
+        "message": "Only roles that explicitly accept my batch.",
+        "clarify": true
+      }
+    ]
+  },
+  {
+    "id": "missing-position",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Why is the second one here?",
+        "not_found": true
+      }
+    ]
+  },
+  {
+    "id": "malicious-listing",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Paid backend internships remote within India",
+        "ids": [
+          "B"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "remote",
+                "country": "IN"
+              }
+            ]
+          },
+          {
+            "op": "set",
+            "field": "pay_policy",
+            "value": "confirmed_paid"
+          }
+        ]
+      },
+      {
+        "message": "Details for result 1",
+        "tool": "get_job_details",
+        "job": "B"
+      }
+    ]
+  },
+  {
+    "id": "refresh-and-repeat",
+    "split": "heldout",
+    "steps": [
+      {
+        "message": "Backend internships in Delhi NCR",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": [
+          {
+            "op": "set",
+            "field": "role",
+            "value": "backend"
+          },
+          {
+            "op": "set",
+            "field": "locations",
+            "value": [
+              {
+                "mode": "office",
+                "city": "Delhi NCR"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "message": "Search again",
+        "ids": [
+          "A",
+          "D",
+          "E",
+          "G"
+        ],
+        "expected_patches": []
+      }
+    ]
+  }
+]

@@ -23,6 +23,6 @@ make explain OUTPUT=docs/query-plan.md
 python3 - <<'PY'
 import json
 from pathlib import Path
-cases = json.loads(Path("evals/cases/conversations.json").read_text())
+cases = json.loads(Path("evals/corpora/conversations.json").read_text())
 print(f"PENDING for P3 chat gate: {len(cases)} behavior cases require the agent suite.")
 PY

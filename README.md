@@ -56,12 +56,13 @@ Use `make test-fixture`, `make eval EVAL_ARGS='--database sqlite'` and `make dem
 | Three-minute interview walkthrough | [Demo script](docs/DEMO.md) |
 | Architecture, filter rules and API requests | [Architecture and API](docs/architecture.md) |
 | One-host deployment, restore and rollback | [Runbook](docs/RUNBOOK.md) |
-| Offline behavior and synthetic ranking | [Markdown](evals/reports/offline.md) · [JSON](evals/reports/offline.json) |
 | Recorded environment and pending checks | [Verification record](docs/verification.md) |
 | Human annotation and five-student pilot | [Pilot guide](docs/pilot.md) · [Student tasks](docs/pilot/student-tasks.md) · [Observation template](docs/pilot/observations.csv) |
 | Scale and reranking experiments | [Experiment record](docs/experiments.md) · [PostgreSQL benchmark](evals/reports/p5/scale-pgvector.md) |
 
 The [measured PostgreSQL query plan](docs/query-plan.md) uses 9 fixture postings. The plan records the bound role, pay, graduation and location criteria plus actual buffer and timing output.
+
+`make eval` and `make demo` write JSON and Markdown reports to `.state/eval/`. The `--output` option sets a different directory.
 
 ## Try the API
 
@@ -183,7 +184,8 @@ Run at least five campus sessions using the [moderator guide](docs/pilot.md). Af
 
 ## Progress
 
-- Last passing gate: P6 automated acceptance (2026-11-24, tested commit `0622aec`). Current phase: P6, with the student pilot pending.
+- Last passing gate: P6 automated acceptance (2026-11-24, repository cleanup). Current phase: P6, with the student pilot pending.
+- `UV_CACHE_DIR=/tmp/campusmatch-uv CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell P6_HUMAN_REPORT=.state/review-improvements/ranking/p2.json P6_LIVE_BOARD= PROVIDER_API_KEY= OPENAI_API_KEY= SPEND_CEILING_USD= make gate-p6` exited 0. Ruff, TypeScript, 88 PostgreSQL tests and four Chromium tests passed. The fixture evaluation and demo reported zero failures. Live sync, the live model and human reviews remain pending as listed below. [Cleanup acceptance log](.state/cleanup-gate-p6.log)
 - `make gate-p6` exited 0 in a clean detached worktree with `P6_LIVE_BOARD=enterpret`, the approved source settings, the cached Chromium build and `P6_HUMAN_REPORT` pointing to the frozen P2 human report. Setup ran offline, both seeds left identical table counts with nine fixture postings, 75 PostgreSQL tests and three browser tests passed, and `make eval` and `make demo` reported zero failures. [Acceptance log](.state/p6-gate/acceptance.log)
 - The separate Compose `make up`, `make migrate`, `make seed`, `make seed` rehearsal reached PostgreSQL fixture readiness on remapped loopback ports. The static [local demo](http://localhost:8001/) serves the fixture corpus with a scripted agent and an isolated SQLite file.
 - `make eval EVAL_ARGS='--encoder local --ranker keyword --ranker vector --ranker hybrid --output .state/p6-local-encoder'` exited 0 with the pinned local encoder and authored synthetic judgments. The P6 public sync returned 14 Enterpret postings and two open internships. The previously completed human-held-out report covered all 10 live intents with 120 human grades. [Verification record](docs/verification.md)
@@ -194,3 +196,5 @@ Run at least five campus sessions using the [moderator guide](docs/pilot.md). Af
 - With the frozen live PostgreSQL snapshot configured, `make coverage COVERAGE_ARGS='--as-of 2026-11-24T07:06:56.262657+00:00 --output .state/review-improvements/coverage.json'` found 14 India-eligible internships among 72 eligible internships worldwide, zero Delhi NCR offices and zero India-remote listings. All 14 lacked known pay status and graduation rules. Twenty of 30 gold intents had at least three eligible postings, and four had three keyword matches, with India applied where an intent had no location filter. [Coverage counts](.state/review-improvements/coverage.json)
 - `make eval EVAL_ARGS='--p2 --corpus live --encoder local --as-of 2026-11-24T07:06:56.262657+00:00 --judgments .state/p2-review/relevance-human.csv --output .state/review-improvements/ranking'` completed with 10/10 hybrid wins versus keyword and a paired 95% nDCG@5 gain interval of +0.343 to +0.633. The warm local API benchmark measured 717 ms hybrid versus 175 ms keyword p95, with 10 serial requests per mode. Cold app creation took 10.9 seconds with the local encoder. Deployment-host latency is pending. [Ranker report](.state/review-improvements/ranking/p2.md) and [local API timings](.state/review-improvements/auto-latency.json)
 - Next review follow-up: grow verified Delhi NCR and India-remote supply and use the expanded pilot sheet to measure recovery and useful results. The [updated fixture demo](http://localhost:8002/) demonstrates the search changes.
+- Repository cleanup: `make gate-p1` exited 0 in an archive of the staged tree with 20 PostgreSQL tests passing. `make eval EVAL_ARGS='--database sqlite'` and `make demo EVAL_ARGS='--database sqlite'` each reported zero failures. `PYTHONPATH=backend:. uv run --frozen python -m evals.feedback_experiment --database sqlite` and `OPENBLAS_NUM_THREADS=1 make benchmark BENCHMARK_ARGS='--engine numpy --sizes 1000 --queries 3'` wrote synthetic reports under `.state`. [P1 gate log](.state/cleanup-gate-p1.log)
+- `PYTHONPATH=backend:. uv run --frozen python -m evals.ci_gate .state/ci-main/offline.json .state/p6-gate/offline/offline.json --margin 0.02` exited 0. Held-out nDCG@5 matched the recorded synthetic CI baseline for keyword, vector and hybrid.

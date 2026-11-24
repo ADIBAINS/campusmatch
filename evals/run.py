@@ -145,7 +145,7 @@ def main():
     parser.add_argument(
         "--database", choices=["configured", "sqlite"], default="configured"
     )
-    parser.add_argument("--output", default=ROOT / "evals/reports", type=Path)
+    parser.add_argument("--output", default=ROOT / ".state/eval", type=Path)
     parser.add_argument(
         "--encoder", choices=["fixture", "local", "off"], default="fixture"
     )

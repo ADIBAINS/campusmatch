@@ -6,7 +6,7 @@
 
 The held-out ranking comparison has 22 scored queries and four deliberately empty ones. It uses 21 fictional postings and synthetic relevance assumptions. Hash vectors allow the four retrieval variants to run in a credential-free test, including exact eligibility and revision checks. Their nDCG and recall describe mechanics on this small corpus. The local MiniLM encoder, human relevance studies and production PostgreSQL timings remain separate gates.
 
-One lexical failure is the held-out query “relational database queries” for the two PostgreSQL listings. Neither job used all those words in the canonical text. The hard SQL filters correctly limited the candidate pool, but keyword retrieval lost both candidates. The hash-vector branch retrieved them in the tiny eligible pool. A real encoder and blinded labels should determine whether that behavior transfers. See per-query IDs and branch ranks in the [offline JSON](../evals/reports/offline.json).
+One lexical failure is the held-out query “relational database queries” for the two PostgreSQL listings. Neither job used all those words in the canonical text. The hard SQL filters correctly limited the candidate pool, but keyword retrieval lost both candidates. The hash-vector branch retrieved them in the tiny eligible pool. Run `make eval` to regenerate per-query IDs and branch ranks in `.state/eval/offline.json`.
 
 ```bash
 make fetch-model
@@ -19,7 +19,7 @@ The cross-encoder executes over the first 20 hybrid candidates. The rest keep th
 
 ## Feedback
 
-The four authored synthetic cases compare explicit preferences with the same preferences plus a confirmed “too senior” reason. Both variants exclude the same hidden posting. The flag improved three cases and regressed on the query that asked for reliability work at a greater level of responsibility. Mean nDCG@5 went from about 0.743 to 0.864. The sample is too small for promotion, and the contradictory intent exposes a failure mode for carrying prior reasons forward. [Feedback results](../evals/reports/feedback-synthetic.md)
+Run the synthetic feedback comparison to generate its report in `.state/feedback/`.
 
 ```bash
 PYTHONPATH=backend:. uv run --frozen python -m evals.feedback_experiment --database sqlite
@@ -27,7 +27,7 @@ PYTHONPATH=backend:. uv run --frozen python -m evals.feedback_experiment --datab
 
 ## Synthetic scale
 
-The 10k and 100k local exact baseline uses 384-dimensional normalized Gaussian vectors and 20 serial queries per filter selectivity, with one OpenBLAS thread. The measured NumPy curves describe the exact-search computational baseline. The P5 PostgreSQL run below measures index build cost, approximate recall and underfill separately. [Scale report](../evals/reports/scale-numpy.md)
+The 10k and 100k local exact baseline uses 384-dimensional normalized Gaussian vectors and 20 serial queries per filter selectivity, with one OpenBLAS thread. The commands write reports to `.state/benchmark/`.
 
 ```bash
 uv pip install -r backend/requirements-benchmark.txt
