@@ -109,11 +109,27 @@ The P2 live retrieval evaluation used 120 **human** grades across 10 held-out in
 
 Run `make gate-p3` with the pinned pgvector image and Playwright Chromium already installed. Set `CAMPUSMATCH_CHROMIUM` to use an existing Chromium executable. The gate records an offline regression report in `.state/p3-gate` and exercises the local demo in Chromium. For the optional live smoke test, set `PROVIDER_API_KEY`, `MODEL_ID` and a positive `SPEND_CEILING_USD` in the server environment. For a non-default model, supply `PROVIDER_INPUT_PER_MTOK` and `PROVIDER_OUTPUT_PER_MTOK`. Each API process enforces its own spending ceiling.
 
+## P4 live sync and verification
+
+Run `make migrate` before starting the worker. In live mode it checks both board allowlists and runs one complete import per board per UTC day. It also generates a daily digest for opted-in profiles. The sync needs `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1` and `CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0`. Manual imports use the same snapshot rules.
+
+```bash
+DATA_MODE=live GREENHOUSE_BOARDS=enterpret CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make sync BOARD=enterpret
+DATA_MODE=live GREENHOUSE_BOARDS=enterpret CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make verify-links LINK_ARGS='--limit 5'
+make gate-p4
+```
+
+Pass `PROVIDER=lever` with a board in `LEVER_BOARDS` for a manual Lever sync. For the optional live gate check, set `P4_LIVE_BOARD` and the applicable allowlist and networking settings. Use `P4_LIVE_PROVIDER=lever` for Lever.
+
+The verification chip explains signal checks for the current revision. Search eligibility stays independent of this score. Set `RANKER=personalized` to diversify the top five results and `REASON_RERANK=true` to use an explicitly selected “too senior” reason in soft ranking.
+
+Run `DATA_MODE=live make verification-sample` on the live database to prepare the [calibration review](docs/verification-calibration.md).
+
 ## Progress
 
-- Last passing gate: P3 automated checks (2026-11-24, tested commit `829dfae`). Current phase: P3, first-release demo verified in fixture mode.
+- Last passing gate: P3 automated checks (2026-11-24, tested commit `829dfae`). Current phase: P4.
 - `CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p3` exited 0. It passed 65 PostgreSQL tests, TypeScript, 151 assertions across 20 scripted scenarios, and 3 Chromium tests. The [offline evaluation](.state/p3-gate/offline.md) labels fixture chat and synthetic ranking data.
 - `DATA_MODE=fixture AGENT_MODE=fixture DATABASE_URL=sqlite:///.state/p3-demo.db make digest` exited 0 with no subscribed profiles. The P3 integration tests verified digest generation and isolation for opted-in fixture profiles. The same API serves the [local demo](http://localhost:8000/) and inbox using the isolated SQLite database.
 - P2 used 120 human grades on 10 held-out intents, with the pinned local encoder. The [live retrieval report](.state/p2-human/p2.md) contains the measured comparison. Development judgments remain pending.
 - Pending: the live provider smoke test requires a server-side provider key, model ID and positive spending ceiling.
-- Next task: review the [agent loop, patch merge and grounding](docs/HUMAN_REVIEW.md). The owner decides when to apply or proceed to P4.
+- Next task: run the P4 fixture and live snapshot gate and export the human verification sample.

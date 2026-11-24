@@ -7,6 +7,7 @@ COMPOSE ?= docker compose
 NPM_FLAGS ?=
 EVAL_ARGS ?=
 REASON ?=
+PROVIDER ?= greenhouse
 TEST_DATABASE_URL ?= postgresql+psycopg://campusmatch:campusmatch@127.0.0.1:5432/campusmatch
 
 setup:
@@ -48,8 +49,8 @@ eval-live:
 	$(RUN) python -m evals.run live $(EVAL_ARGS)
 
 sync:
-	@test -n "$(BOARD)" || { echo "Set BOARD to a token in GREENHOUSE_BOARDS."; exit 2; }
-	$(CLI) sync "$(BOARD)" --output ".state/live-source-$(BOARD).json"
+	@test -n "$(BOARD)" || { echo "Set BOARD to an allowlisted board token."; exit 2; }
+	$(CLI) sync "$(BOARD)" --provider "$(PROVIDER)" --output ".state/live-source-$(BOARD).json"
 
 replay:
 	@test -n "$(JOB)" -a -n "$(REASON)" || { echo "Provide JOB and REASON."; exit 2; }
@@ -78,7 +79,7 @@ embed:
 fixture-close:
 	$(CLI) close-fixture-e
 
-.PHONY: gate-p1 gate-p2 gate-p3 corpus models eval-label digest build-static
+.PHONY: gate-p1 gate-p2 gate-p3 gate-p4 corpus models eval-label digest build-static verify-links verification-sample verification-report
 gate-p1:
 	bash scripts/gate-p1.sh
 
@@ -87,6 +88,18 @@ gate-p2:
 
 gate-p3:
 	bash scripts/gate-p3.sh
+
+gate-p4:
+	bash scripts/gate-p4.sh
+
+verify-links:
+	$(CLI) verify-links $(LINK_ARGS)
+
+verification-sample:
+	$(RUN) python -m evals.verification --export "$(or $(VERIFICATION_SAMPLE),.state/p4-review/verification-calibration.csv)" $(VERIFICATION_ARGS)
+
+verification-report:
+	$(RUN) python -m evals.verification $(VERIFICATION_ARGS)
 
 digest:
 	$(CLI) digest
