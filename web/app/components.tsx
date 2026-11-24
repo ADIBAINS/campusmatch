@@ -12,23 +12,25 @@ export function Dialog({ title, children, close, wide = false }: { title: string
   </dialog>;
 }
 
-export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, compared, busy }: {
-  card: Card; number: number; onEvidence: () => void; onSave: () => void; onHide: () => void;
+export function JobCard({ card, number, internship, onEvidence, onSave, onHide, onCompare, compared, busy }: {
+  card: Card; number: number; internship: boolean; onEvidence: () => void; onSave: () => void; onHide: () => void;
   onCompare: () => void; compared: boolean; busy: boolean;
 }) {
   const initials = card.company.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
-  const quote = card.evidence.find((span) => span.field === "eligibility") ?? card.evidence.find((span) => span.field === "location");
+  const quote = card.evidence.find((span) => span.field === "eligibility") ?? card.evidence.find((span) => span.field === "location") ?? card.evidence[0];
   const saved = card.feedback === "saved";
   const hidden = card.feedback === "hidden";
   return <article className="job-card" aria-label={card.title}>
     <div className="job-top">
       <div className={`monogram mark-${(number - 1) % 4}`} aria-hidden>{initials}</div>
-      <div className="job-heading"><h3>{card.title}</h3><p>{card.company} · {card.source_mode === "fixture" ? "Demo listing" : "Employer listing"}</p></div>
+      <div className="job-heading"><p className="job-employer">{card.company}</p><h3>{card.title}</h3></div>
       <button className={`icon-button save ${saved ? "selected" : ""}`} title={saved ? "Remove bookmark" : "Save internship"}
         aria-label={saved ? "Remove bookmark" : "Save internship"} aria-pressed={saved} onClick={onSave}
         disabled={busy || hidden}><Bookmark size={19} fill={saved ? "currentColor" : "none"}/></button>
     </div>
     <div className="facts">
+      {internship && <span className="fact job-kind">Internship</span>}
+      {card.source_mode === "fixture" && <span className="fact">Demo listing</span>}
       <span className="fact"><MapPin size={14}/>{card.locations.map(placeName).join(" · ") || "Location unspecified"}</span>
       <span className={`fact ${card.pay_status === "paid" ? "paid" : "uncertain"}`}>{card.pay}</span>
       {hidden && <span className="fact uncertain">Hidden</span>}
@@ -37,8 +39,11 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
         <span className="fact uncertain">{card.verification_status === "suspect" ? "Unverified · check listing" : "Unverified"}</span>}
     </div>
     <div className="eligibility">{card.unknowns.includes("eligibility") ? <CircleHelp size={15}/> : <CalendarCheck size={15}/>} {card.eligibility}</div>
-    {quote && <p className="job-evidence">“{quote.quote}”</p>}
+    {quote && <blockquote className="job-evidence"><cite>Employer evidence</cite><p>“{quote.quote}”</p></blockquote>}
     <div className="job-footer">
+      {card.url && card.status !== "closed" && <a className="primary job-apply" href={card.url} target="_blank" rel="noopener noreferrer">
+        {card.source_mode === "fixture" ? "Employer site" : "Apply"} <ArrowUpRight size={15}/>
+      </a>}
       <button className="text-button" onClick={onEvidence}><Eye size={16}/> View evidence</button>
       <div className="job-actions">
         <button className={`icon-button ${compared ? "selected" : ""}`} aria-pressed={compared} onClick={onCompare} aria-label={compared ? "Remove from comparison" : "Add to comparison"} title="Compare"><GitCompareArrows size={17}/></button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDownRight, ArrowRight, ArrowUp, Bookmark, ChevronRight, Compass, GitCompareArrows, GraduationCap, Layers3, ListFilter, Plus, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUp, Bookmark, ChevronDown, ChevronRight, Compass, GitCompareArrows, Info, Layers3, ListFilter, Plus, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Compare, Dialog, Evidence, Filters, JobCard } from "./components";
 import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type Turn, emptyCriteria, compareFields, criteriaChips } from "./types";
 
@@ -26,6 +26,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [chatOpen, setChatOpen] = useState(true);
   const [booting, setBooting] = useState(true);
   const [retry, setRetry] = useState<Pending | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -89,7 +90,7 @@ export default function Home() {
   const turnCount = conversation?.turns.length ?? 0;
   useEffect(() => {
     if (messages.current && (turnCount || pending)) messages.current.scrollTop = messages.current.scrollHeight;
-  }, [pending, turnCount]);
+  }, [chatOpen, pending, turnCount]);
 
   async function submit(item: Pending) {
     if (!conversation || inFlight.current) return;
@@ -198,56 +199,68 @@ export default function Home() {
     </div></header>
     <main className="shell">
       <div className="intro">
-        <div className="eyebrow"><GraduationCap size={17}/> Engineering internships</div>
         <h1>Your internship search</h1>
         <p>Describe what you want. Check what the employer actually says.</p>
       </div>
+      <section className="search-toolbar glass-surface" aria-label="Search controls">
+        <div className="search-toolbar-row">
+          <form className="keyword" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(keyword ? `Keyword search: ${keyword}` : "Clear keywords", { ...criteria, query: keyword }); }}>
+            <Search size={17}/><label className="sr-only" htmlFor="keyword">Direct keyword search</label>
+            <input id="keyword" value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={200} placeholder="Search by keyword"/>
+            <button className="icon-button" disabled={disabled} aria-label="Run keyword search"><ArrowRight size={18}/></button>
+          </form>
+          <button className="secondary filter-button" onClick={() => setDialog("filters")} disabled={disabled}
+          aria-haspopup="dialog"><SlidersHorizontal size={16}/> Filters</button>
+        </div>
+        {active.length > 0 && <div className="chips" aria-label="Active filters"><ListFilter size={15}/>{active.map((item) => <span key={String(item)}>{item}</span>)}</div>}
+      </section>
       <div className="workspace">
         <section className="conversation panel" aria-label="Search conversation">
           <div className="panel-head">
             <div className="panel-title"><span className="assistant-icon"><Sparkles size={18}/></span><div><h2>Search assistant</h2><p>{mode?.agent_mode === "openai" ? "OpenAI tool calling" : "Scripted demo"}</p></div></div>
+            <div className="chat-actions">
             <button className="icon-button new" onClick={newSearch} disabled={booting || !!pending} aria-label="New conversation" title="New conversation"><Plus size={20}/></button>
+              <button className="icon-button chat-toggle" onClick={() => setChatOpen((open) => !open)}
+                aria-expanded={chatOpen} aria-controls="search-assistant-content"
+                aria-label={chatOpen ? "Collapse assistant" : "Expand assistant"}><ChevronDown size={19}/></button>
+            </div>
           </div>
-          <div className="messages" ref={messages} aria-live="polite">
-            {!turnCount && !pending && <div className="welcome">
-              <h3>What are you looking for?</h3>
-              <p>Share a role, location or graduation year, then refine as you go.</p>
-              {mode?.agent_mode !== "openai" && <div className="examples"><span>Try an example</span>{examples.map(([label, prompt]) => <button key={label} className="example" onClick={() => send(prompt)} disabled={disabled}>{label}<ArrowDownRight size={16}/></button>)}</div>}
-            </div>}
-            {conversation?.turns.map((turn) => <div className="message-pair" key={turn.response.id}>
-              <p className="bubble user">{turn.message}</p>
-              <div className="bubble assistant">{turn.response.text}
-                {turn.response.previous_result_reference && <small>Result {turn.response.previous_result_reference.position} · {turn.response.previous_result_reference.job_id}</small>}
-                {turn.response.operation === "get_job_details" && turn.response.cards[0] && <button className="text-button" onClick={() => showEvidence(turn.response.cards[0])}>View current evidence <ChevronRight size={14}/></button>}
-              </div>
-            </div>)}
-            {pending && <div className="message-pair"><p className="bubble user">{pending.message}</p><p className="bubble assistant">Checking matches…</p></div>}
+          <div className="chat-content" id="search-assistant-content" data-open={chatOpen} inert={!chatOpen}>
+            <div className="messages" ref={messages} aria-live="polite">
+              {!turnCount && !pending && <div className="welcome">
+                <h3>What are you looking for?</h3>
+                <p>Share a role, location or graduation year, then refine as you go.</p>
+                {mode?.agent_mode !== "openai" && <div className="examples"><span>Try an example</span>{examples.map(([label, prompt]) => <button key={label} className="example" onClick={() => send(prompt)} disabled={disabled}>{label}<ArrowDownRight size={16}/></button>)}</div>}
+              </div>}
+              {conversation?.turns.map((turn) => <div className="message-pair" key={turn.response.id}>
+                <p className="bubble user">{turn.message}</p>
+                <div className="bubble assistant">{turn.response.text}
+                  {turn.response.previous_result_reference && <small>Result {turn.response.previous_result_reference.position} · {turn.response.previous_result_reference.job_id}</small>}
+                  {turn.response.operation === "get_job_details" && turn.response.cards[0] && <button className="text-button" onClick={() => showEvidence(turn.response.cards[0])}>View current evidence <ChevronRight size={14}/></button>}
+                </div>
+              </div>)}
+              {pending && <div className="message-pair"><p className="bubble user">{pending.message}</p><p className="bubble assistant">Checking matches…</p></div>}
+            </div>
+            {mode?.data_mode === "fixture" && mode.agent_mode === "fixture" && mode.trace && last && <details className="trace" key={last.trace_id} onToggle={(event) => {
+              if (event.currentTarget.open && !trace) api(`/conversations/${conversation?.id}/traces/${last.trace_id}`).then(setTrace).catch((failure) => setError(failure.message));
+            }}><summary>Tool trace</summary>{trace ? <pre>{JSON.stringify(trace, null, 2)}</pre> : <p className="muted">Loading trace…</p>}</details>}
+            <form className="composer" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(message); }}>
+              <label className="sr-only" htmlFor="message">Message the search assistant</label>
+              <textarea id="message" value={message} onChange={(event) => setMessage(event.target.value)} rows={2} maxLength={2000} placeholder="Describe an internship or refine your search…" onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault(); if (!disabled) send(message);
+                }
+              }}/>
+              <button className="send" type="submit" disabled={disabled || !message.trim()} aria-label="Send message"><ArrowUp size={20}/></button>
+            </form>
           </div>
-          {mode?.data_mode === "fixture" && mode.agent_mode === "fixture" && mode.trace && last && <details className="trace" key={last.trace_id} onToggle={(event) => {
-            if (event.currentTarget.open && !trace) api(`/conversations/${conversation?.id}/traces/${last.trace_id}`).then(setTrace).catch((failure) => setError(failure.message));
-          }}><summary>Tool trace</summary>{trace ? <pre>{JSON.stringify(trace, null, 2)}</pre> : <p className="muted">Loading trace…</p>}</details>}
-          <form className="composer" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(message); }}>
-            <label className="sr-only" htmlFor="message">Message the search assistant</label>
-            <textarea id="message" value={message} onChange={(event) => setMessage(event.target.value)} rows={2} maxLength={2000} placeholder="Describe an internship or refine your search…" onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault(); if (!disabled) send(message);
-              }
-            }}/>
-            <button className="send" type="submit" disabled={disabled || !message.trim()} aria-label="Send message"><ArrowUp size={20}/></button>
-          </form>
         </section>
-        <section className="results panel" aria-label="Internship results">
+        <section className="results panel" aria-label="Internship results" aria-busy={booting || !!pending}>
           <div className="tabs"><div role="group" aria-label="Results view">
             <button className={view === "matches" ? "current" : ""} aria-pressed={view === "matches"} onClick={() => setView("matches")}><Layers3 size={16}/> Matches</button>
             <button className={view === "saved" ? "current" : ""} aria-pressed={view === "saved"} onClick={() => setView("saved")}><Bookmark size={16}/> Saved{savedCount > 0 && <span className="tab-count">{savedCount}</span>}</button>
-          </div><button className="secondary filter-button" onClick={() => setDialog("filters")} disabled={disabled}><SlidersHorizontal size={16}/> Filters</button></div>
+          </div></div>
           <div className="results-body">
-            <form className="keyword" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(keyword ? `Keyword search: ${keyword}` : "Clear keywords", { ...criteria, query: keyword }); }}>
-              <Search size={17}/><label className="sr-only" htmlFor="keyword">Direct keyword search</label>
-              <input id="keyword" value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={200} placeholder="Search by keyword"/>
-              <button className="icon-button" disabled={disabled} aria-label="Run keyword search"><ArrowRight size={18}/></button>
-            </form>
-            {active.length > 0 && <div className="chips" aria-label="Active filters"><ListFilter size={15}/>{active.map((item) => <span key={String(item)}>{item}</span>)}</div>}
             <div className="result-head"><div><h2>{view === "saved" ? "Your decisions" : hasSearch ? "Matching internships" : "Browse internships"}</h2><p>{booting ? "Loading listings…" : view === "saved" ? `${savedCount} saved · ${saved.length - savedCount} hidden` : `${display.length} ${display.length === 1 ? "result" : "results"}`}</p></div>
               {compare.length >= 2 && <button className="secondary" onClick={openCompare}><GitCompareArrows size={16}/> Compare {compare.length}</button>}
             </div>
@@ -256,7 +269,7 @@ export default function Home() {
               {!conversation && !booting && <button className="text-button" onClick={restore}>Reconnect</button>}
             </div>}
             {notice && <p className="notice" role="status">{notice}</p>}
-            {warnings.map((warning) => <p key={warning} className="notice">{warning}</p>)}
+            {warnings.map((warning) => <p key={warning} className="notice feed-notice" role="status"><Info size={17} aria-hidden="true"/>{warning}</p>)}
             {!booting && !display.length && !error && <div className="empty"><Search size={26}/><h3>{view === "saved" ? "No saved or hidden internships" : "No internships match"}</h3><p>{view === "saved" ? "Use the bookmark or hide action on a result." : "Change a filter or try a more general keyword."}</p></div>}
             {view === "matches" && cards.length < 3 && !booting && !error && suggestions.length > 0 &&
               <section className="relaxations" aria-label="Try one filter change">
@@ -274,7 +287,10 @@ export default function Home() {
                 <div>{rejectedEarlier.map((card) => <button className="secondary" key={card.id}
                   disabled={disabled} onClick={() => showEvidence(card)}>{card.title}</button>)}</div>
               </details>}
-            <div className="job-list">{display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} busy={feedbackPending === card.id}
+            {booting && <div className="job-list" aria-hidden="true">
+              {[1, 2, 3].map((row) => <div className="job-card job-skeleton" key={row}><span/><span/><span/></div>)}
+            </div>}
+            <div className="job-list">{display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} internship={view === "matches"} busy={feedbackPending === card.id}
               onEvidence={() => showEvidence(card)} onSave={() => feedback(card, card.feedback === "saved" ? "clear" : "saved")}
               onHide={() => { if (card.feedback === "hidden") void feedback(card, "clear"); else { setHide(card); setReason(""); setDialog("hide"); } }}
               compared={compare.some((item) => item.id === card.id)}
