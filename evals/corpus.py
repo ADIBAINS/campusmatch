@@ -20,21 +20,33 @@ def read(name):
     return json.loads((CORPORA / f"{name}.json").read_text())
 
 
-def add_synthetic(engine):
+def add_synthetic(engine, *, count=None):
     now = epoch(FIXTURE_TIME)
     source = "ranking-synthetic-v1"
-    synthetic = read("benchmark-postings")
-    with engine.begin() as connection:
-        connection.execute(
-            insert(sources).values(
-                id=source,
-                provider="synthetic",
-                board="offline-evaluation",
-                mode="fixture",
-                created_at=now,
-                last_complete_at=now,
+    templates = read("benchmark-postings")
+    synthetic = templates
+    if count is not None:
+        source = "p2-synthetic-topup"
+        synthetic = [
+            dict(
+                templates[index % len(templates)],
+                id=f"p2-synthetic-{index + 1:04d}",
+                company=f"Synthetic employer {index + 1:04d}",
             )
-        )
+            for index in range(count)
+        ]
+    with engine.begin() as connection:
+        if connection.scalar(select(sources.c.id).where(sources.c.id == source)) is None:
+            connection.execute(
+                insert(sources).values(
+                    id=source,
+                    provider="synthetic",
+                    board=source,
+                    mode="fixture",
+                    created_at=now,
+                    last_complete_at=now,
+                )
+            )
         for item in synthetic:
             mode, place = item["location"]
             location = (

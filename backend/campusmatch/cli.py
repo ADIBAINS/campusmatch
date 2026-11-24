@@ -106,6 +106,7 @@ def main():
     corpus.add_argument("--csv", type=Path)
     corpus.add_argument("--collection")
     corpus.add_argument("--fetch", action="store_true")
+    corpus.add_argument("--synthetic-count", type=int)
     args = parser.parse_args()
     settings = Settings()
     configure_logging()
@@ -189,6 +190,13 @@ def main():
                 count = import_csv(engine, args.collection, args.csv)
                 print(f"Imported {count} curated postings from collection {args.collection}.")
             errors = fetch_corpus(engine, settings) if args.fetch else []
+            if args.synthetic_count is not None:
+                if not 1 <= args.synthetic_count <= 10_000:
+                    sys.exit("--synthetic-count must be between 1 and 10000.")
+                from evals.corpus import add_synthetic
+
+                count = add_synthetic(engine, count=args.synthetic_count)
+                print(f"Upserted {count} synthetic internship postings.")
             print(json.dumps(corpus_counts(engine), indent=2))
             if errors:
                 sys.exit("\n".join(errors))
