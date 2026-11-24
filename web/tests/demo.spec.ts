@@ -66,3 +66,19 @@ test("keyword search, filter controls, and mobile widths", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test("inbox opt-in uses the current session's saved preferences", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Fixture demo")).toBeVisible();
+  const filters = page.getByRole("button", { name: "Filters", exact: true });
+  await expect(filters).toBeEnabled();
+  await filters.click();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved for new conversations.")).toBeVisible();
+  await page.getByRole("link", { name: "Inbox" }).click();
+  await expect(page.getByRole("heading", { name: "Internship inbox" })).toBeVisible();
+  await page.getByRole("button", { name: "Turn on daily digest" }).click();
+  await expect(page.getByRole("button", { name: "Turn off daily digest" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Turn off daily digest" })).toBeVisible();
+});
