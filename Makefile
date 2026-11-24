@@ -51,7 +51,7 @@ eval:
 eval-live:
 	$(RUN) python -m evals.run live $(EVAL_ARGS)
 
-.PHONY: lint eval-baseline eval-ci gate-p5
+.PHONY: lint eval-baseline eval-ci gate-p5 gate-p6 pilot-report
 lint:
 	$(UV) run --frozen ruff check --select E9,F63,F7,F82 backend evals
 	@for script in scripts/*.sh; do bash -n "$$script" || exit; done
@@ -65,6 +65,12 @@ eval-ci:
 
 gate-p5:
 	bash scripts/gate-p5.sh
+
+gate-p6:
+	bash scripts/gate-p6.sh
+
+pilot-report:
+	$(RUN) python -m evals.pilot $(if $(PILOT_OBSERVATIONS),--observations "$(PILOT_OBSERVATIONS)")
 
 sync:
 	@test -n "$(BOARD)" || { echo "Set BOARD to an allowlisted board token."; exit 2; }
