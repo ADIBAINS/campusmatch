@@ -43,6 +43,7 @@ class Settings:
     model_cache: str = env("EMBEDDING_CACHE", str(ROOT / ".state/models"))
     fusion_weight: float = float(env("FUSION_WEIGHT", ".85"))
     reason_rerank: bool = env("REASON_RERANK", "false") == "true"
+    search_as_of: datetime | None = None
 
     def __post_init__(self):
         if self.data_mode not in {"fixture", "live"} or self.agent_mode not in {
@@ -70,4 +71,6 @@ class Settings:
             raise ValueError("FUSION_WEIGHT must be between zero and one")
 
     def search_time(self):
+        if self.search_as_of is not None:
+            return self.search_as_of
         return FIXTURE_TIME if self.data_mode == "fixture" else datetime.now(UTC)

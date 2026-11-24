@@ -8,13 +8,18 @@ from sqlalchemy import select
 from campusmatch.db.schema import revisions
 
 
-def read_judgments(path):
+def read_judgments(path, *, fingerprint=None):
     judgments = {}
     with path.open(newline="") as handle:
         for row in csv.DictReader(handle):
             grade = row["grade"].strip()
             if not grade:
                 continue
+            if fingerprint is not None and (
+                row.get("pool_fingerprint") != fingerprint
+                or row.get("judgment_provenance") != "human"
+            ):
+                raise ValueError("Use the current pool and set judgment_provenance to human")
             if grade not in {"0", "1", "2"}:
                 raise ValueError("Use grades 0, 1 and 2")
             ratings = judgments.setdefault(row["query_id"], {})
