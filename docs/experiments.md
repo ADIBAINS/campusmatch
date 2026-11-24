@@ -36,3 +36,7 @@ make benchmark BENCHMARK_ARGS='--engine pgvector --sizes 10000 100000 --queries 
 ```
 
 The pgvector runner uses 100%, 10% and 1% filter selectivity. It checks plans, then compares exact results with HNSW ef_search values 40, 100 and 200 and a strict iterative scan. It records recall@10, p95, underfilled query count, index bytes and build time. Compare underfilled configurations with higher scan effort and the exact pass over the same filtered pool. [pgvector filtering guidance](https://github.com/pgvector/pgvector#filtering)
+
+## P5 promotion criteria
+
+Approved before the P5 reranker measurements. A candidate must improve held-out nDCG@5 by at least 0.02, preserve pooled Recall@10, pass every mandatory eligibility case, and keep p95 latency within 1.5 times its baseline. Cross-encoder reranking uses hybrid as its baseline. Feedback reranking uses the same explicit preferences with the reason flag disabled. Ratings from the same human pool support quality conclusions. Synthetic cases can expose a failure without establishing live quality. The serving configuration changes only when the relevant measurements meet every criterion.
