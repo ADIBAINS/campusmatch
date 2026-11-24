@@ -30,6 +30,7 @@ from campusmatch.ingest.store import digest
 from campusmatch.logging import configure_logging
 from campusmatch.search.contracts import Criteria, Input, SearchRequest
 from campusmatch.search.daily_digest import inbox
+from campusmatch.search.diagnostics import explain_eligibility, search_suggestions
 from campusmatch.search.encoder import local_encoder
 from campusmatch.search.repository import job_details
 from campusmatch.search.service import search
@@ -228,6 +229,10 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
             offset = int(value)
         with engine.connect() as connection:
             cards, _, warnings = search(connection, settings, session, payload.criteria)
+            suggestions = (
+                search_suggestions(connection, settings, session, payload.criteria, len(cards))
+                if offset == 0 else []
+            )
         end = offset + payload.limit
         cursor = (
             f"{end}.{signature(settings, f'{identity}:{end}')[:24]}"
@@ -239,6 +244,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
             "applied_filters": payload.criteria.model_dump(),
             "warnings": warnings,
             "next_cursor": cursor,
+            "suggestions": suggestions,
         }
 
     @app.get("/v1/jobs/{job_id}")
@@ -246,6 +252,18 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None):
         session = owner(request, required=False)
         with engine.connect() as connection:
             result = job_details(connection, settings, session, job_id)
+        if result is None:
+            raise HTTPException(404, "Job not found")
+        return result
+
+    @app.get("/v1/jobs/{job_id}/why-not")
+    def why_not(job_id: str, conversation_id: str, request: Request):
+        session = owner(request)
+        with engine.connect() as connection:
+            current = owned(connection, session, conversation_id)
+            result = explain_eligibility(
+                connection, settings, session, Criteria.model_validate(current["state"]), job_id,
+            )
         if result is None:
             raise HTTPException(404, "Job not found")
         return result

@@ -156,3 +156,9 @@ blockquote small { color:var(--muted); }
   .mode { padding:4px 6px; gap:4px; }
   .verification { flex-basis:100%; }
 }
+
+.relaxations { margin: 12px 0 16px; }
+.relaxations h3 { margin: 0 0 8px; font-size: 14px; }
+.relaxations > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.relaxations button { text-align: left; white-space: normal; }
+.relaxations small { margin-left: 4px; color: var(--muted); }

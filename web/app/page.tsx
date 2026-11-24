@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUp, Bookmark, ChevronRight, Compass, GitCompareArrows, GraduationCap, Layers3, ListFilter, Plus, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Compare, Dialog, Evidence, Filters, JobCard } from "./components";
-import { api, ApiError, type Card, type Conversation, type Criteria, type Mode, type Turn, emptyCriteria, compareFields } from "./types";
+import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type Turn, emptyCriteria, compareFields } from "./types";
 
 const examples = [
   ["Backend internships in Delhi NCR", "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL."],
@@ -41,6 +41,8 @@ export default function Home() {
   const [retry, setRetry] = useState<Pending | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [evidence, setEvidence] = useState<Card | null>(null);
+  const [explanation, setExplanation] = useState<EligibilityExplanation>();
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [hide, setHide] = useState<Card | null>(null);
   const [reason, setReason] = useState("");
   const [compare, setCompare] = useState<Card[]>([]);
@@ -71,11 +73,13 @@ export default function Home() {
       setConversation(state);
       const [decisions, current] = await Promise.all([
         api<{ cards: Card[] }>("/me/jobs"),
-        api<{ cards: Card[]; warnings: string[] }>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
+        api<{ cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[] }>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
       ]);
-      const displayed = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response.cards;
+      const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
+      const displayed = lastSearch?.cards;
       const byId = new Map(current.cards.map((card) => [card.id, card]));
       setCards(displayed ? displayed.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
+      setSuggestions(lastSearch?.suggestions?.length ? lastSearch.suggestions : current.suggestions ?? []);
       setSaved(decisions.cards); setWarnings(current.warnings); setKeyword(state.filter_chips.query);
     } catch (failure) { setError((failure as Error).message); }
     finally { setBooting(false); }
@@ -102,10 +106,11 @@ export default function Home() {
       } : current);
       setWarnings(response.warnings);
       if (response.operation === "search_jobs") {
+        setSuggestions(response.suggestions ?? []);
         setCards(response.cards); setView("matches"); setKeyword(response.filter_chips.query);
       } else if (response.operation === "get_job_details") {
         const selected = response.cards[0];
-        setEvidence(selected ?? null);
+        if (selected) void showEvidence(selected);
         setCards((current) => current.flatMap((card) => card.id !== selected?.id ? [card] : selected.status === "open" ? [selected] : []));
       } else if (response.operation === "compare_jobs") {
         setCompare(response.cards); setFields(response.compared_fields); setDialog("compare");
@@ -145,7 +150,16 @@ export default function Home() {
 
   const fetchCard = (card: Card) => api<Card>(`/jobs/${encodeURIComponent(card.id)}`);
   async function showEvidence(card: Card) {
-    try { setEvidence(await fetchCard(card)); }
+    try {
+      setExplanation(undefined);
+      const current = await fetchCard(card);
+      setEvidence(current);
+      if (conversation) {
+        setExplanation(await api<EligibilityExplanation>(
+          `/jobs/${encodeURIComponent(card.id)}/why-not?conversation_id=${encodeURIComponent(conversation.id)}`,
+        ).catch(() => undefined));
+      }
+    }
     catch (failure) { setError((failure as Error).message); }
   }
   async function openCompare() {
@@ -167,6 +181,10 @@ export default function Home() {
   const last = conversation?.turns.at(-1)?.response;
   const savedCount = saved.filter((item) => item.feedback === "saved").length;
   const hasSearch = conversation?.turns.some((turn) => turn.response.operation === "search_jobs");
+  const earlierCards = conversation?.turns.filter(({ response }) => response.operation === "search_jobs")
+    .slice(0, -1).reverse().find(({ response }) => response.cards.length > 0)?.response.cards ?? [];
+  const rejectedEarlier = earlierCards.filter((card) => !cards.some((current) => current.id === card.id)
+    && !saved.some((decision) => decision.id === card.id && decision.feedback === "hidden")).slice(0, 3);
   const disabled = booting || !!pending || !conversation;
 
   return <>
@@ -240,6 +258,22 @@ export default function Home() {
             {notice && <p className="notice" role="status">{notice}</p>}
             {warnings.map((warning) => <p key={warning} className="notice">{warning}</p>)}
             {!booting && !display.length && !error && <div className="empty"><Search size={26}/><h3>{view === "saved" ? "No saved or hidden internships" : "No internships match"}</h3><p>{view === "saved" ? "Use the bookmark or hide action on a result." : "Change a filter or try a more general keyword."}</p></div>}
+            {view === "matches" && cards.length < 3 && !booting && !error && suggestions.length > 0 &&
+              <section className="relaxations" aria-label="Try one filter change">
+                <h3>Try one filter change</h3>
+                <div>{suggestions.map((suggestion) => <button className="secondary" key={suggestion.id}
+                  disabled={disabled} onClick={() => send(suggestion.label, suggestion.criteria)}>
+                  {suggestion.label} <small>{suggestion.eligible_count.toLocaleString("en-IN")} {suggestion.count_basis === "keyword"
+                    ? suggestion.eligible_count === 1 ? "match" : "matches"
+                    : "eligible before ranking"}</small>
+                </button>)}</div>
+              </section>}
+            {view === "matches" && cards.length < 3 && !booting && !error && rejectedEarlier.length > 0 &&
+              <details className="relaxations">
+                <summary>Check an earlier result</summary>
+                <div>{rejectedEarlier.map((card) => <button className="secondary" key={card.id}
+                  disabled={disabled} onClick={() => showEvidence(card)}>{card.title}</button>)}</div>
+              </details>}
             <div className="job-list">{display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} busy={feedbackPending === card.id}
               onEvidence={() => showEvidence(card)} onSave={() => feedback(card, card.feedback === "saved" ? "clear" : "saved")}
               onHide={() => { if (card.feedback === "hidden") void feedback(card, "clear"); else { setHide(card); setReason(""); setDialog("hide"); } }}
@@ -250,7 +284,7 @@ export default function Home() {
         </section>
       </div>
     </main>
-    {evidence && <Evidence card={evidence} close={() => setEvidence(null)}/>}
+    {evidence && <Evidence card={evidence} explanation={explanation} close={() => setEvidence(null)}/>}
     {dialog === "filters" && <Filters criteria={criteria} close={() => setDialog(null)}
       apply={(updated) => { setDialog(null); send("Apply search filters", updated); }}
       remember={async (updated) => {

@@ -49,7 +49,9 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
   </article>;
 }
 
-export function Evidence({ card, close }: { card: Card; close: () => void }) {
+export function Evidence({ card, close, explanation }: {
+  card: Card; close: () => void; explanation?: import("./types").EligibilityExplanation;
+}) {
   return <Dialog title="Employer evidence" close={close}>
     <div className="detail-title"><h3>{card.title}</h3><p>{card.company} · Revision {card.revision} · {card.status === "open" ? "Open" : card.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
     {card.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>{fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
@@ -57,6 +59,14 @@ export function Evidence({ card, close }: { card: Card; close: () => void }) {
     {!!card.verification_reasons?.length && <details>
       <summary>Listing verification</summary>
       <ul>{card.verification_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+    </details>}
+    {explanation && <details open={!explanation.eligible}>
+      <summary>Match against your current filters</summary>
+      {explanation.eligible ? <p>This posting meets the current eligibility filters.</p> :
+        <ul>{explanation.reasons.map((reason) => <li key={reason.id}>
+          {reason.message}
+          {reason.evidence.map((span) => <p key={span.start}>“{span.quote}”</p>)}
+        </li>)}</ul>}
     </details>}
     <div className="detail-footer"><span>Source checked {verified(card.last_verified)}</span>
       {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">Employer listing <ArrowUpRight size={16}/></a>}

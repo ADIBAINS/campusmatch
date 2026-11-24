@@ -120,3 +120,15 @@ For a one-minute walkthrough, follow a stored amount and a fabricated quote thro
 3. What does the student see after an unsupported claim fails repair?
 
 Read `backend/campusmatch/agent/contracts.py`, `backend/campusmatch/agent/service.py` and `backend/tests/test_p3.py`. Human review pending.
+
+## Search recovery and paired ranking estimates
+
+The shared eligibility conditions now have names that the diagnostics API can explain. It evaluates them for one posting under an owned conversation and attaches any relevant evidence from the posting's current revision. Suggestions copy the current criteria, modify one filter and count the resulting pool through the same SQL. A suggestion is returned only when it expands that pool. It changes the conversation only through a new user turn. The hybrid count is the eligible pool before ranking.
+
+The ranking report pairs each variant's nDCG@5 with keyword on the same held-out intent and then resamples intent groups to compute an interval for the difference. Auto mode uses hybrid for live searches with local embeddings configured, keeping exact skill lookups and fixture searches lexical. Semantic retrieval retains the keyword fallback.
+
+To demonstrate the behavior, reproduce the fixture's remote-only empty result and explain why one click can include B while preserving confirmed pay and the user's graduation year. Show both retrieval scores for the same held-out intent before explaining the paired bootstrap.
+
+1. Why does the preview keep the existing graduation year when allowing an unspecified rule?
+2. What can the explanation establish about eligibility that it cannot establish about ranking?
+3. Why resample intent-level differences instead of subtracting two independent confidence intervals?

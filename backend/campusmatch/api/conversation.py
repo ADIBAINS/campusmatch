@@ -17,6 +17,7 @@ from campusmatch.db.core import epoch
 from campusmatch.db.schema import conversations, turns
 from campusmatch.ingest.store import digest
 from campusmatch.search.contracts import Criteria, Input
+from campusmatch.search.diagnostics import THIN_RESULTS, search_suggestions
 
 logger = logging.getLogger("campusmatch.turn")
 
@@ -126,6 +127,12 @@ def submit(engine, settings, agent, owner, conversation_id, request):
             )
         else:
             result = agent.run(request.message, criteria, history, execute)
+        suggestions = []
+        if result.operation == "search_jobs" and len(result.cards) < THIN_RESULTS:
+            with engine.connect() as connection:
+                suggestions = search_suggestions(
+                    connection, settings, owner, result.state, len(result.cards), criteria,
+                )
         with engine.begin() as connection:
             changed = connection.execute(
                 update(conversations)
@@ -159,6 +166,7 @@ def submit(engine, settings, agent, owner, conversation_id, request):
                 "previous_result_reference": result.reference,
                 "operation": result.operation,
                 "compared_fields": result.compared_fields,
+                "suggestions": suggestions,
             }
             committed = connection.execute(
                 update(turns)

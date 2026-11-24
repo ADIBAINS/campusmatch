@@ -85,3 +85,21 @@ test("inbox opt-in uses the current session's saved preferences", async ({ page 
   await page.reload();
   await expect(page.getByRole("button", { name: "Turn off daily digest" })).toBeVisible();
 });
+
+test("an empty search explains an earlier exclusion and offers a one-click recovery", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
+  await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
+  await say(page, "Remote within India works too. Only show confirmed paid roles.");
+  await say(page, "Only roles that explicitly accept my batch.");
+  await say(page, "Actually, remote only.");
+  await expect(page.getByText("No internships match", { exact: true })).toBeVisible();
+  await page.getByText("Check an earlier result", { exact: true }).click();
+  await page.getByRole("button", { name: "Backend Engineering Intern", exact: true }).click();
+  const evidence = page.getByRole("dialog", { name: "Employer evidence" });
+  await expect(evidence.getByText("No employer-confirmed location matches the search.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Include unspecified graduation rules 1 match" }).click();
+  await expect(page.getByRole("article", { name: "Platform API Intern" })).toBeVisible();
+  await expect(page.getByText("Confirmed paid", { exact: true })).toBeVisible();
+});
