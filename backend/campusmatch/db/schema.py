@@ -149,6 +149,11 @@ evidence = revision_table(
     C("end", Integer, nullable=False),
     C("quote", Text, nullable=False),
 )
+link_checks = revision_table(
+    "posting_link_checks",
+    C("status", String(12), nullable=False),
+    time("checked_at", nullable=False),
+)
 embeddings = revision_table(
     "embeddings",
     C("model", String(150), primary_key=True),

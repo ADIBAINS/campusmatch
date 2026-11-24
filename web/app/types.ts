@@ -15,6 +15,8 @@ export type Card = {
   locations: { mode: "office" | "remote"; place: string }[];
   eligibility: string; skills: string[]; unknowns: string[]; last_verified: string; url: string | null;
   feedback: "saved" | "hidden" | null; evidence: { field: string; quote: string; start: number; end: number }[];
+  verification_status?: "verified" | "unverified" | "suspect";
+  verification_reasons?: string[];
 };
 export type Turn = {
   id: string; state_version: number; text: string; filter_chips: Criteria;

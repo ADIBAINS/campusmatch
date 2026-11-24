@@ -14,6 +14,7 @@ from campusmatch.db.schema import (
     sources,
 )
 from campusmatch.search.contracts import NCR, SKILL_TOKENS, role_family, skill_id
+from campusmatch.search.verification import evaluate as evaluate_verification
 
 j, r, s = jobs.c, revisions.c, sources.c
 current_jobs = jobs.join(
@@ -23,6 +24,7 @@ columns = (
     j.id,
     j.active,
     j.last_seen,
+    j.first_seen,
     j.source_id,
     s.mode.label("source_mode"),
     s.enabled,
@@ -210,7 +212,10 @@ def safe_url(value):
     return None
 
 
-def card(connection, row, owner=None, year=None, search_now=None, freshness_hours=48):
+def card(
+    connection, row, owner=None, year=None, search_now=None, freshness_hours=48,
+    verification_threshold=50,
+):
     job_id, revision = row["id"], row["revision"]
 
     def facts(table):
@@ -268,6 +273,10 @@ def card(connection, row, owner=None, year=None, search_now=None, freshness_hour
     ):
         status = "unverified"
     return {
+        **evaluate_verification(
+            connection, row, search_now if search_now is not None else epoch(),
+            freshness_hours=freshness_hours, threshold=verification_threshold,
+        ),
         "id": job_id,
         "revision": revision,
         "title": row["title"],
@@ -327,6 +336,7 @@ def job_details(connection, settings, owner, job_id, year=None):
             year,
             epoch(settings.search_time()),
             settings.freshness_hours,
+            settings.verification_threshold,
         )
         if row
         else None

@@ -31,6 +31,7 @@ class Settings:
     agent_timeout: float = float(env("AGENT_TIMEOUT", "12"))
     max_output_tokens: int = int(env("AGENT_MAX_OUTPUT_TOKENS", "400"))
     freshness_hours: int = int(env("FRESHNESS_HOURS", "48"))
+    verification_threshold: int = int(env("VERIFICATION_THRESHOLD", "50"))
     source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
     boards: tuple = tuple(
         filter(None, (x.strip() for x in env("GREENHOUSE_BOARDS", "").split(",")))
@@ -70,6 +71,8 @@ class Settings:
             raise ValueError("Unknown ranker")
         if not 0 <= self.fusion_weight <= 1:
             raise ValueError("FUSION_WEIGHT must be between zero and one")
+        if not 16 <= self.verification_threshold <= 100:
+            raise ValueError("VERIFICATION_THRESHOLD must be between 16 and 100")
 
     def search_time(self):
         if self.search_as_of is not None:

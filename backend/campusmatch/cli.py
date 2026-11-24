@@ -13,6 +13,7 @@ from campusmatch.db.schema import jobs
 from campusmatch.ingest.corpus import corpus_counts, fetch_corpus, import_csv
 from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
+from campusmatch.ingest.link_checks import observe
 from campusmatch.ingest.worker import embed_once, replay, work
 from campusmatch.search.contracts import Criteria
 from campusmatch.search.daily_digest import generate
@@ -95,6 +96,7 @@ def main():
         sub.add_parser(name)
     run = sub.add_parser("sync")
     run.add_argument("board")
+    run.add_argument("--provider", choices=["greenhouse", "lever"], default="greenhouse")
     run.add_argument("--output", type=Path)
     retry = sub.add_parser("replay")
     retry.add_argument("job")
@@ -105,6 +107,8 @@ def main():
     optional.add_argument("--output", type=Path, required=True)
     sub.add_parser("embed")
     sub.add_parser("digest")
+    links = sub.add_parser("verify-links")
+    links.add_argument("--limit", type=int, default=25)
     corpus = sub.add_parser("corpus")
     corpus.add_argument("--csv", type=Path)
     corpus.add_argument("--collection")
@@ -161,7 +165,7 @@ def main():
             close_fixture_e(engine)
             print("Fixture posting E closed")
         elif args.command == "sync":
-            report = run_sync(engine, settings, args.board)
+            report = run_sync(engine, settings, args.board, provider_name=args.provider)
             output = json.dumps(report, indent=2)
             if args.output:
                 args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -188,6 +192,8 @@ def main():
             explain(engine, settings, args.output)
         elif args.command == "digest":
             print(f"Created {generate(engine, settings)} daily digests.")
+        elif args.command == "verify-links":
+            print(json.dumps({"posting_provenance": "live", "links": observe(engine, settings, args.limit)}))
         elif args.command == "corpus":
             if bool(args.csv) != bool(args.collection):
                 sys.exit("Supply both --csv and --collection.")

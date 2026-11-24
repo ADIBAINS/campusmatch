@@ -33,6 +33,8 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
       <span className={`fact ${card.pay_status === "paid" ? "paid" : "uncertain"}`}>{card.pay}</span>
       {hidden && <span className="fact uncertain">Hidden</span>}
       {card.status !== "open" && <span className="fact uncertain">{card.status === "closed" ? "Closed" : "Verification overdue"}</span>}
+      {card.status === "open" && card.verification_status && card.verification_status !== "verified" &&
+        <span className="fact uncertain">{card.verification_status === "suspect" ? "Unverified · check listing" : "Unverified"}</span>}
     </div>
     <div className="eligibility">{card.unknowns.includes("eligibility") ? <CircleHelp size={15}/> : <CalendarCheck size={15}/>} {card.eligibility}</div>
     {quote && <p className="job-evidence">“{quote.quote}”</p>}
@@ -42,7 +44,7 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
         <button className={`icon-button ${compared ? "selected" : ""}`} aria-pressed={compared} onClick={onCompare} aria-label={compared ? "Remove from comparison" : "Add to comparison"} title="Compare"><GitCompareArrows size={17}/></button>
         <button className="icon-button" onClick={onHide} disabled={busy} aria-label={hidden ? "Unhide internship" : "Hide internship"} title={hidden ? "Unhide" : "Hide"}><EyeOff size={17}/></button>
       </div>
-      <span className="verification">Verified {verified(card.last_verified)}</span>
+      <span className="verification">Source checked {verified(card.last_verified)}</span>
     </div>
   </article>;
 }
@@ -52,7 +54,11 @@ export function Evidence({ card, close }: { card: Card; close: () => void }) {
     <div className="detail-title"><h3>{card.title}</h3><p>{card.company} · Revision {card.revision} · {card.status === "open" ? "Open" : card.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
     {card.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>{fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
     {card.unknowns.length > 0 && <p className="muted">Unspecified in the listing · {card.unknowns.map((item) => item.replace("_", " ")).join(", ")}</p>}
-    <div className="detail-footer"><span>Last verified {verified(card.last_verified)}</span>
+    {!!card.verification_reasons?.length && <details>
+      <summary>Listing verification</summary>
+      <ul>{card.verification_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+    </details>}
+    <div className="detail-footer"><span>Source checked {verified(card.last_verified)}</span>
       {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">Employer listing <ArrowUpRight size={16}/></a>}
     </div>
   </Dialog>;
