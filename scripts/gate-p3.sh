@@ -26,10 +26,7 @@ for _ in {1..30}; do
 done
 curl --silent --fail --max-time 1 "$PUBLIC_ORIGIN/v1/health/ready"
 printf '\n'
-CAMPUSMATCH_RECORD_DEMO=1 make test-e2e
-demo_video=$(rg --files --no-ignore web/test-results -g 'video.webm' | awk '/chat-evidence-refresh/ {print; exit}')
-test -s "$demo_video"
-cp "$demo_video" .state/p3-gate/chat-demo.webm
+make test-e2e
 
 if PYTHONPATH=backend:. uv run --frozen python -c \
     'from campusmatch.settings import Settings; s = Settings(); raise SystemExit(not (s.api_key and s.spend_ceiling))'; then

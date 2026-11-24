@@ -7,7 +7,6 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
     trace: "retain-on-failure",
-    video: process.env.CAMPUSMATCH_RECORD_DEMO === "1" ? "on" : "off",
     launchOptions: process.env.CAMPUSMATCH_CHROMIUM ? { executablePath: process.env.CAMPUSMATCH_CHROMIUM } : {},
   },
 });
