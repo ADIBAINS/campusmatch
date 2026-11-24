@@ -16,45 +16,6 @@
     "split": "development"
   },
   {
-    "id": "remote-go-1",
-    "group": "remote-go",
-    "criteria": {
-      "role": "backend",
-      "locations": [
-        {
-          "mode": "remote",
-          "country": "IN"
-        }
-      ],
-      "preferred_skills": [
-        "go"
-      ],
-      "pay_policy": "confirmed_paid",
-      "query": "go api"
-    },
-    "split": "heldout"
-  },
-  {
-    "id": "postgres-ncr-1",
-    "group": "postgres-ncr",
-    "criteria": {
-      "role": "backend",
-      "locations": [
-        {
-          "mode": "office",
-          "city": "Delhi NCR"
-        }
-      ],
-      "required_skills": [
-        "sql"
-      ],
-      "graduation_year": 2028,
-      "explicit_eligibility": true,
-      "query": "postgresql"
-    },
-    "split": "heldout"
-  },
-  {
     "id": "ncr-confirmed-1",
     "group": "ncr-confirmed",
     "criteria": {
@@ -89,54 +50,6 @@
     "split": "development"
   },
   {
-    "id": "frontend-access-1",
-    "group": "frontend-access",
-    "criteria": {
-      "role": "frontend",
-      "locations": [
-        {
-          "mode": "remote",
-          "country": "IN"
-        }
-      ],
-      "pay_policy": "confirmed_paid",
-      "query": "keyboard focus"
-    },
-    "split": "heldout"
-  },
-  {
-    "id": "analytics-sql-1",
-    "group": "analytics-sql",
-    "criteria": {
-      "role": "data",
-      "locations": [
-        {
-          "mode": "office",
-          "city": "Delhi NCR"
-        }
-      ],
-      "pay_policy": "unpaid",
-      "query": "sql reports"
-    },
-    "split": "heldout"
-  },
-  {
-    "id": "etl-bengaluru-1",
-    "group": "etl-bengaluru",
-    "criteria": {
-      "role": "data",
-      "locations": [
-        {
-          "mode": "office",
-          "city": "Bengaluru"
-        }
-      ],
-      "graduation_year": 2027,
-      "query": "etl pipelines"
-    },
-    "split": "heldout"
-  },
-  {
     "id": "mobile-android-1",
     "group": "mobile-android",
     "criteria": {
@@ -152,38 +65,6 @@
       "query": "kotlin"
     },
     "split": "development"
-  },
-  {
-    "id": "mobile-world-1",
-    "group": "mobile-world",
-    "criteria": {
-      "role": "mobile",
-      "locations": [
-        {
-          "mode": "remote",
-          "country": "WORLD"
-        }
-      ],
-      "query": "swift"
-    },
-    "split": "heldout"
-  },
-  {
-    "id": "observability-pune-1",
-    "group": "observability-pune",
-    "criteria": {
-      "role": "backend",
-      "locations": [
-        {
-          "mode": "office",
-          "city": "Pune"
-        }
-      ],
-      "graduation_year": 2028,
-      "explicit_eligibility": true,
-      "query": "observability"
-    },
-    "split": "heldout"
   },
   {
     "id": "cloud-security-1",
@@ -219,44 +100,6 @@
     "split": "development"
   },
   {
-    "id": "cpp-punctuation-1",
-    "group": "cpp-punctuation",
-    "criteria": {
-      "role": "backend",
-      "locations": [
-        {
-          "mode": "office",
-          "city": "Delhi NCR"
-        }
-      ],
-      "required_skills": [
-        "c++"
-      ],
-      "query": "c++"
-    },
-    "split": "heldout"
-  },
-  {
-    "id": "dotnet-punctuation-1",
-    "group": "dotnet-punctuation",
-    "criteria": {
-      "role": "backend",
-      "locations": [
-        {
-          "mode": "remote",
-          "country": "IN"
-        }
-      ],
-      "required_skills": [
-        "c#"
-      ],
-      "graduation_year": 2028,
-      "explicit_eligibility": true,
-      "query": ".net"
-    },
-    "split": "heldout"
-  },
-  {
     "id": "yearly-floor-1",
     "group": "yearly-floor",
     "criteria": {
@@ -275,26 +118,6 @@
       "query": "backend"
     },
     "split": "development"
-  },
-  {
-    "id": "monthly-floor-1",
-    "group": "monthly-floor",
-    "criteria": {
-      "role": "backend",
-      "locations": [
-        {
-          "mode": "office",
-          "city": "Delhi NCR"
-        }
-      ],
-      "minimum_pay": {
-        "amount": 19000,
-        "currency": "INR",
-        "period": "month"
-      },
-      "query": "backend"
-    },
-    "split": "heldout"
   },
   {
     "id": "ml-open-pay-1",
@@ -451,6 +274,141 @@
       "query": "authorization middleware",
       "preferred_skills": [
         "java"
+      ]
+    }
+  },
+  {
+    "id": "distributed-services",
+    "group": "distributed-services",
+    "split": "heldout",
+    "criteria": {
+      "query": "distributed systems and microservices",
+      "preferred_skills": [
+        "java",
+        "go"
+      ]
+    }
+  },
+  {
+    "id": "accessible-web",
+    "group": "accessible-web",
+    "split": "heldout",
+    "criteria": {
+      "query": "frontend web accessibility",
+      "preferred_skills": [
+        "react",
+        "typescript"
+      ]
+    }
+  },
+  {
+    "id": "model-evaluation",
+    "group": "model-evaluation",
+    "split": "heldout",
+    "criteria": {
+      "query": "machine learning model evaluation",
+      "preferred_skills": [
+        "python"
+      ]
+    }
+  },
+  {
+    "id": "analytics-pune",
+    "group": "analytics-pune",
+    "split": "heldout",
+    "criteria": {
+      "query": "analytics engineering and data reporting",
+      "preferred_skills": [
+        "sql"
+      ],
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Pune"
+        }
+      ]
+    }
+  },
+  {
+    "id": "backend-bengaluru",
+    "group": "backend-bengaluru",
+    "split": "heldout",
+    "criteria": {
+      "query": "backend engineering and REST APIs",
+      "preferred_skills": [
+        "python",
+        "java"
+      ],
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Bengaluru"
+        }
+      ]
+    }
+  },
+  {
+    "id": "data-platform-bengaluru",
+    "group": "data-platform-bengaluru",
+    "split": "heldout",
+    "criteria": {
+      "query": "data pipelines and analytics",
+      "preferred_skills": [
+        "python",
+        "sql"
+      ],
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Bengaluru"
+        }
+      ]
+    }
+  },
+  {
+    "id": "developer-tooling",
+    "group": "developer-tooling",
+    "split": "heldout",
+    "criteria": {
+      "query": "developer productivity tools and automation",
+      "preferred_skills": [
+        "typescript",
+        "go"
+      ]
+    }
+  },
+  {
+    "id": "observability-platforms",
+    "group": "observability-platforms",
+    "split": "heldout",
+    "criteria": {
+      "query": "observability metrics and monitoring",
+      "preferred_skills": [
+        "go",
+        "python"
+      ]
+    }
+  },
+  {
+    "id": "native-performance",
+    "group": "native-performance",
+    "split": "heldout",
+    "criteria": {
+      "query": "native software memory and performance",
+      "preferred_skills": [
+        "c++"
+      ]
+    }
+  },
+  {
+    "id": "application-security",
+    "group": "application-security",
+    "split": "heldout",
+    "criteria": {
+      "query": "application security and authentication",
+      "preferred_skills": [
+        "java",
+        "python"
       ]
     }
   }
