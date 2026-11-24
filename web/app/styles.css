@@ -40,7 +40,7 @@ h1 { font-size:var(--type-display); font-weight:800; letter-spacing:var(--tracki
 .intro p { color:var(--muted); font-size:var(--type-body); }
 .workspace { display:grid; grid-template-columns:minmax(300px, .8fr) minmax(0,1.5fr); align-items:start; gap:var(--space-5); }
 .panel { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-xl); box-shadow:var(--shadow-panel); min-width:0; }
-.conversation { display:flex; flex-direction:column; height:min(680px, calc(100dvh - 244px)); min-height:460px; position:sticky; top:15px; }
+.conversation { display:flex; flex-direction:column; min-height:0; }
 .panel-head,.tabs { border-bottom:1px solid var(--line); padding:var(--space-3) var(--space-5); display:flex; align-items:center; justify-content:space-between; min-height:70px; gap:var(--space-2); }
 .panel-title { display:flex; align-items:center; gap:10px; }
 .assistant-icon { color:var(--accent); background:var(--lavender); }
@@ -147,7 +147,6 @@ blockquote small { color:var(--muted); }
 }
 @media (max-width:650px) {
   .workspace,.filter-form { grid-template-columns:minmax(0,1fr); }
-  .conversation { position:static; min-height:390px; height:440px; }
   .shell { padding-top:24px; }
   .intro { padding-bottom:19px; }
   .top-right { gap:8px; }
@@ -270,10 +269,9 @@ blockquote small { color:var(--muted); }
 .search-toolbar .filter-button { min-height: 44px; }
 .search-toolbar .chips { margin-top: var(--space-2); }
 .workspace { grid-template-columns: minmax(280px, .82fr) minmax(0, 1.55fr); }
-.conversation { position: relative; top: auto; height: min(620px, 70dvh); min-height: 400px; }
-.conversation:has(.chat-content[data-open="false"]) { height: auto; min-height: 0; }
 .conversation:has(.chat-content[data-open="false"]) .panel-head { border-bottom: 0; }
-.chat-content { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+/* Removing the content at the end of its fade keeps the panel stable during exit. */
+.chat-content { display: flex; height: clamp(330px, calc(70dvh - 70px), 550px); flex-direction: column; }
 .chat-content[data-open="false"] { display: none; }
 .chat-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .results .tabs { justify-content: start; min-height: auto; }
@@ -302,17 +300,10 @@ blockquote small { color:var(--muted); }
 
 @media (max-width: 720px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
-  .conversation { min-height: 0; height: 355px; }
+  .chat-content { height: 285px; }
   .search-toolbar { padding: var(--space-2); }
   .search-toolbar .chips { max-height: 4rem; overflow: auto; }
   .composer textarea { font-size: var(--type-label); }
-}
-
-/* Keep the chat layout stable during the short fade, then remove the content. */
-.conversation { height: auto; min-height: 0; }
-.chat-content { flex: none; height: clamp(330px, calc(70dvh - 70px), 550px); }
-@media (max-width: 720px) {
-  .chat-content { height: 285px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -349,4 +340,31 @@ blockquote small { color:var(--muted); }
     .job-list > .job-card:not(.job-skeleton):nth-child(-n+6) { opacity: 0; transform: translateY(4px); }
   }
   body:has(:focus-visible) .job-list > .job-card { transition: none; }
+}
+
+/* Keep long employer data visible and actions inside narrow cards. */
+.job-card .fact,.job-evidence,.feed-notice { max-width: 100%; overflow-wrap: anywhere; }
+.job-footer .job-actions { flex-shrink: 0; }
+.search-toolbar .keyword button,.chat-actions .icon-button { min-width: 44px; min-height: 44px; }
+.search-toolbar .keyword input::placeholder,.composer textarea::placeholder { color: var(--muted); opacity: 1; }
+@media (pointer: coarse) {
+  .job-card .icon-button { min-width: 44px; min-height: 44px; }
+}
+@supports (content-visibility: auto) and (contain-intrinsic-block-size: auto 14rem) {
+  .results .job-list > .job-card:nth-child(n+13) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 14rem;
+  }
+}
+@media (forced-colors: active) {
+  .glass-surface,.conversation.panel,.dialog {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :is(a,button,input,select,textarea,summary):focus-visible { outline-color: Highlight; }
+  .results .tabs button[aria-pressed="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
 }
