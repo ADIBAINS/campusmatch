@@ -88,11 +88,10 @@ Annotate `.state/p2-review/relevance-pool.csv` using the [gold set instructions]
 
 ## Progress
 
-- Last passing v2 gate: P1 (2026-11-24, tested commit `294d8e2`). Current phase: P1, awaiting approval to start P2.
-- Offline SQLite (2026-11-24): with a new temporary fixture database, `make migrate && make seed && make seed` exited 0 and both seeds printed `Fixture postings 9`. `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make test-fixture` passed 58 tests and TypeScript. An initial worker regression exposed an old observation being used as the enqueue time; the fixture loader now queues work at seed time.
-- `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make eval EVAL_ARGS='--database sqlite --output /tmp/cm-p1-20261124-eval'` exited 0 with zero failures (scripted fixture agent, fixture vectors, synthetic ranking judgments).
-- `CAMPUSMATCH_REGISTRY_SPENDING_CEILING_USD=0 docker pull pgvector/pgvector:0.8.1-pg16-bookworm` exited 0 after the public image download was approved.
-- `UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p1` exited 0. PostgreSQL migrated successfully, both fixture seeds produced 9 postings with identical table counts, and 20 tests passed. The measured PostgreSQL [query plan](docs/query-plan.md) is saved.
-- Outstanding checks: 20 chat behavior cases are pending for P3. Hosted CI, browser and live checks were not run in this session. The imported implementation already includes tables and routes assigned to later phases in the spec.
-- Needs human: review the P1 schema, eligibility SQL and query plan, then approve starting P2.
-- Next task: reconcile the existing retrieval code with the P2 brief once approved.
+- Last passing gate: P2 automated checks (2026-11-24, tested commit `f20d7d7`). P1 passed on PostgreSQL at `294d8e2`. Current phase: P2, awaiting human relevance judgments.
+- `UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p2` exited 0 on PostgreSQL with 7 tests passed and zero fixture comparison failures. `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make test-fixture` passed 62 tests and TypeScript before the final export hardening, which was checked by the P2 gate.
+- With the local P2 PostgreSQL connection loaded from `.state/p2-postgres.env`, `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 make corpus CORPUS_ARGS=--fetch` built a live corpus of 3,362 active postings across 14 allowlisted boards. There were 92 live internships or early-career roles, 208 short of the live target. `make corpus CORPUS_ARGS='--synthetic-count 208'` added 208 separately reported synthetic internships.
+- `CAMPUSMATCH_PUBLIC_MODEL_NETWORK=1 CAMPUSMATCH_PUBLIC_MODEL_MAX_USD=0 HF_HUB_DISABLE_IMPLICIT_TOKEN=1 UV_CACHE_DIR=/tmp/campusmatch-uv make models` loaded the pinned 384-dimensional encoder. `make embed` processed 61 tasks on the first import and 11 after the expansion. `make eval-label` completed a live keyword/vector/hybrid comparison with the local encoder and exported 120 held-out and 155 development candidate rows. The [live report](.state/p2-review/p2.md) and [blinded pool](.state/p2-review/relevance-pool.csv) are local.
+- Outstanding checks: human quality metrics remain pending. The live pool has results for 10/10 held-out and 10/20 development intents. Hosted CI and browser checks were not run in this P2 session.
+- Needs human: grade the 120 held-out candidates and review the [retrieval and metric code](docs/HUMAN_REVIEW.md).
+- Next task: rerun the live comparison with the human judgments and the exported search timestamp.
