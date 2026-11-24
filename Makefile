@@ -8,6 +8,9 @@ NPM_FLAGS ?=
 EVAL_ARGS ?=
 REASON ?=
 PROVIDER ?= greenhouse
+CI_EVAL_BASE_REF ?= 733058a894b2658513db0de67889476de2745e60
+CI_EVAL_BASELINE ?= .state/ci-main/offline.json
+CI_NDCG_MARGIN ?= 0.02
 TEST_DATABASE_URL ?= postgresql+psycopg://campusmatch:campusmatch@127.0.0.1:5432/campusmatch
 
 setup:
@@ -47,6 +50,21 @@ eval:
 
 eval-live:
 	$(RUN) python -m evals.run live $(EVAL_ARGS)
+
+.PHONY: lint eval-baseline eval-ci gate-p5
+lint:
+	$(UV) run --frozen ruff check --select E9,F63,F7,F82 backend evals
+	@for script in scripts/*.sh; do bash -n "$$script" || exit; done
+
+eval-baseline:
+	bash scripts/eval-baseline.sh "$(CI_EVAL_BASE_REF)" "$(dir $(CI_EVAL_BASELINE))"
+
+eval-ci:
+	$(MAKE) eval EVAL_ARGS='--ranker keyword --ranker vector --ranker hybrid --output .state/ci-eval'
+	$(RUN) python -m evals.ci_gate "$(CI_EVAL_BASELINE)" .state/ci-eval/offline.json --margin "$(CI_NDCG_MARGIN)"
+
+gate-p5:
+	bash scripts/gate-p5.sh
 
 sync:
 	@test -n "$(BOARD)" || { echo "Set BOARD to an allowlisted board token."; exit 2; }
