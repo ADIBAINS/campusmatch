@@ -1,0 +1,7 @@
+# Public posting sources
+
+Reviewed 2026-11-24 for a local read-only corpus. CampusMatch records the employer posting link and the provider's posting identifier. It does not submit applications.
+
+- **Greenhouse Job Board API.** The documented public GET lists published postings without authentication. Request `content=true` for descriptions, use the reported total to validate completeness, and keep board requests bounded. The public Job Board documentation gives no numeric GET limit. The customer MSA describes order-specific limits and a fair-use requirement. [Job Board API](https://docs.greenhouse.io/job-board.html#list-jobs) and [Greenhouse terms](https://www.greenhouse.com/master-subscription-agreement).
+- **Lever Postings API.** The published-postings GET supports JSON and offset pagination with `skip` and `limit`. Fetch pages sequentially and stop at a short page. The API documentation describes a numeric limit for application POSTs. It gives no numeric limit for the public GET used here. Use only allowlisted public sites on the configured global endpoint. [Lever Postings API](https://github.com/lever/postings-api#get-a-list-of-job-postings) and [Lever terms](https://www.lever.co/legal/terms-of-service).
+- **Curated CSV.** Use a stable collection name and posting ID, supply the original public posting URL, and include employer text in the description. The operator provides job data they are authorized to use.

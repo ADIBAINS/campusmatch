@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from campusmatch.db.core import make_engine
 from campusmatch.db.schema import jobs
+from campusmatch.ingest.corpus import corpus_counts, fetch_corpus, import_csv
 from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
 from campusmatch.ingest.worker import embed_once, replay, work
@@ -101,6 +102,10 @@ def main():
     optional = sub.add_parser("explain")
     optional.add_argument("--output", type=Path, required=True)
     sub.add_parser("embed")
+    corpus = sub.add_parser("corpus")
+    corpus.add_argument("--csv", type=Path)
+    corpus.add_argument("--collection")
+    corpus.add_argument("--fetch", action="store_true")
     args = parser.parse_args()
     settings = Settings()
     configure_logging()
@@ -177,7 +182,17 @@ def main():
             print(f"Processed {count} embedding tasks with {DIMENSIONS} dimensions")
         elif args.command == "explain":
             explain(engine, settings, args.output)
-    except (SQLAlchemyError, SourceReadError, SyncBusy, ValueError) as error:
+        elif args.command == "corpus":
+            if bool(args.csv) != bool(args.collection):
+                sys.exit("Supply both --csv and --collection.")
+            if args.csv:
+                count = import_csv(engine, args.collection, args.csv)
+                print(f"Imported {count} curated postings from collection {args.collection}.")
+            errors = fetch_corpus(engine, settings) if args.fetch else []
+            print(json.dumps(corpus_counts(engine), indent=2))
+            if errors:
+                sys.exit("\n".join(errors))
+    except (SQLAlchemyError, SourceReadError, SyncBusy, ValueError, OSError) as error:
         if isinstance(error, SQLAlchemyError):
             sys.exit(
                 "Database command failed. Check database access, pgvector, and migrations."

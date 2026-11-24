@@ -34,6 +34,9 @@ class Settings:
     boards: tuple = tuple(
         filter(None, (x.strip() for x in env("GREENHOUSE_BOARDS", "").split(",")))
     )
+    lever_boards: tuple = tuple(
+        filter(None, (x.strip() for x in env("LEVER_BOARDS", "").split(",")))
+    )
     trace: bool = env("DEMO_TRACE", "true") == "true"
     ranker: str = env("RANKER", "keyword")
     embedding_mode: str = env("EMBEDDING_MODE", "off")

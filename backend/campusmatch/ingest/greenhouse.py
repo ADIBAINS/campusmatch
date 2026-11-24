@@ -211,6 +211,9 @@ OFFICE = re.compile(
     FLAGS,
 )
 ADVANCED = re.compile(r"\b(?:senior|advanced|lead)\b", FLAGS)
+EARLY_CAREER = re.compile(
+    r"\b(?:junior|entry[ -]level|new grad(?:uate)?|early[ -]career)\b", FLAGS
+)
 
 
 def normalize_job(board, item):
@@ -301,6 +304,8 @@ def normalize_job(board, item):
         if ADVANCED.search(title)
         else "intern"
         if INTERN.search(title)
+        else "junior"
+        if EARLY_CAREER.search(title)
         else "unknown",
         "locations": sorted(set(places)),
         "pay_status": pay_status,

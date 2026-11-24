@@ -121,8 +121,13 @@ def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
                 insert(eligibility).values(**ref, year=year, allowed=False)
             )
         for field, spans in job["evidence"].items():
-            for quote in dict.fromkeys([spans] if isinstance(spans, str) else spans):
+            quotes_by_start = {}
+            for quote in [spans] if isinstance(spans, str) else spans:
                 start = job["text"].index(quote)
+                if len(quote) > len(quotes_by_start.get(start, "")):
+                    # Multiple matches can share a prefix, and the start is the key.
+                    quotes_by_start[start] = quote
+            for start, quote in quotes_by_start.items():
                 connection.execute(
                     insert(evidence).values(
                         **ref,
