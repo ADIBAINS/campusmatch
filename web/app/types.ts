@@ -15,12 +15,22 @@ export type Card = {
   locations: { mode: "office" | "remote"; place: string }[];
   eligibility: string; skills: string[]; unknowns: string[]; last_verified: string; url: string | null;
   feedback: "saved" | "hidden" | null; evidence: { field: string; quote: string; start: number; end: number }[];
+  verification_status?: "verified" | "unverified" | "suspect";
+  verification_reasons?: string[];
 };
 export type Turn = {
   id: string; state_version: number; text: string; filter_chips: Criteria;
   cards: Card[]; warnings: string[]; trace_id: string;
   previous_result_reference: { turn_id: string; position: number; job_id: string } | null;
   operation: "search_jobs" | "get_job_details" | "compare_jobs" | "clarify"; compared_fields: string[];
+  suggestions?: SearchSuggestion[];
+};
+export type SearchSuggestion = {
+  id: string; label: string; eligible_count: number; count_basis: "keyword" | "eligibility"; criteria: Criteria;
+};
+export type EligibilityExplanation = {
+  eligible: boolean;
+  reasons: { id: string; message: string; evidence: Card["evidence"] }[];
 };
 export type Conversation = { id: string; state_version: number; filter_chips: Criteria; turns: { message: string; response: Turn }[] };
 export type Mode = { data_mode: "fixture" | "live"; agent_mode: "fixture" | "openai"; trace: boolean };

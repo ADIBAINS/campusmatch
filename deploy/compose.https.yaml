@@ -1,4 +1,8 @@
 services:
+  api:
+    environment:
+      SECURE_COOKIE: "true"
+      DEMO_TRACE: "false"
   caddy:
     image: caddy:2.10.2-alpine
     environment:
@@ -14,7 +18,7 @@ services:
       api:
         condition: service_healthy
       web:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
 volumes:
   caddy-data:

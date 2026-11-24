@@ -14,6 +14,7 @@ from campusmatch.db.schema import (
     sources,
 )
 from campusmatch.search.contracts import NCR, SKILL_TOKENS, role_family, skill_id
+from campusmatch.search.verification import evaluate as evaluate_verification
 
 j, r, s = jobs.c, revisions.c, sources.c
 current_jobs = jobs.join(
@@ -23,6 +24,7 @@ columns = (
     j.id,
     j.active,
     j.last_seen,
+    j.first_seen,
     j.source_id,
     s.mode.label("source_mode"),
     s.enabled,
@@ -61,17 +63,16 @@ def internship_only():
     return r.job_type == "internship"
 
 
-def eligible(settings, owner, criteria):
-    conditions = [
-        j.active.is_(True),
-        s.enabled.is_(True),
-        s.mode == settings.data_mode,
-        internship_only(),
-        graduation_allowed(criteria),
-        is_fresh(settings),
-    ]
+def eligibility_conditions(settings, owner, criteria):
+    conditions = {
+        "closed": j.active.is_(True),
+        "source_disabled": s.enabled.is_(True),
+        "job_type": internship_only(),
+        "eligibility": graduation_allowed(criteria),
+        "stale": is_fresh(settings),
+    }
     if criteria.role:
-        conditions.append(r.role == criteria.role)
+        conditions["role"] = r.role == criteria.role
     if criteria.locations:
         choices = []
         for location in criteria.locations:
@@ -80,9 +81,7 @@ def eligible(settings, owner, criteria):
                 choices.append(
                     and_(
                         locations.c.mode == "office",
-                        func.lower(locations.c.place).in_(
-                            [place.lower() for place in places]
-                        ),
+                        func.lower(locations.c.place).in_([place.lower() for place in places]),
                     )
                 )
             else:
@@ -92,49 +91,52 @@ def eligible(settings, owner, criteria):
                         locations.c.place.in_((location.country, "WORLD")),
                     )
                 )
-        conditions.append(
-            exists(
-                select(1)
-                .select_from(locations)
-                .where(revision_match(locations), or_(*choices))
-            )
-        )
-    if criteria.pay_policy in {"confirmed_paid", "unpaid"}:
-        conditions.append(
-            r.pay_status
-            == ("paid" if criteria.pay_policy == "confirmed_paid" else "unpaid")
+        conditions["location"] = exists(
+            select(1).select_from(locations).where(revision_match(locations), or_(*choices))
         )
     if criteria.minimum_pay:
         minimum = criteria.minimum_pay
-        conditions.extend(
-            (
-                r.pay_status == "paid",
-                r.currency == minimum.currency,
-                r.period == minimum.period,
-                r.pay_min >= minimum.amount,
-            )
+        conditions["minimum_pay"] = and_(
+            r.pay_status == "paid", r.currency == minimum.currency,
+            r.period == minimum.period, r.pay_min >= minimum.amount,
         )
-    for skill in criteria.required_skills:
-        conditions.append(
+    elif criteria.pay_policy in {"confirmed_paid", "unpaid"}:
+        conditions["pay"] = r.pay_status == (
+            "paid" if criteria.pay_policy == "confirmed_paid" else "unpaid"
+        )
+    if criteria.required_skills:
+        conditions["skills"] = and_(*(
             exists(
-                select(1)
-                .select_from(skills)
-                .where(revision_match(skills), skills.c.skill == skill)
-            )
-        )
-    if owner:
-        conditions.append(
-            ~exists(
-                select(1)
-                .select_from(feedback)
-                .where(
-                    feedback.c.owner == owner,
-                    feedback.c.job_id == j.id,
-                    feedback.c.state == "hidden",
+                select(1).select_from(skills).where(
+                    revision_match(skills), skills.c.skill == skill
                 )
             )
+            for skill in criteria.required_skills
+        ))
+    if owner:
+        conditions["hidden"] = ~exists(
+            select(1).select_from(feedback).where(
+                feedback.c.owner == owner, feedback.c.job_id == j.id,
+                feedback.c.state == "hidden",
+            )
         )
-    return select(*columns).select_from(current_jobs).where(*conditions)
+    return conditions
+
+
+def eligible(settings, owner, criteria):
+    conditions = eligibility_conditions(settings, owner, criteria)
+    return select(*columns).select_from(current_jobs).where(
+        s.mode == settings.data_mode, *conditions.values()
+    )
+
+
+def eligible_count(connection, settings, owner, criteria, *, lexical=False):
+    candidates = eligible(settings, owner, criteria).with_only_columns(j.id)
+    if lexical:
+        candidates = keyword_query(candidates, criteria, connection.dialect.name).limit(None)
+    return connection.scalar(
+        select(func.count()).select_from(candidates.order_by(None).subquery())
+    )
 
 
 def keyword_query(base, criteria, dialect):
@@ -210,7 +212,10 @@ def safe_url(value):
     return None
 
 
-def card(connection, row, owner=None, year=None, search_now=None, freshness_hours=48):
+def card(
+    connection, row, owner=None, year=None, search_now=None, freshness_hours=48,
+    verification_threshold=50,
+):
     job_id, revision = row["id"], row["revision"]
 
     def facts(table):
@@ -268,6 +273,10 @@ def card(connection, row, owner=None, year=None, search_now=None, freshness_hour
     ):
         status = "unverified"
     return {
+        **evaluate_verification(
+            connection, row, search_now if search_now is not None else epoch(),
+            freshness_hours=freshness_hours, threshold=verification_threshold,
+        ),
         "id": job_id,
         "revision": revision,
         "title": row["title"],
@@ -327,6 +336,7 @@ def job_details(connection, settings, owner, job_id, year=None):
             year,
             epoch(settings.search_time()),
             settings.freshness_hours,
+            settings.verification_threshold,
         )
         if row
         else None

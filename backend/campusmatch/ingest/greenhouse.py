@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from html import unescape
 from html.parser import HTMLParser
 import logging
+import os
 import re
 from time import monotonic
 from threading import Lock
@@ -32,6 +33,13 @@ class SourceReadError(Exception):
 
 class SyncBusy(Exception):
     pass
+
+
+def source_network_enabled():
+    return (
+        os.getenv("CAMPUSMATCH_PUBLIC_SOURCE_NETWORK") == "1"
+        and os.getenv("CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD") == "0"
+    )
 
 
 class PlainText(HTMLParser):
@@ -211,6 +219,9 @@ OFFICE = re.compile(
     FLAGS,
 )
 ADVANCED = re.compile(r"\b(?:senior|advanced|lead)\b", FLAGS)
+EARLY_CAREER = re.compile(
+    r"\b(?:junior|entry[ -]level|new grad(?:uate)?|early[ -]career)\b", FLAGS
+)
 
 
 def normalize_job(board, item):
@@ -301,6 +312,8 @@ def normalize_job(board, item):
         if ADVANCED.search(title)
         else "intern"
         if INTERN.search(title)
+        else "junior"
+        if EARLY_CAREER.search(title)
         else "unknown",
         "locations": sorted(set(places)),
         "pay_status": pay_status,
@@ -320,7 +333,7 @@ def normalize_job(board, item):
 
 
 @contextmanager
-def board_lock(engine, board):
+def board_lock(engine, board, provider_name="greenhouse"):
     if engine.dialect.name != "postgresql":
         if not fallback_lock.acquire(blocking=False):
             raise SyncBusy("Fixture sync test already running")
@@ -331,7 +344,7 @@ def board_lock(engine, board):
         return
     query = "SELECT pg_try_advisory_lock(hashtextextended(:board, 0))"
     with engine.connect() as connection:
-        key = {"board": f"campusmatch:greenhouse:{board}"}
+        key = {"board": f"campusmatch:{provider_name}:{board}"}
         acquired = connection.scalar(text(query), key)
         connection.commit()
         if not acquired:
@@ -345,14 +358,28 @@ def board_lock(engine, board):
             connection.commit()
 
 
-def run_sync(engine, settings, board, *, provider=None, now=None, nightly=False):
-    if board not in settings.boards or not TOKEN.fullmatch(board):
-        raise SourceReadError("Board is outside GREENHOUSE_BOARDS")
-    provider = provider or Greenhouse(settings)
+def run_sync(
+    engine, settings, board, *, provider=None, now=None, nightly=False,
+    provider_name="greenhouse",
+):
+    from campusmatch.ingest.lever import Lever
+
+    adapter, prefix, allowed, env_name = {
+        "greenhouse": (Greenhouse, "gh", settings.boards, "GREENHOUSE_BOARDS"),
+        "lever": (Lever, "lever", settings.lever_boards, "LEVER_BOARDS"),
+    }[provider_name]
+    if board not in allowed or not TOKEN.fullmatch(board):
+        raise SourceReadError(f"Board is outside {env_name}")
+    if provider is None and settings.data_mode != "live":
+        raise SourceReadError("Public sync requires DATA_MODE=live.")
+    if provider is None and not source_network_enabled():
+        raise SourceReadError(
+            "Set CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 and CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0."
+        )
     start = epoch() if now is None else now
-    source = f"gh:{board}"
+    source = f"{prefix}:{board}"
     run = uuid4().hex
-    with board_lock(engine, board):
+    with board_lock(engine, board, provider_name):
         with engine.begin() as connection:
             current = (
                 connection.execute(select(sources).where(sources.c.id == source))
@@ -372,7 +399,7 @@ def run_sync(engine, settings, board, *, provider=None, now=None, nightly=False)
                 connection.execute(
                     insert(sources).values(
                         id=source,
-                        provider="greenhouse",
+                        provider=provider_name,
                         board=board,
                         mode="live",
                         created_at=start,
@@ -391,7 +418,11 @@ def run_sync(engine, settings, board, *, provider=None, now=None, nightly=False)
                 )
             )
         try:
-            snapshot = provider.fetch(board)
+            if provider is None:
+                with httpx2.Client(trust_env=False, follow_redirects=False) as client:
+                    snapshot = adapter(settings, client).fetch(board)
+            else:
+                snapshot = provider.fetch(board)
             if snapshot.board != board:
                 raise SourceReadError("Snapshot source identity differs")
             finished = epoch() if now is None else now
@@ -451,6 +482,7 @@ def run_sync(engine, settings, board, *, provider=None, now=None, nightly=False)
         ]
         report = {
             "mode": "live-provider",
+            "provider": provider_name,
             "board": board,
             "run": run,
             "postings": len(seen),

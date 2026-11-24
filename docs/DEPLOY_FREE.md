@@ -1,0 +1,41 @@
+# Hosted fixture demo on free plans
+
+CampusMatch uses two Northflank Sandbox services and a private PostgreSQL add-on. A separate Vercel Hobby project hosts the Next.js site. This deployment uses fixture listings, the scripted agent, and keyword search. Telegram uses the live Bot API. Keep the deployment within the providers’ free quotas. [Northflank Sandbox](https://northflank.com/pricing) · [Vercel Hobby](https://vercel.com/docs/plans/hobby)
+
+## Northflank
+
+Connect the CampusMatch GitHub repository to a Sandbox project. Give the integration access to this repository. Create a private PostgreSQL 16 add-on in the project. Link its `POSTGRES_URI` to the services and the migration job as `DATABASE_URL`. PostgreSQL provides the task queue for the Telegram worker. The migration enables `pgvector`. [Northflank PostgreSQL](https://northflank.com/docs/v1/application/databases-and-persistence/deploy-databases-on-northflank/deploy-postgresql-on-northflank)
+
+Build both services using the Dockerfile and build context at the repository root.
+
+- **API** uses the Dockerfile’s default command. Expose port `8000` over public HTTPS and set its readiness check to `/v1/health/ready`.
+- **Telegram worker** uses `python -m campusmatch.cli worker` as its command override. It needs outbound access to Telegram and an internal database connection. Leave its ports unpublished.
+
+Use the same source revision and the smallest deployment sizes supported by Sandbox. Configure `DATA_MODE=fixture`, `AGENT_MODE=fixture`, `EMBEDDING_MODE=off`, `RANKER=keyword`, `SECURE_COOKIE=true`, and `DEMO_TRACE=false` at runtime. Set `PUBLIC_ORIGIN` to the Vercel production origin, with no trailing slash. Create a random `SESSION_SECRET` of at least 32 characters. Keep credentials in the service’s secret settings.
+
+Before opening the site, run the following in a one-off job that uses the backend image and shared database settings.
+
+```bash
+python -m campusmatch.cli migrate
+python -m campusmatch.cli seed
+```
+
+Confirm that the API’s `/v1/health/ready` returns 200 and says `database=postgresql`, `data_mode=fixture` and `agent_mode=fixture`.
+
+## Vercel
+
+Import the same private GitHub repository into a personal Hobby account. Choose the Next.js framework and set Root Directory to `web`. Set `INTERNAL_API_URL` to the Northflank API’s HTTPS origin. Next.js forwards the browser’s `/v1` requests through the website’s origin. Configure the Northflank API’s `PUBLIC_ORIGIN` with the Vercel production URL before checking cookie-based chat. [Vercel monorepos](https://vercel.com/docs/monorepos)
+
+Verify the website’s `/v1/health/ready` path and complete a search, a refinement and a page refresh in the browser.
+
+## Telegram
+
+Set `TELEGRAM_MODE=webhook` on both Northflank services. Give the API and worker the same random `TELEGRAM_WEBHOOK_SECRET`. Keep `TELEGRAM_BOT_TOKEN` in the worker’s runtime secrets and your local Git-ignored `.env` for webhook registration. Set `TELEGRAM_ALLOWED_USER_IDS` to your test chat ID on both services while validating the rollout.
+
+With the same webhook secret in your local environment, register Telegram after the API and worker are running.
+
+```bash
+make bot-webhook URL=https://your-api-host/v1/telegram/webhook
+```
+
+In the private bot chat, send `/start`, tap Accept, then send a search. Verify the result buttons and open one posting’s evidence. [Telegram channel guide](telegram.md)

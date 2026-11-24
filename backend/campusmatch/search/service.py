@@ -1,7 +1,11 @@
+import re
+
 from sqlalchemy import Float, and_, bindparam, cast, select
 
+from campusmatch.db.core import epoch
 from campusmatch.db.schema import Vector, embeddings, feedback, skills
 from campusmatch.ingest.store import MODEL_KEY
+from campusmatch.search.contracts import SKILL_ALIASES, SKILL_TOKENS
 from campusmatch.search.encoder import checked, cosine_distance, make_query_vector
 from campusmatch.search.repository import card, eligible, j, keyword_query, r
 from campusmatch.search.reranker import local_reranker, rerank_candidates
@@ -9,6 +13,54 @@ from campusmatch.search.reranker import local_reranker, rerank_candidates
 CANDIDATES = 50
 RRF_K = 60
 REASON_BONUS = 0.08
+MMR_DEPTH = 5
+MMR_RELEVANCE = 0.7
+WORDS = re.compile(r"\b\w{3,}\b")
+EXACT_SKILLS = set(SKILL_TOKENS) | SKILL_ALIASES.keys() | {
+    "go", "sql", "postgresql", "python", "java", "typescript", "javascript",
+}
+
+
+def serving_ranker(settings, criteria):
+    if settings.ranker != "auto":
+        return settings.ranker
+    if (
+        settings.data_mode == "live" and settings.embedding_mode == "local"
+        and criteria.query.casefold() not in EXACT_SKILLS
+    ):
+        return "hybrid"
+    return "keyword"
+
+
+def diversify(order, rows, scores):
+    """Apply MMR to the first page while retaining every eligible candidate."""
+    tokens = {
+        job_id: (
+            set(WORDS.findall(rows[job_id]["title"].casefold())),
+            set(WORDS.findall(rows[job_id]["text"].casefold())),
+        )
+        for job_id in order
+    }
+
+    def overlap(left, right):
+        return len(left & right) / len(left | right) if left or right else 0.0
+
+    def similarity(left_id, right_id):
+        left_title, left_body = tokens[left_id]
+        right_title, right_body = tokens[right_id]
+        return 0.6 * overlap(left_title, right_title) + 0.4 * overlap(left_body, right_body)
+
+    remaining = list(order)
+    selected = []
+    for _ in range(min(MMR_DEPTH, len(remaining))):
+        def marginal(job_id):
+            redundancy = max((similarity(job_id, prior) for prior in selected), default=0.0)
+            return (-MMR_RELEVANCE * scores[job_id] + (1 - MMR_RELEVANCE) * redundancy, job_id)
+
+        best = min(remaining, key=marginal)
+        remaining.remove(best)
+        selected.append(best)
+    return selected + remaining
 
 
 def vector_rows(connection, base, query_vector, key=MODEL_KEY):
@@ -86,7 +138,7 @@ def rank(
     connection, settings, owner, criteria, query_vector=None, *, model_key=MODEL_KEY
 ):
     base = eligible(settings, owner, criteria)
-    variant = settings.ranker
+    variant = serving_ranker(settings, criteria)
     warnings = []
     if variant != "keyword" and criteria.query:
         if query_vector is None:
@@ -102,7 +154,8 @@ def rank(
             warnings.append(
                 "Semantic results unavailable for this search. Showing keyword results."
             )
-            variant = "keyword"
+            if variant != "personalized":
+                variant = "keyword"
     else:
         vector = []
     keyword = (
@@ -129,14 +182,20 @@ def rank(
             entry["final_score"] = entry["fusion_score"]
         return keyword, trace, warnings
     scores = {identifier: entry["fusion_score"] for identifier, entry in trace.items()}
-    if variant == "personalized":
+    if variant in {"hybrid", "personalized", "cross_encoder"}:
         preference_scores(
-            connection, settings, owner, criteria, list(all_rows.values()), scores
+            connection, settings, owner if variant == "personalized" else None,
+            criteria, list(all_rows.values()), scores
         )
     order = sorted(all_rows, key=lambda identifier: (-scores[identifier], identifier))
-    for identifier in order:
+    order = order[:CANDIDATES]
+    if variant == "personalized":
+        order = diversify(order, all_rows, scores)
+    for identifier in scores:
         trace[identifier]["final_score"] = scores[identifier]
-    ranked = [all_rows[identifier] for identifier in order[:CANDIDATES]]
+    for position, identifier in enumerate(order, 1):
+        trace[identifier]["final_rank"] = position
+    ranked = [all_rows[identifier] for identifier in order]
     if variant == "cross_encoder" and ranked:
         reranker = local_reranker(settings.model_cache)
         if reranker:
@@ -170,7 +229,10 @@ def search(
     ).mappings()
     revisions = {row["id"]: row["revision"] for row in visible}
     cards = [
-        card(connection, row, owner, criteria.graduation_year)
+        card(
+            connection, row, owner, criteria.graduation_year, epoch(settings.search_time()),
+            settings.freshness_hours, settings.verification_threshold,
+        )
         for row in rows
         if revisions.get(row["id"]) == row["revision"]
     ]

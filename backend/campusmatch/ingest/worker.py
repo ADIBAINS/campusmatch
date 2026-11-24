@@ -6,8 +6,8 @@ from uuid import uuid4
 from sqlalchemy import and_, insert, or_, select, text, update
 
 from campusmatch.db.core import epoch
-from campusmatch.db.schema import embeddings, jobs, revisions, skills, tasks
-from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
+from campusmatch.db.schema import channel_updates, embeddings, jobs, revisions, skills, tasks
+from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync, source_network_enabled
 from campusmatch.ingest.store import MODEL_KEY
 from campusmatch.search.encoder import (
     EncoderUnavailable,
@@ -15,6 +15,7 @@ from campusmatch.search.encoder import (
     local_encoder,
     passage,
 )
+from campusmatch.search.daily_digest import generate
 from campusmatch.settings import DIMENSIONS
 
 LEASE_SECONDS = 120
@@ -22,16 +23,33 @@ MAX_ATTEMPTS = 5
 logger = logging.getLogger("campusmatch.worker")
 
 
-def claim(engine, now=None):
+def claim(engine, now=None, *, telegram=False):
     now = epoch() if now is None else now
     queued = and_(tasks.c.state == "pending", tasks.c.next_attempt <= now)
     expired = and_(tasks.c.state == "running", tasks.c.lease_until <= now)
+    kind = tasks.c.telegram_update_id.is_not(None) if telegram else tasks.c.telegram_update_id.is_(None)
+    candidates = select(tasks).where(kind, or_(queued, expired), tasks.c.attempts < MAX_ATTEMPTS)
+    if telegram:
+        current = channel_updates.alias("current_update")
+        peer = channel_updates.alias("peer_update")
+        prior = tasks.alias("peer_task")
+        # A chat has at most one active turn or delivery across worker processes.
+        # A delayed reply keeps later updates in the same chat ordered.
+        preceding = select(prior.c.id).join(peer, peer.c.id == prior.c.telegram_update_id).where(
+            peer.c.owner_id == current.c.owner_id,
+            peer.c.id != current.c.id,
+            or_(
+                and_(peer.c.id < current.c.id, prior.c.state.in_(("pending", "running"))),
+                and_(prior.c.state == "running", prior.c.lease_until > now),
+            ),
+        ).correlate(current).exists()
+        candidates = candidates.join(current, current.c.id == tasks.c.telegram_update_id).where(~preceding)
     with engine.begin() as connection:
         if connection.dialect.name == "sqlite":
             connection.execute(text("BEGIN IMMEDIATE"))
         connection.execute(
             update(tasks)
-            .where(expired, tasks.c.attempts >= MAX_ATTEMPTS)
+            .where(kind, expired, tasks.c.attempts >= MAX_ATTEMPTS)
             .values(
                 state="quarantined",
                 lease_until=None,
@@ -41,11 +59,10 @@ def claim(engine, now=None):
         )
         task = (
             connection.execute(
-                select(tasks)
-                .where(or_(queued, expired), tasks.c.attempts < MAX_ATTEMPTS)
+                candidates
                 .order_by(tasks.c.next_attempt, tasks.c.id)
                 .limit(1)
-                .with_for_update(skip_locked=True)
+                .with_for_update(of=tasks, skip_locked=True)
             )
             .mappings()
             .first()
@@ -143,7 +160,7 @@ def fail(engine, task, error, now=None, jitter=uniform):
             )
         )
         logger.warning(
-            "embedding_failed",
+            "telegram_task_failed" if task["telegram_update_id"] is not None else "embedding_failed",
             extra={"trace_id": locked["id"], "error_type": type(error).__name__},
         )
         return True
@@ -202,23 +219,39 @@ def embed_once(engine, encoder, now=None):
 
 
 def work(engine, settings, once=False):
+    from campusmatch.channels.bot import TelegramBot
+    from campusmatch.channels.telegram import TelegramConfig, TelegramTransport
+
+    telegram = TelegramConfig()
+    bot = (
+        TelegramBot(engine, settings, telegram, TelegramTransport(telegram.token))
+        if telegram.mode in {"polling", "webhook"} else None
+    )
     next_nightly_poll = 0
+    digest_day = None
     while True:
         now = epoch()
-        if settings.data_mode == "live" and now >= next_nightly_poll:
-            for board in settings.boards:
-                try:
-                    run_sync(engine, settings, board, nightly=True)
-                except (SourceReadError, SyncBusy):
-                    continue
+        if settings.data_mode == "live" and source_network_enabled() and now >= next_nightly_poll:
+            for provider, boards in (("greenhouse", settings.boards), ("lever", settings.lever_boards)):
+                for board in dict.fromkeys(boards):
+                    try:
+                        run_sync(engine, settings, board, nightly=True, provider_name=provider)
+                    except (SourceReadError, SyncBusy):
+                        continue
             next_nightly_poll = now + 900
+        if digest_day != now // 86400:
+            count = generate(engine, settings)
+            digest_day = now // 86400
+            logger.info("daily_digest", extra={"result_count": count})
         encoder = (
             local_encoder(settings.model_cache)
             if settings.embedding_mode == "local"
             else None
         )
         did_work = embed_once(engine, encoder) if encoder else False
+        if bot:
+            did_work = bot.work_once() or did_work
         if once:
             return
         if not did_work:
-            sleep(5)
+            sleep(1 if bot else 5)

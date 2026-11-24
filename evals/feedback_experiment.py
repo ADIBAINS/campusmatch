@@ -14,7 +14,7 @@ from campusmatch.search.service import search
 from campusmatch.settings import ROOT, Settings
 from evals.corpus import index_corpus, read, seed_ranking
 from evals.fixture_vectors import KEY, FixtureEncoder
-from evals.ranking import ndcg, percentiles
+from evals.ranking import ndcg, percentiles, recall
 from evals.reporting import metadata
 from evals.support import isolated_database
 
@@ -65,6 +65,7 @@ def run(engine, settings):
             row["variants"]["reason" if reason else "explicit"] = {
                 "ids": ids,
                 "ndcg_at_5": ndcg(case["grades"], ids),
+                "recall_at_10": recall(case["grades"], ids, k=10),
                 "latency_ms": (perf_counter() - start) * 1000,
                 "ranking": ranking,
             }
@@ -80,7 +81,7 @@ def main():
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("--output", default=ROOT / "evals/reports", type=Path)
+    parser.add_argument("--output", default=ROOT / ".state/feedback", type=Path)
     parser.add_argument(
         "--database", choices=["configured", "sqlite"], default="configured"
     )
@@ -99,6 +100,7 @@ def main():
     averages = {
         name: {
             "ndcg_at_5": mean(r["variants"][name]["ndcg_at_5"] for r in rows),
+            "recall_at_10": mean(r["variants"][name]["recall_at_10"] for r in rows),
             "latency_ms": percentiles(
                 [r["variants"][name]["latency_ms"] for r in rows]
             ),
@@ -127,6 +129,7 @@ def main():
             "",
             f"Mean nDCG@5 {averages['explicit']['ndcg_at_5']:.3f} with explicit preferences and {averages['reason']['ndcg_at_5']:.3f} with the reason flag.",
             f"Observed p95 {averages['explicit']['latency_ms']['p95']} ms and {averages['reason']['latency_ms']['p95']} ms, respectively.",
+            f"Pooled recall@10 {averages['explicit']['recall_at_10']:.3f} and {averages['reason']['recall_at_10']:.3f}, respectively.",
             "A prior seniority objection can conflict with the next query’s intent. The advanced-task case preserves that regression for review.",
             "Serving default stays keyword and the reason flag stays off. This experiment uses fixture vectors, authored synthetic relevance and no participant judgments.",
         ]

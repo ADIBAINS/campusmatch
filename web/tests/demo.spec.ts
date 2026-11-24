@@ -17,10 +17,13 @@ test("chat, evidence, refresh, comparison and owner decisions", async ({ page })
   await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
   await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
   const pebble = page.getByRole("article", { name: "Backend Engineering Intern" });
+  await expect(pebble.getByText("Unverified", { exact: true })).toBeVisible();
   await pebble.getByRole("button", { name: "View evidence" }).click();
   const evidence = page.getByRole("dialog", { name: "Employer evidence" });
   await expect(evidence.getByText("₹20,000 per month", { exact: false })).toBeVisible();
   await expect(evidence.getByRole("link", { name: "Employer listing" })).toHaveAttribute("href", /example.org/);
+  await evidence.getByText("Listing verification", { exact: true }).click();
+  await expect(evidence.getByText("No conclusive link check in the last seven days.")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
@@ -65,4 +68,38 @@ test("keyword search, filter controls, and mobile widths", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+test("inbox opt-in uses the current session's saved preferences", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Fixture demo")).toBeVisible();
+  const filters = page.getByRole("button", { name: "Filters", exact: true });
+  await expect(filters).toBeEnabled();
+  await filters.click();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved for new conversations.")).toBeVisible();
+  await page.getByRole("link", { name: "Inbox" }).click();
+  await expect(page.getByRole("heading", { name: "Internship inbox" })).toBeVisible();
+  await page.getByRole("button", { name: "Turn on daily digest" }).click();
+  await expect(page.getByRole("button", { name: "Turn off daily digest" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Turn off daily digest" })).toBeVisible();
+});
+
+test("an empty search explains an earlier exclusion and offers a one-click recovery", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
+  await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
+  await say(page, "Remote within India works too. Only show confirmed paid roles.");
+  await say(page, "Only roles that explicitly accept my batch.");
+  await say(page, "Actually, remote only.");
+  await expect(page.getByText("No internships match", { exact: true })).toBeVisible();
+  await page.getByText("Check an earlier result", { exact: true }).click();
+  await page.getByRole("button", { name: "Backend Engineering Intern", exact: true }).click();
+  const evidence = page.getByRole("dialog", { name: "Employer evidence" });
+  await expect(evidence.getByText("No employer-confirmed location matches the search.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Include unspecified graduation rules 1 match" }).click();
+  await expect(page.getByRole("article", { name: "Platform API Intern" })).toBeVisible();
+  await expect(page.getByText("Confirmed paid", { exact: true })).toBeVisible();
 });

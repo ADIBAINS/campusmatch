@@ -25,21 +25,27 @@ class Settings:
     secure_cookie: bool = env("SECURE_COOKIE", "false") == "true"
     data_mode: str = env("DATA_MODE", "fixture")
     agent_mode: str = env("AGENT_MODE", "fixture")
-    api_key: str = env("OPENAI_API_KEY", "")
-    model: str = env("OPENAI_MODEL", "gpt-4.1-mini-2025-04-14")
+    api_key: str = env("PROVIDER_API_KEY", "") or env("OPENAI_API_KEY", "")
+    model: str = env("MODEL_ID", "") or env("OPENAI_MODEL", "gpt-4.1-mini-2025-04-14")
+    spend_ceiling: str = env("SPEND_CEILING_USD", "")
     agent_timeout: float = float(env("AGENT_TIMEOUT", "12"))
     max_output_tokens: int = int(env("AGENT_MAX_OUTPUT_TOKENS", "400"))
     freshness_hours: int = int(env("FRESHNESS_HOURS", "48"))
+    verification_threshold: int = int(env("VERIFICATION_THRESHOLD", "50"))
     source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
     boards: tuple = tuple(
         filter(None, (x.strip() for x in env("GREENHOUSE_BOARDS", "").split(",")))
     )
+    lever_boards: tuple = tuple(
+        filter(None, (x.strip() for x in env("LEVER_BOARDS", "").split(",")))
+    )
     trace: bool = env("DEMO_TRACE", "true") == "true"
-    ranker: str = env("RANKER", "keyword")
+    ranker: str = env("RANKER", "auto")
     embedding_mode: str = env("EMBEDDING_MODE", "off")
     model_cache: str = env("EMBEDDING_CACHE", str(ROOT / ".state/models"))
     fusion_weight: float = float(env("FUSION_WEIGHT", ".85"))
     reason_rerank: bool = env("REASON_RERANK", "false") == "true"
+    search_as_of: datetime | None = None
 
     def __post_init__(self):
         if self.data_mode not in {"fixture", "live"} or self.agent_mode not in {
@@ -56,6 +62,7 @@ class Settings:
         if self.database_url.startswith("sqlite") and self.data_mode == "live":
             raise ValueError("Live mode requires PostgreSQL with pgvector")
         if self.ranker not in {
+            "auto",
             "keyword",
             "vector",
             "hybrid",
@@ -65,6 +72,10 @@ class Settings:
             raise ValueError("Unknown ranker")
         if not 0 <= self.fusion_weight <= 1:
             raise ValueError("FUSION_WEIGHT must be between zero and one")
+        if not 16 <= self.verification_threshold <= 100:
+            raise ValueError("VERIFICATION_THRESHOLD must be between 16 and 100")
 
     def search_time(self):
+        if self.search_as_of is not None:
+            return self.search_as_of
         return FIXTURE_TIME if self.data_mode == "fixture" else datetime.now(UTC)

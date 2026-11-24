@@ -1,3 +1,4 @@
+from dataclasses import replace
 import logging
 from uuid import uuid4
 
@@ -14,9 +15,10 @@ from campusmatch.agent.service import (
     run_tool,
 )
 from campusmatch.db.core import epoch
-from campusmatch.db.schema import conversations, turns
+from campusmatch.db.schema import conversations, profiles, turns
 from campusmatch.ingest.store import digest
 from campusmatch.search.contracts import Criteria, Input
+from campusmatch.search.diagnostics import THIN_RESULTS, search_suggestions
 
 logger = logging.getLogger("campusmatch.turn")
 
@@ -42,14 +44,33 @@ def owned(connection, owner, conversation_id, lock=False):
     return row
 
 
-def submit(engine, settings, agent, owner, conversation_id, request):
-    now = epoch()
-    payload_hash = digest(
-        {
-            "message": request.message,
-            "criteria": request.criteria.model_dump() if request.criteria else None,
-        }
+def start_conversation(connection, owner):
+    identifier = str(uuid4())
+    profile = connection.scalar(
+        select(profiles.c.preferences).where(profiles.c.owner == owner)
     )
+    state = profile or Criteria().model_dump()
+    connection.execute(
+        insert(conversations).values(
+            id=identifier, owner=owner, version=0, state=state, created_at=epoch(),
+        )
+    )
+    return {"id": identifier, "state_version": 0, "filter_chips": state}
+
+
+def submit(
+    engine, settings, agent, owner, conversation_id, request, *,
+    trusted_tool=None, keyword_fallback=False, displayed_limit=None,
+):
+    now = epoch()
+    payload = {
+        "message": request.message,
+        "criteria": request.criteria.model_dump() if request.criteria else None,
+    }
+    if trusted_tool:
+        operation, action = trusted_tool
+        payload["tool"] = [operation, action.model_dump(mode="json")]
+    payload_hash = digest(payload)
     lease = uuid4().hex
     # PostgreSQL row locking serializes the short reservation. The portable demo serializes
     # writes before reading by issuing a guarded no-op update on that conversation.
@@ -114,7 +135,9 @@ def submit(engine, settings, agent, owner, conversation_id, request):
         return run_tool(engine, settings, owner, history, criteria, operation, action)
 
     try:
-        if request.criteria is not None:
+        if trusted_tool:
+            result = execute(*trusted_tool)
+        elif request.criteria is not None:
             result = run_tool(
                 engine,
                 settings,
@@ -125,7 +148,23 @@ def submit(engine, settings, agent, owner, conversation_id, request):
                 SearchAction(),
             )
         else:
-            result = agent.run(request.message, criteria, history, execute)
+            try:
+                result = agent.run(request.message, criteria, history, execute)
+            except ProviderUnavailable:
+                if not keyword_fallback:
+                    raise
+                result = run_tool(
+                    engine, replace(settings, ranker="keyword"), owner, history,
+                    criteria, "search_jobs",
+                    SearchAction(query=None if criteria.query or criteria.role else request.message[:200]),
+                )
+                result.warnings.insert(0, "The assistant is temporarily unavailable. Showing keyword results with your existing filters.")
+        suggestions = []
+        if result.operation == "search_jobs" and len(result.cards) < THIN_RESULTS:
+            with engine.connect() as connection:
+                suggestions = search_suggestions(
+                    connection, settings, owner, result.state, len(result.cards), criteria,
+                )
         with engine.begin() as connection:
             changed = connection.execute(
                 update(conversations)
@@ -141,6 +180,8 @@ def submit(engine, settings, agent, owner, conversation_id, request):
                     409, "Conversation changed. Reload before retrying."
                 )
             recheck_result(connection, settings, owner, result)
+            if displayed_limit is not None and result.operation == "search_jobs":
+                result.cards = result.cards[:displayed_limit]
             trace = {
                 "operation": result.operation,
                 "patch": [{"op": p["op"], "field": p["field"]} for p in result.patch],
@@ -159,6 +200,7 @@ def submit(engine, settings, agent, owner, conversation_id, request):
                 "previous_result_reference": result.reference,
                 "operation": result.operation,
                 "compared_fields": result.compared_fields,
+                "suggestions": suggestions,
             }
             committed = connection.execute(
                 update(turns)

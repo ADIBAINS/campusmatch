@@ -27,6 +27,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24.13.0
@@ -37,12 +39,17 @@ jobs:
           version: 0.11.9
           enable-cache: true
       - run: make setup
+      - run: make lint
       - name: Verify P1 on a fresh PostgreSQL instance
         run: make gate-p1
       - run: make migrate && make seed && make seed
       - run: make test
       - run: make explain OUTPUT=.state/postgres-query-plan.md
-      - run: make eval EVAL_ARGS='--output .state/ci-eval'
+      - name: Evaluate pull request base
+        env:
+          CI_EVAL_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: make eval-baseline
+      - run: make eval-ci
       - run: cd web && npx playwright install --with-deps chromium
       - run: npm --prefix web run build
       - name: Browser replay
@@ -64,6 +71,7 @@ jobs:
             docs/query-plan.md
             .state/postgres-query-plan.md
             .state/ci-eval
+            .state/ci-main
             web/test-results
             /tmp/campusmatch-api.log
             /tmp/campusmatch-web.log

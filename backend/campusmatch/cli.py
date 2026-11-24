@@ -10,10 +10,13 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from campusmatch.db.core import make_engine
 from campusmatch.db.schema import jobs
+from campusmatch.ingest.corpus import corpus_counts, fetch_corpus, import_csv
 from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
+from campusmatch.ingest.link_checks import observe
 from campusmatch.ingest.worker import embed_once, replay, work
 from campusmatch.search.contracts import Criteria
+from campusmatch.search.daily_digest import generate
 from campusmatch.search.encoder import SentenceEncoder, local_encoder
 from campusmatch.search.repository import eligible, keyword_query
 from campusmatch.search.reranker import CrossReranker, MODEL_KEY as CROSS_MODEL
@@ -27,10 +30,11 @@ from campusmatch.settings import (
 )
 
 
-def migrate(engine, target="head"):
+def migrate(engine, target="head", *, version_schema=None):
     config = Config(str(ROOT / "alembic.ini"))
     with engine.begin() as connection:
         config.attributes["connection"] = connection
+        config.attributes["version_schema"] = version_schema
         command.upgrade(config, target)
 
 
@@ -92,6 +96,7 @@ def main():
         sub.add_parser(name)
     run = sub.add_parser("sync")
     run.add_argument("board")
+    run.add_argument("--provider", choices=["greenhouse", "lever"], default="greenhouse")
     run.add_argument("--output", type=Path)
     retry = sub.add_parser("replay")
     retry.add_argument("job")
@@ -101,6 +106,14 @@ def main():
     optional = sub.add_parser("explain")
     optional.add_argument("--output", type=Path, required=True)
     sub.add_parser("embed")
+    sub.add_parser("digest")
+    links = sub.add_parser("verify-links")
+    links.add_argument("--limit", type=int, default=25)
+    corpus = sub.add_parser("corpus")
+    corpus.add_argument("--csv", type=Path)
+    corpus.add_argument("--collection")
+    corpus.add_argument("--fetch", action="store_true")
+    corpus.add_argument("--synthetic-count", type=int)
     args = parser.parse_args()
     settings = Settings()
     configure_logging()
@@ -152,7 +165,7 @@ def main():
             close_fixture_e(engine)
             print("Fixture posting E closed")
         elif args.command == "sync":
-            report = run_sync(engine, settings, args.board)
+            report = run_sync(engine, settings, args.board, provider_name=args.provider)
             output = json.dumps(report, indent=2)
             if args.output:
                 args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -177,7 +190,28 @@ def main():
             print(f"Processed {count} embedding tasks with {DIMENSIONS} dimensions")
         elif args.command == "explain":
             explain(engine, settings, args.output)
-    except (SQLAlchemyError, SourceReadError, SyncBusy, ValueError) as error:
+        elif args.command == "digest":
+            print(f"Created {generate(engine, settings)} daily digests.")
+        elif args.command == "verify-links":
+            print(json.dumps({"posting_provenance": "live", "links": observe(engine, settings, args.limit)}))
+        elif args.command == "corpus":
+            if bool(args.csv) != bool(args.collection):
+                sys.exit("Supply both --csv and --collection.")
+            if args.csv:
+                count = import_csv(engine, args.collection, args.csv)
+                print(f"Imported {count} curated postings from collection {args.collection}.")
+            errors = fetch_corpus(engine, settings) if args.fetch else []
+            if args.synthetic_count is not None:
+                if not 1 <= args.synthetic_count <= 10_000:
+                    sys.exit("--synthetic-count must be between 1 and 10000.")
+                from evals.corpus import add_synthetic
+
+                count = add_synthetic(engine, count=args.synthetic_count)
+                print(f"Upserted {count} synthetic internship postings.")
+            print(json.dumps(corpus_counts(engine), indent=2))
+            if errors:
+                sys.exit("\n".join(errors))
+    except (SQLAlchemyError, SourceReadError, SyncBusy, ValueError, OSError) as error:
         if isinstance(error, SQLAlchemyError):
             sys.exit(
                 "Database command failed. Check database access, pgvector, and migrations."

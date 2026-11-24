@@ -27,7 +27,7 @@ def metadata(engine, settings, mode, model):
             *ROOT.glob("backend/campusmatch/**/*.py"),
             *ROOT.glob("backend/migrations/**/*.py"),
             *ROOT.glob("evals/*.py"),
-            *ROOT.glob("web/app/*"),
+            *(path for path in ROOT.glob("web/app/**/*") if path.is_file()),
             ROOT / "pyproject.toml",
             ROOT / "web/package-lock.json",
         ]
@@ -121,15 +121,15 @@ def render(report):
                 "## Held-out ranking",
                 "",
                 f"Provenance **{report['judgment_mode']}**. Query paraphrases stay in one split.",
-                "Recall@5 uses the judgment pool. Cases without graded relevant jobs are excluded from quality averages.",
+                "Recall@10 uses the judgment pool. Cases without graded relevant jobs are excluded from quality averages. Bootstrap intervals are in the JSON report.",
                 "",
-                "| Ranker | nDCG@5 | Recall@5 | Empty cases | Gains / losses / ties vs keyword | p95 (ms) |",
-                "|---|---:|---:|---:|---:|---:|",
+                "| Ranker | nDCG@5 | Recall@10 | MRR | Empty cases | Gains / losses / ties vs keyword | p95 (ms) |",
+                "|---|---:|---:|---:|---:|---:|---:|",
             ]
         )
         for name, s in ranking["heldout"].items():
             lines.append(
-                f"| {name} | {display(s['ndcg_at_5'])} | {display(s['recall_at_5'])} | {s['expected_empty_pass']}/{s['expected_empty_total']} | {s['gains_vs_keyword']} / {s['regressions_vs_keyword']} / {s['ties_vs_keyword']} | {s['latency_ms']['p95']} |"
+                f"| {name} | {display(s['ndcg_at_5'])} | {display(s['recall_at_10'])} | {display(s['mrr'])} | {s['expected_empty_pass']}/{s['expected_empty_total']} | {s['gains_vs_keyword']} / {s['regressions_vs_keyword']} / {s['ties_vs_keyword']} | {s['latency_ms']['p95']} |"
             )
         lines.extend(
             [
@@ -143,6 +143,7 @@ def render(report):
             lines.append(
                 "Hash vectors exercise ranking mechanics. Real-encoder quality remains unmeasured."
             )
+        lines.extend(report.get("pending", []))
     if efficiency := report.get("efficiency"):
         direct, chat = efficiency["direct"], efficiency["chat"]
         lines.extend(

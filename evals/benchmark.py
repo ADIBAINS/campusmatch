@@ -100,6 +100,7 @@ ORDER BY embedding <=> CAST(:query AS vector) LIMIT 10
 def query_pg(connection, probe, selectivity, configuration):
     method, ef, iterative = configuration
     with connection.begin():
+        connection.execute(text("SET LOCAL jit = off"))
         if method == "hnsw":
             connection.execute(text("SET LOCAL enable_seqscan = off"))
             connection.execute(
@@ -135,6 +136,9 @@ def query_pg(connection, probe, selectivity, configuration):
 
 def pg_scale(engine, corpus, probe, buckets):
     with engine.connect() as connection:
+        # Each timed statement must use the current planner and HNSW settings.
+        # A cached generic plan can survive setting changes between variants.
+        connection.connection.driver_connection.prepare_threshold = None
         with connection.begin():
             pg_insert_corpus(connection, corpus, buckets)
         with connection.begin():
@@ -228,7 +232,7 @@ def write_report(output, report):
         [
             "",
             "Use the exact measurements at the same selectivity as the baseline when approximate search underfills the result set.",
-            "Keep exact search as the serving default until approximate recall and latency are measured on PostgreSQL.",
+            "The serving ranker uses exact vector search. These measurements use synthetic vectors and filter buckets.",
         ]
     )
     (output / f"{name}.md").write_text("\n".join(lines) + "\n")
@@ -240,7 +244,7 @@ def main():
     parser.add_argument("--engine", choices=("pgvector", "numpy"), default="pgvector")
     parser.add_argument("--sizes", type=int, nargs="+", default=[10_000, 100_000])
     parser.add_argument("--queries", type=int, default=20)
-    parser.add_argument("--output", type=Path, default=ROOT / "evals/reports")
+    parser.add_argument("--output", type=Path, default=ROOT / ".state/benchmark")
     args = parser.parse_args()
     if (
         any(not 1000 <= size <= 100_000 for size in args.sizes)

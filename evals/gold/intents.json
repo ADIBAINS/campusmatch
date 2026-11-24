@@ -1,0 +1,415 @@
+[
+  {
+    "id": "ncr-backend-1",
+    "group": "ncr-backend",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "query": "backend"
+    },
+    "split": "development"
+  },
+  {
+    "id": "ncr-confirmed-1",
+    "group": "ncr-confirmed",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "pay_policy": "confirmed_paid",
+      "query": "backend"
+    },
+    "split": "development"
+  },
+  {
+    "id": "frontend-dashboards-1",
+    "group": "frontend-dashboards",
+    "criteria": {
+      "role": "frontend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "pay_policy": "confirmed_paid",
+      "query": "react dashboards"
+    },
+    "split": "development"
+  },
+  {
+    "id": "mobile-android-1",
+    "group": "mobile-android",
+    "criteria": {
+      "role": "mobile",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "kotlin"
+    },
+    "split": "development"
+  },
+  {
+    "id": "cloud-security-1",
+    "group": "cloud-security",
+    "criteria": {
+      "role": "security",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Delhi NCR"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "pay_policy": "confirmed_paid",
+      "query": "cloud configuration"
+    },
+    "split": "development"
+  },
+  {
+    "id": "us-integrations-1",
+    "group": "us-integrations",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "US"
+        }
+      ],
+      "query": "webhooks"
+    },
+    "split": "development"
+  },
+  {
+    "id": "yearly-floor-1",
+    "group": "yearly-floor",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "minimum_pay": {
+        "amount": 200000,
+        "currency": "INR",
+        "period": "year"
+      },
+      "query": "backend"
+    },
+    "split": "development"
+  },
+  {
+    "id": "ml-open-pay-1",
+    "group": "ml-open-pay",
+    "criteria": {
+      "role": "data",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "graduation_year": 2028,
+      "explicit_eligibility": true,
+      "query": "classification models"
+    },
+    "split": "development"
+  },
+  {
+    "id": "unknown-region-empty-1",
+    "group": "unknown-region-empty",
+    "criteria": {
+      "role": "backend",
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Kolkata"
+        }
+      ],
+      "query": "api"
+    },
+    "split": "development"
+  },
+  {
+    "id": "paid-ml-empty-1",
+    "group": "paid-ml-empty",
+    "criteria": {
+      "role": "data",
+      "locations": [
+        {
+          "mode": "remote",
+          "country": "IN"
+        }
+      ],
+      "pay_policy": "confirmed_paid",
+      "query": "machine learning"
+    },
+    "split": "development"
+  },
+  {
+    "id": "test-automation",
+    "group": "test-automation",
+    "split": "development",
+    "criteria": {
+      "query": "automated testing",
+      "preferred_skills": [
+        "python"
+      ]
+    }
+  },
+  {
+    "id": "embedded-firmware",
+    "group": "embedded-firmware",
+    "split": "development",
+    "criteria": {
+      "query": "embedded firmware",
+      "preferred_skills": [
+        "c++"
+      ]
+    }
+  },
+  {
+    "id": "release-engineering",
+    "group": "release-engineering",
+    "split": "development",
+    "criteria": {
+      "query": "continuous integration",
+      "preferred_skills": [
+        "python"
+      ]
+    }
+  },
+  {
+    "id": "database-operations",
+    "group": "database-operations",
+    "split": "development",
+    "criteria": {
+      "query": "database administration",
+      "preferred_skills": [
+        "postgresql"
+      ]
+    }
+  },
+  {
+    "id": "developer-documentation",
+    "group": "developer-documentation",
+    "split": "development",
+    "criteria": {
+      "query": "developer documentation",
+      "preferred_skills": [
+        "javascript"
+      ]
+    }
+  },
+  {
+    "id": "applied-vision",
+    "group": "applied-vision",
+    "split": "development",
+    "criteria": {
+      "query": "computer vision",
+      "preferred_skills": [
+        "python"
+      ]
+    }
+  },
+  {
+    "id": "performance-engineering",
+    "group": "performance-engineering",
+    "split": "development",
+    "criteria": {
+      "query": "performance profiling",
+      "preferred_skills": [
+        "go"
+      ]
+    }
+  },
+  {
+    "id": "browser-compatibility",
+    "group": "browser-compatibility",
+    "split": "development",
+    "criteria": {
+      "query": "cross-browser testing",
+      "preferred_skills": [
+        "typescript"
+      ]
+    }
+  },
+  {
+    "id": "test-data",
+    "group": "test-data",
+    "split": "development",
+    "criteria": {
+      "query": "data quality validation",
+      "preferred_skills": [
+        "sql"
+      ]
+    }
+  },
+  {
+    "id": "service-authorisation",
+    "group": "service-authorisation",
+    "split": "development",
+    "criteria": {
+      "query": "authorization middleware",
+      "preferred_skills": [
+        "java"
+      ]
+    }
+  },
+  {
+    "id": "distributed-services",
+    "group": "distributed-services",
+    "split": "heldout",
+    "criteria": {
+      "query": "distributed systems and microservices",
+      "preferred_skills": [
+        "java",
+        "go"
+      ]
+    }
+  },
+  {
+    "id": "accessible-web",
+    "group": "accessible-web",
+    "split": "heldout",
+    "criteria": {
+      "query": "frontend web accessibility",
+      "preferred_skills": [
+        "react",
+        "typescript"
+      ]
+    }
+  },
+  {
+    "id": "model-evaluation",
+    "group": "model-evaluation",
+    "split": "heldout",
+    "criteria": {
+      "query": "machine learning model evaluation",
+      "preferred_skills": [
+        "python"
+      ]
+    }
+  },
+  {
+    "id": "analytics-pune",
+    "group": "analytics-pune",
+    "split": "heldout",
+    "criteria": {
+      "query": "analytics engineering and data reporting",
+      "preferred_skills": [
+        "sql"
+      ],
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Pune"
+        }
+      ]
+    }
+  },
+  {
+    "id": "backend-bengaluru",
+    "group": "backend-bengaluru",
+    "split": "heldout",
+    "criteria": {
+      "query": "backend engineering and REST APIs",
+      "preferred_skills": [
+        "python",
+        "java"
+      ],
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Bengaluru"
+        }
+      ]
+    }
+  },
+  {
+    "id": "data-platform-bengaluru",
+    "group": "data-platform-bengaluru",
+    "split": "heldout",
+    "criteria": {
+      "query": "data pipelines and analytics",
+      "preferred_skills": [
+        "python",
+        "sql"
+      ],
+      "locations": [
+        {
+          "mode": "office",
+          "city": "Bengaluru"
+        }
+      ]
+    }
+  },
+  {
+    "id": "developer-tooling",
+    "group": "developer-tooling",
+    "split": "heldout",
+    "criteria": {
+      "query": "developer productivity tools and automation",
+      "preferred_skills": [
+        "typescript",
+        "go"
+      ]
+    }
+  },
+  {
+    "id": "observability-platforms",
+    "group": "observability-platforms",
+    "split": "heldout",
+    "criteria": {
+      "query": "observability metrics and monitoring",
+      "preferred_skills": [
+        "go",
+        "python"
+      ]
+    }
+  },
+  {
+    "id": "native-performance",
+    "group": "native-performance",
+    "split": "heldout",
+    "criteria": {
+      "query": "native software memory and performance",
+      "preferred_skills": [
+        "c++"
+      ]
+    }
+  },
+  {
+    "id": "application-security",
+    "group": "application-security",
+    "split": "heldout",
+    "criteria": {
+      "query": "application security and authentication",
+      "preferred_skills": [
+        "java",
+        "python"
+      ]
+    }
+  }
+]

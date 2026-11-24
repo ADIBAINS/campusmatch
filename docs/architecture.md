@@ -9,7 +9,7 @@ flowchart LR
     API -->|"Shared eligibility predicate"| SEARCH["Keyword, exact vector and fusion"]
     SEARCH --> DB
     API -->|"Version check and atomic commit"| DB
-    GH["Allowlisted Greenhouse boards"] --> WORKER["Nightly importer and leased worker"]
+    GH["Allowlisted Greenhouse and Lever boards"] --> WORKER["Nightly importer and leased worker"]
     WORKER -->|"Immutable revisions, evidence and tasks"| DB
     WORKER -->|"Pinned encoder writes current-revision vectors"| DB
     EVAL["Isolated fixture and synthetic evaluation"] --> API
@@ -24,7 +24,9 @@ The conversation grammar uses additive location alternatives for “also” and 
 
 Search applies the same relational conditions before each ranking branch and rechecks status, revision and freshness before rendering. Keyword search uses weighted PostgreSQL full-text ranking and a role taxonomy. Optional exact cosine search uses only current-revision embeddings. It retrieves 50 candidates per branch, uses reciprocal rank fusion with k=60 and breaks ties by stable ID. Source offsets are Unicode character offsets into the canonical text, with an exclusive end.
 
-Greenhouse verifies an entire board snapshot before counting misses. Edits create immutable revisions and enqueue embedding work in the same transaction. The worker commits leases before encoding and checks the lease token and current revision before storing vectors. Fixture and live rows have distinct source identities and data modes.
+Auto ranking selects hybrid when live mode has local embeddings configured. Standalone searches for supported exact skills keep the keyword path. When a search returns fewer than three cards, the server can count a small set of single-filter changes through the shared SQL. The client applies a change by submitting a new versioned turn.
+
+Greenhouse and Lever imports verify an entire board snapshot before counting misses. Curated CSV imports preserve stable collection and posting identities. Edits create immutable revisions and enqueue embedding work in the same transaction. The worker commits leases before encoding and checks the lease token and current revision before storing vectors. Fixture and live rows have distinct source identities and data modes.
 
 ## API requests
 
@@ -51,6 +53,8 @@ curl -s -b campusmatch.cookies -H 'X-CampusMatch: 1' -H 'Content-Type: applicati
 ```
 
 `GET /v1/conversations/{id}` restores the owned state and transcript. `GET /v1/conversations/{id}/traces/{trace_id}` returns redacted tool metadata for the fixture demo. A 409 means the request ID conflicted or the version changed. A 409 with `Retry-After` means the matching ID is still in progress. A 503 marks a dependency failure. A successful empty search returns 200 and an empty card list.
+
+Search and turn responses may include `suggestions` for an explicit filter change and its projected count. A hybrid preview counts eligible postings before ranking. Use `GET /v1/jobs/{job_id}/why-not?conversation_id=...` to inspect which hard constraints an earlier posting fails under the owner's current conversation. A passing eligibility check leaves ranking and result limits as separate factors.
 
 ## Implementation references
 

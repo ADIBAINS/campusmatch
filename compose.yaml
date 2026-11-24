@@ -9,6 +9,7 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres:/var/lib/postgresql/data
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U campusmatch -d campusmatch"]
       interval: 3s
@@ -23,6 +24,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -31,6 +35,16 @@ services:
       timeout: 5s
       retries: 6
       start_period: 12s
+  migrate:
+    image: campusmatch-backend:${CAMPUSMATCH_TAG:-local}
+    pull_policy: never
+    env_file: .env
+    environment:
+      DATABASE_URL: ${CONTAINER_DATABASE_URL:-postgresql+psycopg://campusmatch:campusmatch@db:5432/campusmatch}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "campusmatch.cli", "migrate"]
   worker:
     build: .
     image: campusmatch-backend:${CAMPUSMATCH_TAG:-local}
@@ -40,7 +54,7 @@ services:
     command: ["python", "-m", "campusmatch.cli", "worker"]
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
     restart: on-failure
     stop_grace_period: 20s
   web:
@@ -48,8 +62,14 @@ services:
     image: campusmatch-web:${CAMPUSMATCH_TAG:-local}
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+    restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 8s
+      timeout: 5s
+      retries: 6
 volumes:
   postgres:

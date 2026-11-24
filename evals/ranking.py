@@ -1,6 +1,7 @@
 from collections import defaultdict
 from dataclasses import replace
-from math import log2
+from math import ceil, log2
+from random import Random
 from statistics import mean
 from time import perf_counter
 
@@ -23,8 +24,31 @@ def recall(grades, ranked, k=5):
     return len(relevant.intersection(ranked[:k])) / len(relevant) if relevant else None
 
 
+def reciprocal_rank(grades, ranked):
+    if not any(grade > 0 for grade in grades.values()):
+        return None
+    return next(
+        (1 / rank for rank, key in enumerate(ranked, 1) if grades.get(key, 0) > 0),
+        0.0,
+    )
+
+
+def bootstrap_mean(groups, seed, samples=2_000):
+    """Resample intent groups so paraphrases are not treated as independent."""
+    values = list(groups.values())
+    if not values:
+        return None
+    rng = Random(seed)
+    estimates = sorted(
+        mean(value for group in rng.choices(values, k=len(values)) for value in group)
+        for _ in range(samples)
+    )
+    return [estimates[ceil(samples * fraction) - 1] for fraction in (0.025, 0.975)]
+
+
 def compare(
-    engine, settings, queries, variants, encoder=None, model_key=None, human=None
+    engine, settings, queries, variants, encoder=None, model_key=None, human=None,
+    *, seed=12345, require_complete_pool=False
 ):
     overall = {}
     per_query = defaultdict(dict)
@@ -45,43 +69,61 @@ def compare(
                 )
                 count_ms = (perf_counter() - start) * 1000
                 row_ids = [card["id"] for card in cards]
-                grades = case["grades"] if human is None else human.get(case["id"], {})
                 per_query[case["id"]][variant] = {
                     "ids": row_ids,
-                    "ndcg_at_5": ndcg(grades, row_ids),
-                    "recall_at_5": recall(grades, row_ids),
                     "elapsed_ms": round(count_ms, 3),
                     "fallback": bool(warnings),
                     "expected_empty": case["expect_empty"],
                     "returned_empty": not row_ids,
                     "trace": trace,
                 }
+    for case in queries:
+        outcomes = per_query[case["id"]]
+        grades = case.get("grades", {}) if human is None else human.get(case["id"], {})
+        if require_complete_pool and set(grades) != pooled_ids(outcomes):
+            grades = {}
+        for outcome in outcomes.values():
+            ranked = outcome["ids"]
+            outcome.update(
+                ndcg_at_5=ndcg(grades, ranked),
+                recall_at_5=recall(grades, ranked),
+                recall_at_10=recall(grades, ranked, k=10),
+                mrr=reciprocal_rank(grades, ranked),
+            )
+        baseline = outcomes.get("keyword", {}).get("ndcg_at_5")
+        for outcome in outcomes.values():
+            actual = outcome["ndcg_at_5"]
+            outcome["ndcg_delta_vs_keyword"] = (
+                actual - baseline if baseline is not None and actual is not None else None
+            )
     for variant in variants:
+        heldout = [case for case in queries if case["split"] == "heldout"]
         rows = [
             per_query[case["id"]][variant]
-            for case in queries
-            if case["split"] == "heldout"
+            for case in heldout
         ]
         scored = [row for row in rows if row["ndcg_at_5"] is not None]
-        pairs = (
-            [
-                (
-                    per_query[case["id"]][variant]["ndcg_at_5"],
-                    per_query[case["id"]]["keyword"]["ndcg_at_5"],
-                )
-                for case in queries
-                if case["split"] == "heldout"
-            ]
-            if "keyword" in variants
-            else []
-        )
-        deltas = [a - b for a, b in pairs if a is not None and b is not None]
+        deltas = [
+            row["ndcg_delta_vs_keyword"] for row in rows
+            if row["ndcg_delta_vs_keyword"] is not None
+        ]
+        metrics = {}
+        paired_deltas = defaultdict(list)
+        for case, row in zip(heldout, rows, strict=True):
+            if row["ndcg_delta_vs_keyword"] is not None:
+                paired_deltas[case.get("group", case["id"])].append(row["ndcg_delta_vs_keyword"])
+        for metric in ("ndcg_at_5", "recall_at_5", "recall_at_10", "mrr"):
+            metrics[metric] = mean(row[metric] for row in scored) if scored else None
+            if metric != "recall_at_5":
+                groups = defaultdict(list)
+                for case, row in zip(heldout, rows, strict=True):
+                    if row[metric] is not None:
+                        groups[case.get("group", case["id"])].append(row[metric])
+                metrics[f"{metric}_ci95"] = bootstrap_mean(groups, seed)
         overall[variant] = {
             "heldout_scored": len(scored),
-            "ndcg_at_5": mean(row["ndcg_at_5"] for row in scored) if scored else None,
-            "recall_at_5": mean(row["recall_at_5"] for row in scored)
-            if scored
-            else None,
+            "paired_ndcg_at_5_delta_ci95_vs_keyword": bootstrap_mean(paired_deltas, seed),
+            **metrics,
             "expected_empty_pass": sum(
                 row["expected_empty"] and row["returned_empty"] for row in rows
             ),
@@ -95,11 +137,13 @@ def compare(
     return {"heldout": overall, "per_query": dict(per_query)}
 
 
+def pooled_ids(outcomes):
+    return {job_id for result in outcomes.values() for job_id in result["ids"][:10]}
+
+
 def percentiles(values):
     if not values:
         return {"n": 0, "p50": None, "p95": None}
-    from math import ceil
-
     sorted_values = sorted(values)
     return {
         "n": len(values),
