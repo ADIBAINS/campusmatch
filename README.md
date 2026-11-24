@@ -450,4 +450,5 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 ### Web redesign
 
 - Web redesign Stage 2 (2026-11-25) introduced shared theme tokens and translucent surfaces. `make test` passed 104 PostgreSQL fixture tests and TypeScript checking. `make test-e2e` passed five Chromium tests. Stage 3 covers the search and chat layout.
-- Web redesign Stages 3–5 added the sticky search toolbar, refreshed cards and workspace, short transitions, and fallback safeguards. Test suites, browser stress cases, and device measurements were deferred at the user's request.
+- Web redesign Stages 3–5 added the sticky search toolbar, refreshed cards and workspace, short transitions, and fallback safeguards. Browser stress cases and device measurements were deferred at the user's request.
+- Web redesign verification (2026-11-25): `make test-fixture` passed 104 backend tests and TypeScript checking, and `make lint`, `npm --prefix web run check`, and `npm --prefix web run build` passed. `npm --prefix web run test:e2e` passed all five Chromium tests with the installed Chromium executable against a disposable SQLite fixture database. PostgreSQL-backed `make test`, browser stress cases, and device measurements were not rerun.
