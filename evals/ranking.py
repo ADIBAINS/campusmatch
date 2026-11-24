@@ -108,6 +108,10 @@ def compare(
             if row["ndcg_delta_vs_keyword"] is not None
         ]
         metrics = {}
+        paired_deltas = defaultdict(list)
+        for case, row in zip(heldout, rows, strict=True):
+            if row["ndcg_delta_vs_keyword"] is not None:
+                paired_deltas[case.get("group", case["id"])].append(row["ndcg_delta_vs_keyword"])
         for metric in ("ndcg_at_5", "recall_at_5", "recall_at_10", "mrr"):
             metrics[metric] = mean(row[metric] for row in scored) if scored else None
             if metric != "recall_at_5":
@@ -118,6 +122,7 @@ def compare(
                 metrics[f"{metric}_ci95"] = bootstrap_mean(groups, seed)
         overall[variant] = {
             "heldout_scored": len(scored),
+            "paired_ndcg_at_5_delta_ci95_vs_keyword": bootstrap_mean(paired_deltas, seed),
             **metrics,
             "expected_empty_pass": sum(
                 row["expected_empty"] and row["returned_empty"] for row in rows

@@ -40,7 +40,7 @@ class Settings:
         filter(None, (x.strip() for x in env("LEVER_BOARDS", "").split(",")))
     )
     trace: bool = env("DEMO_TRACE", "true") == "true"
-    ranker: str = env("RANKER", "keyword")
+    ranker: str = env("RANKER", "auto")
     embedding_mode: str = env("EMBEDDING_MODE", "off")
     model_cache: str = env("EMBEDDING_CACHE", str(ROOT / ".state/models"))
     fusion_weight: float = float(env("FUSION_WEIGHT", ".85"))
@@ -62,6 +62,7 @@ class Settings:
         if self.database_url.startswith("sqlite") and self.data_mode == "live":
             raise ValueError("Live mode requires PostgreSQL with pgvector")
         if self.ranker not in {
+            "auto",
             "keyword",
             "vector",
             "hybrid",

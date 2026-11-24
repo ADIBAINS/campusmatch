@@ -5,6 +5,7 @@ from sqlalchemy import Float, and_, bindparam, cast, select
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import Vector, embeddings, feedback, skills
 from campusmatch.ingest.store import MODEL_KEY
+from campusmatch.search.contracts import SKILL_ALIASES, SKILL_TOKENS
 from campusmatch.search.encoder import checked, cosine_distance, make_query_vector
 from campusmatch.search.repository import card, eligible, j, keyword_query, r
 from campusmatch.search.reranker import local_reranker, rerank_candidates
@@ -15,6 +16,20 @@ REASON_BONUS = 0.08
 MMR_DEPTH = 5
 MMR_RELEVANCE = 0.7
 WORDS = re.compile(r"\b\w{3,}\b")
+EXACT_SKILLS = set(SKILL_TOKENS) | SKILL_ALIASES.keys() | {
+    "go", "sql", "postgresql", "python", "java", "typescript", "javascript",
+}
+
+
+def serving_ranker(settings, criteria):
+    if settings.ranker != "auto":
+        return settings.ranker
+    if (
+        settings.data_mode == "live" and settings.embedding_mode == "local"
+        and criteria.query.casefold() not in EXACT_SKILLS
+    ):
+        return "hybrid"
+    return "keyword"
 
 
 def diversify(order, rows, scores):
@@ -123,7 +138,7 @@ def rank(
     connection, settings, owner, criteria, query_vector=None, *, model_key=MODEL_KEY
 ):
     base = eligible(settings, owner, criteria)
-    variant = settings.ranker
+    variant = serving_ranker(settings, criteria)
     warnings = []
     if variant != "keyword" and criteria.query:
         if query_vector is None:
