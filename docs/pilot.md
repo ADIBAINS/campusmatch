@@ -1,32 +1,39 @@
-# Five-student pilot and human annotation
+# CampusMatch student pilot
 
-## Student task script
+## Recruit and run the sessions
 
-Recruit five MSIT engineering students. Invite each person to use their own role, geography and graduation preferences. Ask them to narrate decisions without recording names, contact details or search transcripts. Assign IDs MSIT-01 through MSIT-05. Record the dataset mode and date so live coverage is interpreted separately from the fixture exercise.
+Invite at least five engineering students from your own campus. You can copy this draft and send it yourself:
 
-1. Start the timer when the student sees the search screen. Ask them to find one internship worth opening. Stop the first timer when they identify one and say why it is useful. Mark “no useful result” if they cannot find one in five minutes.
-2. Ask them to change one preference without starting a new conversation. Record whether the earlier requirements were preserved correctly.
-3. Ask them to inspect employer evidence for location, compensation or eligibility and point to a phrase that supports their decision.
-4. Ask them to explain why one listing was rejected or excluded. Record what fact or filter drove the decision.
+> I’m testing CampusMatch, an internship search tool I built. Would you try four short tasks for about 10 minutes and tell me what was confusing? I’ll record task outcomes and timing using an anonymous ID. You can stop at any time.
 
-| Participant ID | Dataset mode | First useful result (seconds) | Found one | Refined search | Checked evidence | Explained rejection | Failure category | Notes |
-|---|---|---:|---|---|---|---|---|---|
-| MSIT-01 | | | | | | | | |
-| MSIT-02 | | | | | | | | |
-| MSIT-03 | | | | | | | | |
-| MSIT-04 | | | | | | | | |
-| MSIT-05 | | | | | | | | |
+Share the [student task sheet](pilot/student-tasks.md) and a working CampusMatch URL. For a local session, students can use the demo on the moderator’s machine. Ask them to think aloud. Use the same data and agent mode for the cohort where practical. A fixture pilot measures interaction with example listings. A live pilot can also expose real corpus coverage gaps.
 
-Classify a failure as **source coverage** when suitable jobs or facts do not exist in the indexed postings, **retrieval** when eligible jobs exist but are not shown, **conversation state** when preferences or references are handled incorrectly, or **evidence** when the displayed fact is unsupported or misleading. Report each task’s completion count and median time to first useful result among successful participants. Keep full-session notes private and use aggregates for the portfolio.
+1. Open a fresh session. Record the date, data mode, agent mode and an anonymous ID such as `MSIT-01`.
+2. Start timing once the search screen is usable. Stop when the student identifies an internship they would open and explains why. End this task after five minutes. Leave the time blank if they found nothing useful.
+3. For refinement, confirm the intended change took effect and earlier requirements were preserved. For evidence, ask them to point to a specific employer phrase. For rejection, ask them to explain which preference or fact rules out an example.
+4. Mark each task `yes` or `no`. For a failed task, record the observed cause. When the cause is unclear, enter `undetermined`. Keep names, contact details and raw transcripts out of the CSV.
+
+## Record and summarize
+
+Copy the [blank observation CSV](pilot/observations.csv) into the ignored `.state` directory and fill one row per student. Use a date in `YYYY-MM-DD` format. Set `data_mode` to `fixture` or `live`. Set `agent_mode` to `fixture` for the scripted demo or `openai` for native tool calls.
+
+- `source_coverage` applies when suitable roles or facts are missing from the indexed employer data.
+- `retrieval` applies when an eligible indexed result fails to surface.
+- `conversation_state` applies when a preference or prior-result reference is handled incorrectly.
+- `bad_evidence` applies when a displayed fact has missing or contradictory employer support.
+- `undetermined` records a failed task whose cause could not be established.
+
+```bash
+mkdir -p .state/pilot
+cp docs/pilot/observations.csv .state/pilot/observations.csv
+# Fill in the copy after the sessions.
+make pilot-report PILOT_OBSERVATIONS=.state/pilot/observations.csv
+```
+
+The aggregate report is saved to `.state/p6-gate/pilot.json`. It separates data and agent modes and includes each task’s completion count, the share completing all four, median time among students who found a useful result, and failure counts. Publish aggregates after collecting at least five real observations.
 
 ## Relevance and grounding review
 
-- Give reviewers [the blinded relevance sheet](../evals/reports/review/review-relevance.csv), with candidate order shuffled independently of rank. Mark **0** irrelevant, **1** plausible or **2** strong using the query, filters and employer text. Leave uncertain rows blank and record the reason.
-- Give a second reviewer [the 30-row sample](../evals/reports/review/review-relevance-second.csv) without the first person’s grades. Include disagreements and overlap when reporting results.
-- In [the grounding sheet](../evals/reports/review/review-grounding.csv), check the fact shown against the canonical source and exact quotes. Enter **supported**, **unsupported** or **contradicted** in the decision column. Automated offset validation is tracked separately.
+The live held-out ranking used 120 human grades. [Gold set and development annotation instructions](../evals/gold/README.md)
 
-```bash
-make eval EVAL_ARGS='--encoder local --judgments judgments.csv --second-reviewer second.csv --grounding-judgments grounding.csv --output .state/human-review'
-```
-
-The review pool covers the top ten returned by each available ranker and authored synthetic positives. Candidate recall is relative to the judged items. Report remaining blanks and give reviewers real-encoder pool rows that were absent from the initial fixture-vector pool before drawing held-out conclusions. The supplied sheets have no participant judgments.
+Human grounding review compares a displayed fact with the canonical employer quote. Enter `supported`, `unsupported` or `contradicted` in the grounding export. Keep these judgments separate from the automated span checks and publish them with their provenance. [Grounding template](../evals/reports/review/review-grounding.csv)
