@@ -45,4 +45,18 @@ Interview questions
 2. Why must feedback exclusions include the owner key?
 3. How could a high cosine score expose a stale revision if the vector branch ignored the shared predicate?
 
-Read `backend/campusmatch/search/repository.py` and `backend/tests/test_p1.py`. Human review pending. The PostgreSQL query-plan review awaits a real gate run.
+Read `backend/campusmatch/search/repository.py` and `backend/tests/test_p1.py`. Human review pending.
+
+### PostgreSQL query plan | P1 | tested commit `294d8e2`
+
+The [saved plan](query-plan.md) records `EXPLAIN (ANALYZE, BUFFERS)` for a backend internship search with Delhi NCR office or India-compatible remote locations, confirmed pay and a 2028 graduation year. It includes the request criteria and the fixture corpus size so the result can be reproduced.
+
+For a one-minute walkthrough, find the location lookup and follow it to the location filter. Point out estimated versus actual rows, then find planning time, execution time and shared buffer hits. Explain how the nine-row fixture helps check the query and why it takes a larger corpus to assess performance.
+
+Interview questions
+
+1. Which part of the plan applies the office and remote alternatives?
+2. What do the shared buffer hits record?
+3. How would you test whether the planner chooses a different access path on a larger corpus?
+
+Human review pending.

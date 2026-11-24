@@ -70,9 +70,11 @@ The sync command writes an aggregate board coverage report to `.state`. Recorded
 
 ## Progress
 
-- Last passing v2 gate: none. Current phase: P1. The A–I fixtures, typed-search oracle, single-filter ablations, health routes and PostgreSQL gate runner are implemented.
+- Last passing v2 gate: P1 (2026-11-24, tested commit `294d8e2`). Current phase: P1, awaiting approval to start P2.
 - Offline SQLite (2026-11-24): with a new temporary fixture database, `make migrate && make seed && make seed` exited 0 and both seeds printed `Fixture postings 9`. `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make test-fixture` passed 58 tests and TypeScript. An initial worker regression exposed an old observation being used as the enqueue time; the fixture loader now queues work at seed time.
 - `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make eval EVAL_ARGS='--database sqlite --output /tmp/cm-p1-20261124-eval'` exited 0 with zero failures (scripted fixture agent, fixture vectors, synthetic ranking judgments).
-- `UV_OFFLINE=1 UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p1` exited 2 before starting PostgreSQL. The Docker daemon lacks `pgvector/pgvector:0.8.1-pg16-bookworm`. No PostgreSQL plan has been recorded. Browser and live checks were not run for P1.
-- Needs human: provide the pinned image locally or authorize a registry download. Git history is also unavailable (`git status` and `git log --oneline -30` reported no repository).
-- Next task: run `make gate-p1` with Docker running, the pinned image cached and Python dependencies installed via `make setup`. The gate uses a disposable database on its own loopback port, compares both seeds, runs the P1 integration tests and saves the measured plan to `docs/query-plan.md`.
+- `CAMPUSMATCH_REGISTRY_SPENDING_CEILING_USD=0 docker pull pgvector/pgvector:0.8.1-pg16-bookworm` exited 0 after the public image download was approved.
+- `UV_CACHE_DIR=/tmp/campusmatch-uv make gate-p1` exited 0. PostgreSQL migrated successfully, both fixture seeds produced 9 postings with identical table counts, and 20 tests passed. The measured PostgreSQL [query plan](docs/query-plan.md) is saved.
+- Outstanding checks: 20 chat behavior cases are pending for P3. Hosted CI, browser and live checks were not run in this session. The imported implementation already includes tables and routes assigned to later phases in the spec.
+- Needs human: review the P1 schema, eligibility SQL and query plan, then approve starting P2.
+- Next task: reconcile the existing retrieval code with the P2 brief once approved.
