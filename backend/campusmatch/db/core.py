@@ -15,6 +15,9 @@ def utc(value):
 
 def make_engine(url):
     parsed = make_url(url)
+    # Managed Postgres providers supply a standard URL. Use the installed psycopg driver.
+    if parsed.drivername in {"postgresql", "postgres"}:
+        parsed = parsed.set(drivername="postgresql+psycopg")
     if parsed.get_backend_name() == "sqlite":
         if parsed.database and parsed.database != ":memory:":
             Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
@@ -28,4 +31,4 @@ def make_engine(url):
             connection.execute("PRAGMA journal_mode=WAL")
 
         return engine
-    return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
+    return create_engine(parsed, pool_pre_ping=True, connect_args={"connect_timeout": 5})

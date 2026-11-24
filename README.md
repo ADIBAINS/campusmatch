@@ -56,6 +56,7 @@ Use `make test-fixture`, `make eval EVAL_ARGS='--database sqlite'` and `make dem
 | Three-minute interview walkthrough | [Demo script](docs/DEMO.md) |
 | Architecture, filter rules and API requests | [Architecture and API](docs/architecture.md) |
 | One-host deployment, restore and rollback | [Runbook](docs/RUNBOOK.md) |
+| Hosted fixture demo on free plans | [Northflank and Vercel deployment](docs/DEPLOY_FREE.md) |
 | Recorded environment and pending checks | [Verification record](docs/verification.md) |
 | Human annotation and five-student pilot | [Pilot guide](docs/pilot.md) · [Student tasks](docs/pilot/student-tasks.md) · [Observation template](docs/pilot/observations.csv) |
 | Scale and reranking experiments | [Experiment record](docs/experiments.md) · [PostgreSQL benchmark](evals/reports/p5/scale-pgvector.md) |
@@ -190,6 +191,8 @@ Run `make bot-sim` after `make setup` to try the private-chat flow with fixture 
 
 ## Progress
 
+- Free hosting rehearsal (2026-11-24): `make migrate` and `make seed` worked with a standard `postgresql://` connection URL. `npm --prefix web run build` and `make test-e2e` passed all four Chromium tests through the Next.js proxy to a separate FastAPI process. The run used the fixture corpus and scripted agent. [Rehearsal log](.state/free-hosting-check.log)
+- PENDING: Northflank Sandbox and Vercel Hobby authorization. Next task is to provision the private PostgreSQL add-on and the two Sandbox services, then deploy the Vercel site. [Free hosting setup](docs/DEPLOY_FREE.md)
 - Telegram gate (2026-11-24): `UV_CACHE_DIR=/tmp/campusmatch-uv CAMPUSMATCH_CHROMIUM=/home/bains/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell make gate-telegram` exited 0. It passed 101 PostgreSQL tests, including 13 Telegram tests, and four Chromium tests. The fixture evaluation and demo had zero failures. [Full Telegram gate log](.state/gate-telegram.log)
 - `UV_CACHE_DIR=/tmp/campusmatch-uv UV_OFFLINE=1 uv run --frozen pytest backend/tests/test_telegram.py -q` passed 13 SQLite tests. `make bot-sim` completed the fixture consent and first search over stdin and stdout. PENDING: telegram token. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_TEST_CHAT_ID` for the optional delivery smoke. [Telegram setup](docs/telegram.md)
 - Last passing gate: P6 automated acceptance (2026-11-24, repository cleanup). Current phase: P6, with the student pilot pending.
