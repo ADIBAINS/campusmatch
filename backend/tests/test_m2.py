@@ -317,3 +317,30 @@ def test_csrf_and_bounded_session(seeded, settings):
         with seeded.begin() as connection:
             connection.execute(update(sessions).values(expires_at=0))
         assert client.get(f"/v1/conversations/{cid}").status_code == 401
+
+
+def test_write_origins_accept_explicit_aliases_and_reject_cross_site(seeded, settings):
+    primary = "https://campusmatch.example.org"
+    alias = "https://careers.example.org"
+    config = replace(settings, origin=primary, origin_aliases=(alias,))
+    with browser(create_app(config, seeded)) as client:
+        for origin in (primary, alias):
+            response = client.post(
+                "/v1/sessions", headers={"origin": origin, "sec-fetch-site": "same-origin"},
+            )
+            assert response.status_code == 201
+            response = client.post(
+                "/v1/conversations", headers={"origin": origin, "sec-fetch-site": "same-origin"},
+            )
+            assert response.status_code == 201
+        for origin in (f"{alias}.evil.example", f"{alias}/", "null"):
+            assert client.post("/v1/sessions", headers={"origin": origin}).status_code == 403
+        assert client.post(
+            "/v1/sessions", headers={"origin": alias, "sec-fetch-site": "cross-site"},
+        ).status_code == 403
+
+
+@pytest.mark.parametrize("alias", ["null", "https://*.example.org", "https://site.example.org/path"])
+def test_invalid_write_origin_alias_fails_configuration(settings, alias):
+    with pytest.raises(ValueError, match="PUBLIC_ORIGIN_ALIASES"):
+        replace(settings, origin_aliases=(alias,))

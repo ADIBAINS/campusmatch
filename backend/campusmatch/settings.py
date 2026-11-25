@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -22,6 +23,9 @@ class Settings:
     database_url: str = env("DATABASE_URL", f"sqlite:///{ROOT / '.state/fixture.db'}")
     secret: str = env("SESSION_SECRET", "local-development-campusmatch-change-me")
     origin: str = env("PUBLIC_ORIGIN", "http://localhost:3000")
+    origin_aliases: tuple[str, ...] = tuple(
+        alias.strip() for alias in env("PUBLIC_ORIGIN_ALIASES", "").split(",") if alias.strip()
+    )
     secure_cookie: bool = env("SECURE_COOKIE", "false") == "true"
     data_mode: str = env("DATA_MODE", "fixture")
     agent_mode: str = env("AGENT_MODE", "fixture")
@@ -48,6 +52,17 @@ class Settings:
     search_as_of: datetime | None = None
 
     def __post_init__(self):
+        for origin in self.origin_aliases:
+            url = urlsplit(origin)
+            if (
+                url.scheme not in {"http", "https"}
+                or (self.secure_cookie and url.scheme != "https")
+                or not url.hostname
+                or url.username is not None
+                or origin != f"{url.scheme}://{url.netloc}"
+                or any(char.isspace() or char in "*\\@" for char in origin)
+            ):
+                raise ValueError("PUBLIC_ORIGIN_ALIASES entries must be exact web origins")
         if self.data_mode not in {"fixture", "live"} or self.agent_mode not in {
             "fixture",
             "openai",

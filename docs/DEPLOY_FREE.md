@@ -11,7 +11,7 @@ Set the source branch to `main` for both services. Use the Dockerfile and build 
 - **API** uses the Dockerfile’s default command. Expose port `8000` over public HTTPS and set its readiness check to `/v1/health/ready`.
 - **Telegram worker** uses `python -m campusmatch.cli worker` as its command override. It needs outbound access to Telegram and an internal database connection. Leave its ports unpublished.
 
-Use the same source revision and the smallest deployment sizes supported by Sandbox. Configure `DATA_MODE=live`, `AGENT_MODE=fixture`, `EMBEDDING_MODE=off`, `RANKER=keyword`, `SECURE_COOKIE=true`, and `DEMO_TRACE=false` at runtime. Set `PUBLIC_ORIGIN` to the Vercel production origin, with no trailing slash. Create a random `SESSION_SECRET` of at least 32 characters. Keep credentials in the service’s secret settings.
+Use the same source revision and the smallest deployment sizes supported by Sandbox. Configure `DATA_MODE=live`, `AGENT_MODE=fixture`, `EMBEDDING_MODE=off`, `RANKER=keyword`, `SECURE_COOKIE=true`, and `DEMO_TRACE=false` at runtime. Set `PUBLIC_ORIGIN` to the Vercel production origin, with no trailing slash. Add any production custom domain to `PUBLIC_ORIGIN_ALIASES`, for example `https://campusmatch.adibains.me`. Separate multiple exact HTTPS origins with commas. Browser session cookies are scoped to the domain that issued them. Create a random `SESSION_SECRET` of at least 32 characters. Keep credentials in the service’s secret settings.
 
 Before opening the site, run the following in a one-off job that uses the backend image and shared database settings.
 
