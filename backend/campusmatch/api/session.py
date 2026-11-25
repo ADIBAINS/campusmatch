@@ -22,7 +22,8 @@ def signature(settings, value):
 
 def protect(settings, request):
     origin = request.headers.get("origin")
-    if (origin and origin != settings.origin) or request.headers.get(
+    allowed = (settings.origin, *settings.origin_aliases)
+    if (origin and origin not in allowed) or request.headers.get(
         "sec-fetch-site"
     ) == "cross-site":
         raise HTTPException(403, "Cross-site write blocked")

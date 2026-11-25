@@ -82,7 +82,8 @@ Copy [.env.example](.env.example) through `make setup`. Backend processes load `
 | `DATABASE_URL` | Database used by host commands and the standalone API. | PostgreSQL or live mode | `.env.example` uses local PostgreSQL on port 5432. Without an env file the API defaults to SQLite. |
 | `CONTAINER_DATABASE_URL` | Database URL injected into Compose services. | Custom Compose database | Defaults to the `db` service on port 5432. |
 | `POSTGRES_PASSWORD` | Database password for Compose. Update both connection URLs when changing it. | Hosted Compose | `campusmatch` for local Compose |
-| `PUBLIC_ORIGIN` | Browser origin allowed to make writes. | Hosted or custom origin | `http://localhost:3000` |
+| `PUBLIC_ORIGIN` | Primary browser origin allowed to make writes. | Hosted or custom origin | `http://localhost:3000` |
+| `PUBLIC_ORIGIN_ALIASES` | Comma-separated additional browser origins allowed to make writes. Use exact URLs without paths or trailing slashes. | Optional | Empty |
 | `SESSION_SECRET` | Signs browser session cookies. | Unique secret of at least 32 characters for HTTPS | Local fixture default in `.env.example` |
 | `SECURE_COOKIE` | Add the Secure attribute to session cookies. | `true` for HTTPS | `false` locally |
 | `DATA_MODE` | Select the `fixture` or `live` corpus. | No | `fixture` |
@@ -404,7 +405,7 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 | Readiness returns 503 | Check the database URL, connection, and pgvector. Run `make migrate` against the API's configured database. In Compose check `docker compose logs migrate`. |
 | Port 3000, 8000, or 5432 is busy | Stop the process using the port or stop the other local CampusMatch stack. Both quickstarts use ports 3000 and 8000. |
 | Search is empty after setup | Confirm `DATA_MODE=fixture`, run `make seed` for the database used by the API, and try the Delhi NCR example. The hosted dataset is fictional. |
-| A write returns 403 | Set `PUBLIC_ORIGIN` to the exact browser origin and access the API through `/v1` on the web origin. For curl without `Origin`, send `X-CampusMatch: 1`. |
+| A write returns 403 | Set the exact browser origin in `PUBLIC_ORIGIN` or `PUBLIC_ORIGIN_ALIASES` and access the API through `/v1` on the web origin. For curl without `Origin`, send `X-CampusMatch: 1`. |
 | A turn returns 409 | Read the current conversation version. Retry an interrupted identical submission with the same request ID. Use a new request ID for a changed payload and honor any `Retry-After` header. |
 | Semantic search falls back to keywords | Check `EMBEDDING_MODE`, the local model cache, and pending embedding tasks. Prepare the encoder before running `make embed`. |
 | Telegram stays silent | Confirm the API and worker share PostgreSQL and the webhook secret, check worker health and the allowlist, then open the bot's private chat, send `/start`, and tap Accept. See [Telegram troubleshooting and modes](docs/telegram.md). |
