@@ -82,6 +82,42 @@
       ],
       "takedown_contact": "support@merklescience.com",
       "status": "approved"
+    },
+    {
+      "employer_id": "drivetrain",
+      "employer_name": "Drivetrain",
+      "provider": "lever",
+      "board_id": "drivetrain",
+      "official_career_url": "https://jobs.lever.co/drivetrain",
+      "india_relevance": "Employer board lists engineering internships advertised as remote in India.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "careers@drivetrain.ai",
+      "status": "approved"
+    },
+    {
+      "employer_id": "fampay",
+      "employer_name": "Fam",
+      "provider": "lever",
+      "board_id": "fampay",
+      "official_career_url": "https://www.famapp.in/careers/",
+      "india_relevance": "Employer board lists a Bengaluru security engineering internship.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "https://www.famapp.in/about/",
+      "status": "approved"
     }
   ]
 }
