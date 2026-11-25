@@ -189,7 +189,7 @@ export default function Home() {
 
   return <>
     <header className="topbar"><div className="top-inner">
-      <div className="brand"><span className="brand-icon"><Compass size={23}/></span>Campus<span>Match</span></div>
+      <a className="brand account-brand" href="/"><span className="brand-icon"><Compass size={23}/></span>Campus<span>Match</span></a>
       <div className="top-right">
         {mode && <span className="mode"><i/>{mode.data_mode === "fixture" ? "Fixture demo" : "Live listings"}</span>}
         <a className="top-action" href="/inbox/">Inbox</a>
