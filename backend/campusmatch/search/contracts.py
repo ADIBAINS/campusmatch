@@ -12,6 +12,10 @@ NCR = (
     "Ghaziabad",
     "Faridabad",
 )
+INDIA_CITIES = (
+    *NCR, "Bengaluru", "Hyderabad", "Pune", "Mumbai", "Chennai", "Kolkata",
+    "Ahmedabad", "Chandigarh", "Jaipur", "Kochi", "Indore", "Coimbatore",
+)
 CITY_ALIASES = {
     "gurgaon": "Gurugram",
     "delhi ncr": "Delhi NCR",
@@ -109,6 +113,8 @@ class Criteria(Input):
         ]
         | None
     ) = None
+    career_stage: Literal["internship", "graduate", "junior", "all"] = "internship"
+    placement: Literal["accessible", "india_onsite", "india_remote", "worldwide", "relocation"] | None = None
     graduation_year: int | None = Field(default=None, ge=2000, le=2100)
     locations: list[Location] = Field(default_factory=list, max_length=20)
     pay_policy: Literal["any", "confirmed_paid", "min_amount", "unpaid"] = "any"
@@ -116,6 +122,15 @@ class Criteria(Input):
     explicit_eligibility: bool = False
     required_skills: list[str] = Field(default_factory=list, max_length=20)
     preferred_skills: list[str] = Field(default_factory=list, max_length=20)
+
+    def request_identity(self):
+        fields = self.model_dump()
+        # Keep the identity of existing typed turns and cursors when the filters are at their defaults.
+        if self.career_stage == "internship":
+            del fields["career_stage"]
+        if self.placement is None:
+            del fields["placement"]
+        return fields
 
     @field_validator("required_skills", "preferred_skills")
     @classmethod

@@ -158,3 +158,15 @@ For a one-minute explanation, trace a saved job from the guest web session throu
 1. Why are browser credentials separate from the data owner?
 2. How do expiry, chat confirmation, and the transaction protect the link?
 3. Which job decision wins if the channels disagree when linking, and what happens after disconnecting?
+
+## Early-career search and work location
+
+Typed search adds two independent filters. Career stage selects internships, graduates, or roles with an early-career title or a stated minimum of at most three years. Work opportunity selects India office, India remote, worldwide remote, or international office roles with affirmative visa or relocation language. The default typed API keeps its internship behavior. The live web browse explicitly requests all early-career technical roles and leaves graduation year blank.
+
+The importer stores exact evidence spans from each revision. The shared eligibility query matches those spans and normalized places before ranking. A structured remote region takes priority over remote language in the description. Some roles need human review because their employer uses a format the extractor does not recognize. The Japan programme links point to their operators and are separate from the listing corpus.
+
+In one minute, explain how the importer derives each fact, how the revision binds the result to the evidence, and how the two filters narrow an already fresh, owner-visible corpus.
+
+- How does selecting a graduation year differ from selecting a career stage?
+- Why can a US-remote posting mention worldwide remote work without matching the worldwide filter?
+- Why does an employer's general relocation policy need further verification before it becomes evidence for a particular listing?

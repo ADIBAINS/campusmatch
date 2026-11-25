@@ -1,0 +1,66 @@
+from sqlalchemy import insert
+
+from campusmatch.api.main import create_app
+from campusmatch.db.core import epoch
+from campusmatch.db.schema import sources
+from campusmatch.ingest.greenhouse import normalize_job
+from campusmatch.ingest.lever import normalize_lever
+from campusmatch.ingest.store import upsert_job
+from test_m2 import browser
+
+
+def test_early_career_uses_verified_placement_and_preserves_batch_rules(database, settings):
+    examples = [
+        ("a", "Software Engineer Intern", "Bengaluru, India", "Open to the class of 2028."),
+        ("b", "Software Engineer Intern", "Pune", "Final year (graduating 2027)."),
+        ("c", "New Graduate Software Engineer", "Remote worldwide", "Join our engineering team."),
+        ("d", "Software Development Engineer", "Pune", "1–3 years of professional software development experience."),
+        ("e", "Software Engineer", "Tokyo, Japan", "We provide visa sponsorship. 2 years of experience."),
+        ("f", "Junior Software Engineer", "Tokyo, Japan", "No visa sponsorship available."),
+        ("g", "Software Engineer Intern", "Remote: US", "Join our worldwide remote team."),
+        ("h", "Junior Software Engineer", "Bengaluru", "4+ years of software engineering experience."),
+        ("i", "Junior Software Engineer", "Delhi", "Join our engineering team."),
+        ("j", "Software Engineer", "Remote: India", "3 years of experience."),
+        ("k", "Marketing Intern", "Pune", "Join our team."),
+        ("m", "Software Engineer Intern", "Remote: Europe", "Join our worldwide remote team."),
+        ("l", "Software Engineer", "Remote", "2 or more years of experience."),
+    ]
+    now = epoch(settings.search_time())
+    with database.begin() as connection:
+        connection.execute(insert(sources).values(
+            id="employer", board="employer", provider="greenhouse", mode="fixture",
+            enabled=True, created_at=now, last_complete_at=now,
+        ))
+        for key, title, location, body in examples:
+            item = normalize_job("employer", {
+                "id": key, "title": title, "location": {"name": location}, "content": body,
+                "absolute_url": f"https://careers.example.org/{key}",
+            })
+            upsert_job(connection, "employer", item, now, enqueue=False)
+
+    with browser(create_app(settings, database)) as client:
+        def search(placement, career_stage="all", **filters):
+            result = client.post("/v1/search", json={"criteria": {
+                "placement": placement, "career_stage": career_stage, **filters,
+            }})
+            assert result.status_code == 200, result.text
+            return {item["id"].rsplit(":", 1)[-1]: item for item in result.json()["cards"]}
+
+        all_roles = search("accessible")
+        assert set(all_roles) == {"a", "b", "c", "d", "e", "i", "j"}
+        assert set(search("india_onsite", "internship", graduation_year=2028)) == {"a"}
+        assert set(search("worldwide", "graduate")) == {"c"}
+        assert set(search("india_remote", "junior")) == {"j"}
+        assert set(search("relocation", "junior")) == {"e"}
+        assert all_roles["e"]["locations"] == [{"mode": "office", "place": "Tokyo"}]
+        assert {item["field"]: item["quote"] for item in all_roles["e"]["evidence"]}["relocation"] == "We provide visa sponsorship"
+        assert all_roles["d"]["career_stage"] == "junior"
+
+
+def test_lever_remote_combines_country_and_workplace_type():
+    posting = {
+        "id": "posting", "text": "Software Engineering Intern", "workplaceType": "remote",
+        "hostedUrl": "https://jobs.lever.co/example/posting",
+    }
+    assert normalize_lever("example", posting | {"categories": {"location": "India"}})["locations"] == [("remote", "IN")]
+    assert normalize_lever("example", posting | {"categories": {"location": "Bengaluru"}})["locations"] == []

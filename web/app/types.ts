@@ -1,6 +1,16 @@
 export type Place = { mode: "office"; city: string } | { mode: "remote"; country: string };
 export type MinimumPay = { amount: number; currency: "INR" | "USD" | "EUR" | "GBP"; period: "month" | "year" | "hour" | "week" };
+export const careerStages = { internship: "Internships", graduate: "New graduates", junior: "Full-time · up to 3 years", all: "All early-career roles" } as const;
+export const placements = {
+  accessible: "India, worldwide remote and relocation",
+  india_onsite: "On-site in India",
+  india_remote: "Remote in India",
+  worldwide: "Remote worldwide",
+  relocation: "Visa or relocation support",
+} as const;
 export type Criteria = {
+  career_stage?: keyof typeof careerStages;
+  placement?: keyof typeof placements | null;
   query: string; role: string | null; graduation_year: number | null; locations: Place[];
   pay_policy: "any" | "confirmed_paid" | "min_amount" | "unpaid"; minimum_pay: MinimumPay | null;
   explicit_eligibility: boolean; required_skills: string[]; preferred_skills: string[];
@@ -11,7 +21,7 @@ export const emptyCriteria: Criteria = {
 };
 export type Card = {
   id: string; revision: number; title: string; company: string; status: "open" | "closed" | "unverified";
-  source_mode: "fixture" | "live"; pay: string; pay_status: string;
+  source_mode: "fixture" | "live"; career_stage?: "internship" | "graduate" | "junior" | "advanced" | "unknown"; pay: string; pay_status: string;
   locations: { mode: "office" | "remote"; place: string }[];
   eligibility: string; skills: string[]; unknowns: string[]; last_verified: string; url: string | null;
   feedback: "saved" | "hidden" | null; evidence: { field: string; quote: string; start: number; end: number }[];
@@ -34,7 +44,7 @@ export type EligibilityExplanation = {
 };
 export type Conversation = { id: string; state_version: number; filter_chips: Criteria; turns: { message: string; response: Turn }[] };
 export type Mode = { data_mode: "fixture" | "live"; agent_mode: "fixture" | "openai"; trace: boolean };
-export const fieldLabel: Record<string, string> = { location: "Location", pay: "Compensation", eligibility: "Graduation", skills: "Skills" };
+export const fieldLabel: Record<string, string> = { location: "Location", pay: "Compensation", eligibility: "Graduation", skills: "Skills", discipline: "Technical discipline", experience: "Experience", relocation: "Visa and relocation" };
 export const compareFields = ["pay", "location", "eligibility", "skills"];
 
 export class ApiError extends Error {
@@ -71,6 +81,8 @@ export function verified(value: string) {
 
 export function criteriaChips(criteria: Criteria) {
   return [
+    criteria.career_stage && criteria.career_stage !== "internship" ? careerStages[criteria.career_stage] : null,
+    criteria.placement ? placements[criteria.placement] : null,
     criteria.role, criteria.query !== criteria.role ? criteria.query : null,
     ...criteria.locations.map((p) => p.mode === "office" ? p.city : p.country === "IN" ? "Remote within India" : p.country === "WORLD" ? "Remote worldwide" : `Remote · ${p.country}`),
     criteria.graduation_year && `Class of ${criteria.graduation_year}`,

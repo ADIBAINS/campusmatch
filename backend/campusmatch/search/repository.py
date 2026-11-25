@@ -13,7 +13,7 @@ from campusmatch.db.schema import (
     skills,
     sources,
 )
-from campusmatch.search.contracts import NCR, SKILL_TOKENS, role_family, skill_id
+from campusmatch.search.contracts import INDIA_CITIES, NCR, SKILL_TOKENS, role_family, skill_id
 from campusmatch.search.verification import evaluate as evaluate_verification
 
 j, r, s = jobs.c, revisions.c, sources.c
@@ -63,14 +63,49 @@ def internship_only():
     return r.job_type == "internship"
 
 
+def career_allowed(criteria):
+    if criteria.career_stage == "internship":
+        return internship_only()
+    graduate = (r.job_type != "internship") & (r.seniority == "graduate")
+    junior = (r.job_type != "internship") & (r.seniority.in_(("graduate", "junior")))
+    if criteria.career_stage == "graduate":
+        return graduate
+    if criteria.career_stage == "junior":
+        return junior
+    return internship_only() | junior
+
+
+def placement_allowed(placement):
+    def place(mode, places):
+        return exists(select(1).select_from(locations).where(
+            revision_match(locations), locations.c.mode == mode, locations.c.place.in_(places),
+        ))
+
+    alternatives = {
+        "india_onsite": place("office", (*INDIA_CITIES, "India", "Delhi NCR")),
+        "india_remote": place("remote", ("IN",)),
+        "worldwide": place("remote", ("WORLD",)),
+        "relocation": exists(select(1).select_from(evidence).where(
+            revision_match(evidence), evidence.c.field == "relocation",
+        )),
+    }
+    match = or_(*alternatives.values()) if placement == "accessible" else alternatives[placement]
+    technical = exists(select(1).select_from(evidence).where(
+        revision_match(evidence), evidence.c.field == "discipline",
+    ))
+    return match & technical
+
+
 def eligibility_conditions(settings, owner, criteria):
     conditions = {
         "closed": j.active.is_(True),
         "source_disabled": s.enabled.is_(True),
-        "job_type": internship_only(),
+        "job_type": career_allowed(criteria),
         "eligibility": graduation_allowed(criteria),
         "stale": is_fresh(settings),
     }
+    if criteria.placement:
+        conditions["placement"] = placement_allowed(criteria.placement)
     if criteria.role:
         conditions["role"] = r.role == criteria.role
     if criteria.locations:
@@ -284,6 +319,7 @@ def card(
         "status": status,
         "role": row["role"],
         "source_mode": row["source_mode"],
+        "career_stage": "internship" if row["job_type"] == "internship" else row["seniority"],
         "pay": pay,
         "pay_status": row["pay_status"],
         "pay_min": row["pay_min"],

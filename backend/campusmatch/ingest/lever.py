@@ -1,6 +1,7 @@
 """Published postings from the allowlisted Lever global API."""
 
 from html import escape
+import re
 from time import monotonic
 
 import httpx2
@@ -18,13 +19,14 @@ def normalize_lever(board, posting):
     categories = posting.get("categories") or {}
     location = categories.get("location") or ""
     if posting.get("workplaceType") == "remote" and "remote" not in location.casefold():
-        # Keep the listed location in the text without treating it as an office.
-        locations = f"<p>{escape(location)}</p>"
-        location = ""
-    else:
-        locations = ""
+        # Combine the published workplace type and location; a bare city never means nationwide remote.
+        location = f"Remote: {location}" if location else "Remote"
+        for country in ("India", "Worldwide", "United States", "USA", "US"):
+            if re.search(rf"(?:^|,)\s*{country}$", categories.get("location") or "", re.I):
+                location = f"Remote: {country}"
+                break
     sections = [
-        locations, posting.get("description"), posting.get("salaryDescription"),
+        posting.get("description"), posting.get("salaryDescription"),
         *(
             "<p>" + escape(item.get("text") or "") + "</p>" + (item.get("content") or "")
             for item in posting.get("lists") or ()

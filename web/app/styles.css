@@ -268,6 +268,9 @@ blockquote small { color:var(--muted); }
 .search-toolbar .keyword .icon-button:hover { background: var(--action-hover); }
 .search-toolbar .filter-button { min-height: 44px; }
 .search-toolbar .chips { margin-top: var(--space-2); }
+.search-toolbar .career-scope { max-height: none; }
+.career-scope button[aria-pressed="true"] { background: var(--lavender); color: var(--accent-ink); }
+.relaxations[open] > div { margin-top: var(--space-2); }
 .workspace { grid-template-columns: minmax(280px, .82fr) minmax(0, 1.55fr); }
 .conversation:has(.chat-content[data-open="false"]) .panel-head { border-bottom: 0; }
 /* Removing the content at the end of its fade keeps the panel stable during exit. */

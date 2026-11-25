@@ -18,6 +18,7 @@ REASONS = {
     "eligibility": ("The employer’s graduation rule does not satisfy this search.", "eligibility"),
     "stale": ("The posting is beyond the configured freshness window.", None),
     "role": ("The posting is classified in a different role family.", None),
+    "placement": ("The employer has not confirmed a matching technical opportunity and work location.", None),
     "location": ("No employer-confirmed location matches the search.", "location"),
     "minimum_pay": ("Employer pay does not meet the required amount, currency and period.", "pay"),
     "pay": ("The employer’s pay status does not match the search.", "pay"),

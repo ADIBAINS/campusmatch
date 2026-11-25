@@ -136,10 +136,12 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
         }
 
     @app.post("/v1/conversations", status_code=201)
-    def create_conversation(request: Request):
+    def create_conversation(request: Request, early_career: bool = False):
         session = owner(request, write=True)
         with engine.begin() as connection:
-            return start_conversation(connection, session)
+            return start_conversation(
+                connection, session, early_career=early_career and settings.data_mode == "live",
+            )
 
     @app.get("/v1/conversations/{conversation_id}")
     def get_conversation(conversation_id: str, request: Request):
@@ -199,7 +201,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
                 session,
                 settings.data_mode,
                 settings.ranker,
-                payload.criteria.model_dump(),
+                payload.criteria.request_identity(),
             ]
         )
         if payload.cursor:

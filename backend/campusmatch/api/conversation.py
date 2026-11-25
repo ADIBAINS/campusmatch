@@ -44,12 +44,13 @@ def owned(connection, owner, conversation_id, lock=False):
     return row
 
 
-def start_conversation(connection, owner):
+def start_conversation(connection, owner, *, early_career=False):
     identifier = str(uuid4())
     profile = connection.scalar(
         select(profiles.c.preferences).where(profiles.c.owner == owner)
     )
-    state = profile or Criteria().model_dump()
+    default = Criteria(career_stage="all", placement="accessible") if early_career else Criteria()
+    state = profile or default.model_dump()
     connection.execute(
         insert(conversations).values(
             id=identifier, owner=owner, version=0, state=state, created_at=epoch(),
@@ -65,7 +66,7 @@ def submit(
     now = epoch()
     payload = {
         "message": request.message,
-        "criteria": request.criteria.model_dump() if request.criteria else None,
+        "criteria": request.criteria.request_identity() if request.criteria else None,
     }
     if trusted_tool:
         operation, action = trusted_tool

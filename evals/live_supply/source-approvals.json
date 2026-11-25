@@ -118,6 +118,60 @@
       ],
       "takedown_contact": "https://www.famapp.in/about/",
       "status": "approved"
+    },
+    {
+      "employer_id": "safe",
+      "employer_name": "Safe Security",
+      "provider": "lever",
+      "board_id": "safe",
+      "official_career_url": "https://jobs.safe.security/locations/",
+      "india_relevance": "Bengaluru software development roles with early-career requirements.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "https://safe.security/contact-us/",
+      "status": "approved"
+    },
+    {
+      "employer_id": "zimperium",
+      "employer_name": "Zimperium",
+      "provider": "lever",
+      "board_id": "zimperium",
+      "official_career_url": "https://zimperium.com/company/careers",
+      "india_relevance": "Bengaluru QA automation role with 1–3 years of experience.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "hr@zimperium.com",
+      "status": "approved"
+    },
+    {
+      "employer_id": "acceldata",
+      "employer_name": "Acceldata",
+      "provider": "lever",
+      "board_id": "acceldata",
+      "official_career_url": "https://www.acceldata.io/careers",
+      "india_relevance": "Bengaluru engineering team listed on the employer board.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "https://www.acceldata.io/contact",
+      "status": "approved"
     }
   ]
 }

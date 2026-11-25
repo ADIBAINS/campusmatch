@@ -65,17 +65,18 @@ export default function Home() {
         }
       }
       if (!state) {
-        state = { ...await api<Omit<Conversation, "turns">>("/conversations", "POST"), turns: [] };
+        const route = info.data_mode === "live" ? "/conversations?early_career=true" : "/conversations";
+        state = { ...await api<Omit<Conversation, "turns">>(route, "POST"), turns: [] };
       }
       localStorage.setItem(sessionKey, state.id);
       setConversation(state);
+      const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
       const [decisions, current, account] = await Promise.all([
         api<{ cards: Card[] }>("/me/jobs"),
         api<{ cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[] }>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
         api<{ username: string | null }>("/account"),
       ]);
       setSignedIn(!!account.username);
-      const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
       const displayed = lastSearch?.cards;
       const byId = new Map(current.cards.map((card) => [card.id, card]));
       setCards(displayed ? displayed.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
@@ -143,7 +144,8 @@ export default function Home() {
         [...current.filter((item) => item.id !== card.id), { ...card, feedback: state }]);
       setCards((current) => state === "hidden" ? current.filter((item) => item.id !== card.id) :
         current.map((item) => item.id === card.id ? { ...item, feedback: state === "clear" ? null : state } : item));
-      setNotice(state === "hidden" ? "Internship hidden from future searches." : state === "saved" ? "Internship saved." : "Decision cleared.");
+      const name = card.career_stage && card.career_stage !== "internship" ? "Role" : "Internship";
+      setNotice(state === "hidden" ? `${name} hidden from future searches.` : state === "saved" ? `${name} saved.` : "Decision cleared.");
     } catch (failure) { setError((failure as Error).message); }
     finally { setFeedbackPending(null); }
   }
@@ -199,7 +201,7 @@ export default function Home() {
     </div></header>
     <main className="shell">
       <div className="intro">
-        <h1>Your internship search</h1>
+        <h1>{mode?.data_mode === "live" ? "Find your first tech role" : "Your internship search"}</h1>
         <p>Describe what you want. Check what the employer actually says.</p>
       </div>
       <section className="search-toolbar glass-surface" aria-label="Search controls">
@@ -212,6 +214,11 @@ export default function Home() {
           <button className="secondary filter-button" onClick={() => setDialog("filters")} disabled={disabled}
           aria-haspopup="dialog"><SlidersHorizontal size={16}/> Filters</button>
         </div>
+        {mode?.data_mode === "live" && <div className="chips career-scope" role="group" aria-label="Career stage">
+          {([["all", "All early-career"], ["internship", "Internships"], ["graduate", "New graduates"], ["junior", "Up to 3 years"]] as const).map(([stage, label]) =>
+            <button key={stage} className="secondary" type="button" aria-pressed={(criteria.career_stage ?? "internship") === stage}
+              disabled={disabled} onClick={() => send(label, { ...criteria, career_stage: stage })}>{label}</button>)}
+        </div>}
         {active.length > 0 && <div className="chips" aria-label="Active filters"><ListFilter size={15}/>{active.map((item) => <span key={String(item)}>{item}</span>)}</div>}
       </section>
       <div className="workspace">
@@ -255,13 +262,13 @@ export default function Home() {
             </form>
           </div>
         </section>
-        <section className="results panel" aria-label="Internship results" aria-busy={booting || !!pending}>
+        <section className="results panel" aria-label={mode?.data_mode === "live" ? "Job results" : "Internship results"} aria-busy={booting || !!pending}>
           <div className="tabs"><div role="group" aria-label="Results view">
             <button className={view === "matches" ? "current" : ""} aria-pressed={view === "matches"} onClick={() => setView("matches")}><Layers3 size={16}/> Matches</button>
             <button className={view === "saved" ? "current" : ""} aria-pressed={view === "saved"} onClick={() => setView("saved")}><Bookmark size={16}/> Saved{savedCount > 0 && <span className="tab-count">{savedCount}</span>}</button>
           </div></div>
           <div className="results-body">
-            <div className="result-head"><div><h2>{view === "saved" ? "Your decisions" : hasSearch ? "Matching internships" : "Browse internships"}</h2><p>{booting ? "Loading listings…" : view === "saved" ? `${savedCount} saved · ${saved.length - savedCount} hidden` : `${display.length} ${display.length === 1 ? "result" : "results"}`}</p></div>
+            <div className="result-head"><div><h2>{view === "saved" ? "Your decisions" : mode?.data_mode === "live" ? (hasSearch ? "Matching roles" : "Browse early-career roles") : hasSearch ? "Matching internships" : "Browse internships"}</h2><p>{booting ? "Loading listings…" : view === "saved" ? `${savedCount} saved · ${saved.length - savedCount} hidden` : `${display.length} ${display.length === 1 ? "result" : "results"}`}</p></div>
               {compare.length >= 2 && <button className="secondary" onClick={openCompare}><GitCompareArrows size={16}/> Compare {compare.length}</button>}
             </div>
             {error && <div className="alert" role="alert">{error}
@@ -270,7 +277,7 @@ export default function Home() {
             </div>}
             {notice && <p className="notice" role="status">{notice}</p>}
             {warnings.map((warning) => <p key={warning} className="notice feed-notice" role="status"><Info size={17} aria-hidden="true"/>{warning}</p>)}
-            {!booting && !display.length && !error && <div className="empty"><Search size={26}/><h3>{view === "saved" ? "No saved or hidden internships" : "No internships match"}</h3><p>{view === "saved" ? "Use the bookmark or hide action on a result." : "Change a filter or try a more general keyword."}</p></div>}
+            {!booting && !display.length && !error && <div className="empty"><Search size={26}/><h3>{view === "saved" ? "No saved or hidden roles" : mode?.data_mode === "live" ? "No roles match" : "No internships match"}</h3><p>{view === "saved" ? "Use the bookmark or hide action on a result." : "Change a filter or try a more general keyword."}</p></div>}
             {view === "matches" && cards.length < 3 && !booting && !error && suggestions.length > 0 &&
               <section className="relaxations" aria-label="Try one filter change">
                 <h3>Try one filter change</h3>
@@ -287,10 +294,20 @@ export default function Home() {
                 <div>{rejectedEarlier.map((card) => <button className="secondary" key={card.id}
                   disabled={disabled} onClick={() => showEvidence(card)}>{card.title}</button>)}</div>
               </details>}
+            {mode?.data_mode === "live" && view === "matches" && <details className="relaxations">
+              <summary>Hiring programmes in Japan</summary>
+              <div>
+                <a className="secondary" href="https://www.jipte.go.jp/en/ind-local/recruiting/" target="_blank" rel="noopener noreferrer">Japan–India recruiting portal</a>
+                <a className="secondary" href="https://www.jetro.go.jp/en/hrportal/company.html" target="_blank" rel="noopener noreferrer">JETRO employer directory</a>
+                <a className="secondary" href="https://careers.mercari.com/en/work-in-japan/" target="_blank" rel="noopener noreferrer">Mercari relocation support</a>
+                <a className="secondary" href="https://careers.mercari.com/en/new-graduates/" target="_blank" rel="noopener noreferrer">Mercari student and graduate hiring</a>
+                <a className="secondary" href="https://global.rakuten.com/corp/careers/graduates/recruit_engineer/" target="_blank" rel="noopener noreferrer">Rakuten graduate engineering</a>
+              </div>
+            </details>}
             {booting && <div className="job-list" aria-hidden="true">
               {[1, 2, 3].map((row) => <div className="job-card job-skeleton" key={row}><span/><span/><span/></div>)}
             </div>}
-            <div className="job-list">{display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} internship={view === "matches"} busy={feedbackPending === card.id}
+            <div className="job-list">{display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} busy={feedbackPending === card.id}
               onEvidence={() => showEvidence(card)} onSave={() => feedback(card, card.feedback === "saved" ? "clear" : "saved")}
               onHide={() => { if (card.feedback === "hidden") void feedback(card, "clear"); else { setHide(card); setReason(""); setDialog("hide"); } }}
               compared={compare.some((item) => item.id === card.id)}
@@ -301,7 +318,7 @@ export default function Home() {
       </div>
     </main>
     {evidence && <Evidence card={evidence} explanation={explanation} close={() => setEvidence(null)}/>}
-    {dialog === "filters" && <Filters criteria={criteria} close={() => setDialog(null)}
+    {dialog === "filters" && <Filters live={mode?.data_mode === "live"} criteria={criteria} close={() => setDialog(null)}
       apply={(updated) => { setDialog(null); send("Apply search filters", updated); }}
       remember={async (updated) => {
         try { await api("/me/profile", "PUT", { consent: true, preferences: updated }); setDialog(null); setNotice("Preferences saved for new conversations."); }
@@ -309,9 +326,9 @@ export default function Home() {
       }}/>}
     {dialog === "compare" && <Compare cards={compare} fields={fields} close={() => setDialog(null)}/>}
     {dialog === "forget" && <Dialog title="Reset this session?" close={() => setDialog(null)}><p>This deletes your conversations, saved preferences and job decisions.</p><div className="dialog-actions"><button className="secondary" onClick={() => setDialog(null)}>Cancel</button><button className="primary" onClick={forget}>Delete session</button></div></Dialog>}
-    {dialog === "hide" && hide && <Dialog title="Hide internship" close={() => setDialog(null)}>
+    {dialog === "hide" && hide && <Dialog title={hide.career_stage && hide.career_stage !== "internship" ? "Hide role" : "Hide internship"} close={() => setDialog(null)}>
       <p>{hide.title} · {hide.company}</p><label className="hide-reason">Reason (optional)<select value={reason} onChange={(event) => setReason(event.target.value)}><option value="">Choose a reason</option><option value="too_senior">Too senior</option><option value="location">Location</option><option value="pay">Pay</option><option value="other">Other</option></select></label>
-      <div className="dialog-actions"><button className="secondary" onClick={() => setDialog(null)}>Cancel</button><button className="primary" onClick={() => { setDialog(null); void feedback(hide, "hidden", reason); }}>Hide internship</button></div>
+      <div className="dialog-actions"><button className="secondary" onClick={() => setDialog(null)}>Cancel</button><button className="primary" onClick={() => { setDialog(null); void feedback(hide, "hidden", reason); }}>{hide.career_stage && hide.career_stage !== "internship" ? "Hide role" : "Hide internship"}</button></div>
     </Dialog>}
   </>;
 }

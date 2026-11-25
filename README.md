@@ -447,7 +447,9 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 - The first approved Lever boards and review details are in the [source register](evals/live_supply/source-approvals.json). Broader coverage measurement, factual audits, and the P6 student observations and judgments remain pending.
 - Live cutover (2026-11-25). The Northflank worker imported 56 Omni Design, 40 Hevo Data, and 25 Merkle Science postings from Lever. A public search through Vercel returned five live internships and zero fixture cards. The hosted API reported PostgreSQL and live data mode. The assistant stayed in fixture mode.
 - Live supply expansion (2026-11-25). The Northflank worker imported 37 Drivetrain and 12 Fam postings. Public `POST /v1/search` with empty criteria and `limit=50` returned ten live internships and no next cursor. Bengaluru office or remote India filters returned five cards, four with engineering titles. The imported Drivetrain internships had no structured location in the response.
-- Next task. Expand approved Indian employer coverage and measure the 100-internship target with the frozen searches. Human factual audits and pilot observations remain pending.
+- Early-career expansion. Live web browse selects technical internships, graduate openings, and full-time roles requiring up to three years of experience. Use **Filters** to select India office, India remote, worldwide remote, or international visa and relocation support. Leave graduation year blank to browse across batches.
+- Live-source rehearsal on disposable PostgreSQL imported all eight approved Lever boards. The expanded search returned 18 technical roles, including 12 India-office and six India-remote roles. It returned zero verified worldwide-remote or relocation matches. The Japan programme links are separate from the listing count. Production deployment and the 100-role target remain pending.
+- Next task. Release the expanded search from the review branch and measure live coverage again. Human factual audits and pilot observations remain pending.
 
 ### Web redesign
 
