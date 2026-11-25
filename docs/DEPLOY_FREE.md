@@ -1,6 +1,6 @@
-# Hosted fixture demo on free plans
+# CampusMatch deployment on free plans
 
-CampusMatch uses two Northflank Sandbox services and a private PostgreSQL add-on. A separate Vercel Hobby project hosts the Next.js site. This deployment uses fixture listings, the scripted agent, and keyword search. Telegram uses the live Bot API. Keep the deployment within the providers’ free quotas. [Northflank Sandbox](https://northflank.com/pricing) · [Vercel Hobby](https://vercel.com/docs/plans/hobby)
+CampusMatch uses two Northflank Sandbox services and a private PostgreSQL add-on. A separate Vercel Hobby project hosts the Next.js site. The hosted site uses live listings, the scripted agent, and keyword search. Telegram uses the live Bot API. Keep the deployment within the providers’ free quotas. [Northflank Sandbox](https://northflank.com/pricing) · [Vercel Hobby](https://vercel.com/docs/plans/hobby)
 
 ## Northflank
 
@@ -11,18 +11,19 @@ Set the source branch to `main` for both services. Use the Dockerfile and build 
 - **API** uses the Dockerfile’s default command. Expose port `8000` over public HTTPS and set its readiness check to `/v1/health/ready`.
 - **Telegram worker** uses `python -m campusmatch.cli worker` as its command override. It needs outbound access to Telegram and an internal database connection. Leave its ports unpublished.
 
-Use the same source revision and the smallest deployment sizes supported by Sandbox. Configure `DATA_MODE=fixture`, `AGENT_MODE=fixture`, `EMBEDDING_MODE=off`, `RANKER=keyword`, `SECURE_COOKIE=true`, and `DEMO_TRACE=false` at runtime. Set `PUBLIC_ORIGIN` to the Vercel production origin, with no trailing slash. Create a random `SESSION_SECRET` of at least 32 characters. Keep credentials in the service’s secret settings.
+Use the same source revision and the smallest deployment sizes supported by Sandbox. Configure `DATA_MODE=live`, `AGENT_MODE=fixture`, `EMBEDDING_MODE=off`, `RANKER=keyword`, `SECURE_COOKIE=true`, and `DEMO_TRACE=false` at runtime. Set `PUBLIC_ORIGIN` to the Vercel production origin, with no trailing slash. Create a random `SESSION_SECRET` of at least 32 characters. Keep credentials in the service’s secret settings.
 
 Before opening the site, run the following in a one-off job that uses the backend image and shared database settings.
 
 ```bash
 python -m campusmatch.cli migrate
-python -m campusmatch.cli seed
 ```
 
 For the account update, apply migration `0005` using the new backend revision before activating that revision on either service. This adds the account and linking tables alongside existing data. Coordinate the migration and Northflank rollout because readiness checks expect the schema version shipped with the API. Redeploy the Vercel frontend after the new API reports ready.
 
-Confirm that the API’s `/v1/health/ready` returns 200 and says `database=postgresql`, `data_mode=fixture` and `agent_mode=fixture`.
+Set `LEVER_BOARDS=omnidesigntech,hevodata,merklescience,drivetrain,fampay,safe,zimperium,acceldata`, `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1`, and `CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0` on the worker. It checks the allowlisted boards and refreshes each successful snapshot once per UTC day. Set the allowlist during the release. After the worker deploys, a successful refresh creates updated revisions when normalized facts change. Existing boards refresh on their next UTC sync. For immediate refresh, run `make sync PROVIDER=lever BOARD=<board>` from the matching revision in an authorized production job. Verify completed imports and compare the public counts for each new work opportunity filter. The [source register](../evals/live_supply/source-approvals.json) records the approved boards.
+
+Confirm that the API’s `/v1/health/ready` returns 200 and says `database=postgresql`, `data_mode=live` and `agent_mode=fixture`. For a separate fixture deployment, set `DATA_MODE=fixture` on both services and run `python -m campusmatch.cli seed` after migrations.
 
 ## Vercel
 

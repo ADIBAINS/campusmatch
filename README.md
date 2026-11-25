@@ -6,7 +6,7 @@ CampusMatch helps Indian engineering students find internships through chat, key
 
 Describe a role and your constraints, refine the same search, and inspect the employer text behind pay, location, and graduation requirements. Search as a guest or create an account to access your searches and job library across browsers. Link the Telegram bot to share saved jobs, hidden jobs, search history, and saved preferences. You can opt in to an in-app digest after saving preferences.
 
-The [hosted demo](https://campusmatch-mu.vercel.app) uses nine fictional listings and a scripted assistant. The repository also supports live employer feeds, optional semantic ranking, and OpenAI tool calling. Those modes require separate configuration. The hosted Telegram rollout currently uses a test allowlist.
+The [hosted site](https://campusmatch-mu.vercel.app) searches approved live employer feeds with keyword ranking and a scripted assistant. Local fixture mode uses nine fictional listings. Optional semantic ranking and OpenAI tool calling require separate configuration. The hosted Telegram bot currently uses a test allowlist.
 
 ## Contents
 
@@ -444,8 +444,13 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 - Base revision `9046c06e1d2e1312075af7f69e87abd7e5e9aa67` from `main`. The baseline was prepared on `feature/live-supply-v3`. The [decision log](evals/live_supply/decision-log.md) records the [ten frozen searches](evals/live_supply/launch-searches.json), classifier protocol, and launch thresholds.
 - Offline commands. `make test` passed 101 PostgreSQL-backed tests and the web checks. `make test-e2e` passed four tests using the installed Chromium executable. `make gate-p6` exited 0 with that executable and fixture data and agent mode. The initial clean run required the locally installed Ruff package, and the default Playwright browser build was missing. Logs are in `.state/live-supply-baseline/`.
 - The [fixture benchmark](evals/live_supply/baseline.json) uses the recorded two-posting Greenhouse response and a disposable PostgreSQL database. Reproduce it with `bash -c 'source scripts/fixture-postgres.sh && PYTHONPATH=backend:. uv run --frozen python evals/live_supply/benchmark.py'`.
-- Needs human. Name a terms reviewer and approve a board for collection and public display in the [source register](evals/live_supply/source-approvals.json). Live coverage, the factual audits, and the P6 student observations and judgments remain pending.
-- Next task. Run the P6 live-source smoke test on the approved board with the source network opt-in and zero-dollar ceiling, then collect the approved boards for the supply report.
+- The first approved Lever boards and review details are in the [source register](evals/live_supply/source-approvals.json). Broader coverage measurement, factual audits, and the P6 student observations and judgments remain pending.
+- Live cutover (2026-11-25). The Northflank worker imported 56 Omni Design, 40 Hevo Data, and 25 Merkle Science postings from Lever. A public search through Vercel returned five live internships and zero fixture cards. The hosted API reported PostgreSQL and live data mode. The assistant stayed in fixture mode.
+- Live supply expansion (2026-11-25). The Northflank worker imported 37 Drivetrain and 12 Fam postings. Public `POST /v1/search` with empty criteria and `limit=50` returned ten live internships and no next cursor. Bengaluru office or remote India filters returned five cards, four with engineering titles. The imported Drivetrain internships had no structured location in the response.
+- Early-career expansion. Live web browse selects technical internships, graduate openings, and full-time roles requiring up to three years of experience. Use **Filters** to select India office, India remote, worldwide remote, or international visa and relocation support. Leave graduation year blank to browse across batches.
+- Live-source rehearsal on disposable PostgreSQL imported all eight approved Lever boards. The expanded search returned 18 technical roles, including 12 India-office and six India-remote roles. It returned zero verified worldwide-remote or relocation matches. The Japan programme links are separate from the listing count. Production deployment and the 100-role target remain pending.
+- Early-career verification. `make lint` passed. `make test` passed 106 tests with disposable PostgreSQL and TypeScript. `make test-fixture` passed 106 tests with SQLite and TypeScript. `bash scripts/fixture-browser.sh .state/early-career-browser` built the static frontend and ran `make test-e2e` with five passing Chromium tests. The browser run used fixture data and agent mode.
+- Next task. Release the expanded search from the review branch and measure live coverage again. Human factual audits and pilot observations remain pending.
 
 ### Web redesign
 

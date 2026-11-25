@@ -16,7 +16,7 @@ from sqlalchemy import insert, select, text, update
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import jobs, sources, sync_runs
 from campusmatch.ingest.store import upsert_job
-from campusmatch.search.contracts import CITY_ALIASES, role_family, skill_id
+from campusmatch.search.contracts import CITY_ALIASES, INDIA_CITIES, role_family, skill_id
 from campusmatch.search.repository import safe_url
 
 BASE = "https://boards-api.greenhouse.io/v1/boards"
@@ -189,7 +189,8 @@ AMOUNT = re.compile(
 YEAR_PATTERN = r"(?:20\d{2})(?:\s*(?:,|and|or|&)\s*(?:20\d{2}))*"
 YEARS = re.compile(
     rf"\b(?:students|applicants|candidates) graduating in (?P<years>{YEAR_PATTERN})\s+(?:can apply|are eligible|may apply)\b"
-    rf"|\b(?:open to|only) (?:the )?(?:class|batch) of (?P<batch>{YEAR_PATTERN})\b",
+    rf"|\b(?:open to|only) (?:the )?(?:class|batch) of (?P<batch>{YEAR_PATTERN})\b"
+    rf"|\bfinal[ -]year\s*\(graduating (?P<final>{YEAR_PATTERN})\)",
     FLAGS,
 )
 DENIED = re.compile(
@@ -218,10 +219,36 @@ OFFICE = re.compile(
     r"\b(?:at|from|in|based (?:at|in)) (?:our |the )?(?P<city>New Delhi|Delhi|Gurgaon|Gurugram|Noida|Greater Noida|Ghaziabad|Faridabad|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai)(?:, India)? office\b",
     FLAGS,
 )
-ADVANCED = re.compile(r"\b(?:senior|advanced|lead)\b", FLAGS)
-EARLY_CAREER = re.compile(
-    r"\b(?:junior|entry[ -]level|new grad(?:uate)?|early[ -]career)\b", FLAGS
+ADVANCED = re.compile(r"\b(?:senior|staff|principal|manager|head|architect|advanced|lead)\b", FLAGS)
+GRADUATE = re.compile(r"\b(?:new grad(?:uate)?s?|recent graduates?|graduate (?:engineer|trainee)|freshers?)\b", FLAGS)
+EARLY_CAREER = re.compile(r"\b(?:junior|entry[ -]level|early[ -]career|associate)\b", FLAGS)
+EXPERIENCE = re.compile(
+    r"(?<![\d.])(?P<minimum>\d{1,2})(?:\s*(?:-|–|—|to)\s*\d{1,2})?\s*(?:\+|or more)?\s*years?"
+    r"\s+(?:of\s+)?(?:[\w-]+\s+){0,7}experience\b", FLAGS,
 )
+COMPUTING = re.compile(
+    r"\b(?:software|sde|(?:back|front|full)[ -]?end|data (?:scientist|science|engineer|analyst)"
+    r"|machine learning|gen(?:erative)? ai|ai engineer|android|ios|devops|cloud engineer"
+    r"|platform engineer|security engineer|cybersecurity|quality assurance engineer"
+    r"|qa automation|site reliability|web developer|computer science)\b", FLAGS,
+)
+MOVE = re.compile(
+    r"\b(?:(?:we (?:offer|provide)|we can provide)\s+(?:visa sponsorship|relocation (?:assistance|support))"
+    r"|(?:visa sponsorship|relocation (?:assistance|support|package))\s+(?:is\s+)?(?:available|provided|offered)"
+    r"|(?:eligible|qualify) for (?:visa sponsorship|relocation (?:assistance|support)))\b", FLAGS,
+)
+NO_MOVE = re.compile(
+    r"\b(?:no (?:visa sponsorship|relocation)|(?:sponsorship|relocation (?:assistance|support))"
+    r"\s+(?:is\s+)?(?:unavailable|not\b)|(?:cannot|unable to|do not|don't|will not)\s+(?:sponsor|provide relocation)"
+    r"|without (?:visa sponsorship|relocation))\b", FLAGS,
+)
+OFFSHORE_OFFICES = {
+    city.casefold(): city for city in ("Tokyo", "Osaka", "Kyoto", "Fukuoka", "London", "Berlin", "Singapore", "Dubai")
+}
+INDIA_OFFICES = {
+    **CITY_ALIASES, **{city.casefold(): city for city in (*INDIA_CITIES, "India")},
+    "bangalore urban": "Bengaluru", "gurgaon district": "Gurugram",
+}
 
 
 def normalize_job(board, item):
@@ -245,10 +272,50 @@ def normalize_job(board, item):
         places.append(("office", CITY_ALIASES[match["city"].casefold()]))
         quotes.setdefault("location", []).append(match[0])
     if raw_location and "remote" not in raw_location.casefold():
-        primary = raw_location.split(",")[0].casefold()
-        if primary in CITY_ALIASES:
-            places.append(("office", CITY_ALIASES[primary]))
-            quotes.setdefault("location", []).append(raw_location)
+        for item_location in re.split(r"\s*(?:/|;|\|)\s*", raw_location):
+            primary = item_location.split(",")[0].strip().casefold()
+            if primary in INDIA_OFFICES or re.search(r",\s*India$", item_location, FLAGS):
+                city = INDIA_OFFICES.get(primary, item_location.split(",")[0].strip())
+                places.append(("office", city))
+                if primary not in INDIA_OFFICES:
+                    places.append(("office", "India"))
+                quotes.setdefault("location", []).append(item_location)
+            elif primary in OFFSHORE_OFFICES:
+                places.append(("office", OFFSHORE_OFFICES[primary]))
+                quotes.setdefault("location", []).append(item_location)
+
+    if any(mode == "office" and place in INDIA_CITIES for mode, place in places):
+        places = [place for place in places if place != ("office", "India")]
+
+    # A structured remote region takes precedence over geography mentioned in prose.
+    explicit_scope = re.search(r"\bremote\s*[:·–—-]\s*\w", raw_location, FLAGS)
+    if explicit_scope:
+        places = [
+            (mode, place) for mode, place in places
+            if mode != "remote" or REMOTE[place].search(raw_location)
+        ]
+    discipline = COMPUTING.search(title)
+    if discipline:
+        quotes["discipline"] = discipline[0]
+    relocation = MOVE.search(body)
+    if relocation and not NO_MOVE.search(body) and any(
+        mode == "office" and place in OFFSHORE_OFFICES.values() for mode, place in places
+    ):
+        quotes["relocation"] = relocation[0]
+
+    experiences = list(EXPERIENCE.finditer(body))
+    if experiences:
+        quotes["experience"] = [match[0] for match in experiences]
+    if INTERN.search(title):
+        seniority = "intern"
+    elif ADVANCED.search(title) or any(int(match["minimum"]) > 3 for match in experiences):
+        seniority = "advanced"
+    elif GRADUATE.search(title):
+        seniority = "graduate"
+    elif EARLY_CAREER.search(title) or experiences:
+        seniority = "junior"
+    else:
+        seniority = "unknown"
 
     amount = AMOUNT.search(body)
     paid, unpaid = PAID.search(body), UNPAID.search(body)
@@ -308,13 +375,7 @@ def normalize_job(board, item):
         "role": role_family(title) or "other",
         "job_type": "internship" if INTERN.search(title) else "other",
         "closed": item.get("closed") is True or item.get("status") == "closed",
-        "seniority": "advanced"
-        if ADVANCED.search(title)
-        else "intern"
-        if INTERN.search(title)
-        else "junior"
-        if EARLY_CAREER.search(title)
-        else "unknown",
+        "seniority": seniority,
         "locations": sorted(set(places)),
         "pay_status": pay_status,
         **compensation,

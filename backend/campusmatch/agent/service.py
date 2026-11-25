@@ -56,6 +56,10 @@ class Result:
         if self.operation == "compare_jobs":
             return "Compare the employer facts and evidence for these postings."
         count = len(self.cards)
+        if self.state.career_stage != "internship":
+            if count == 0:
+                return "No roles match these filters. Change a requirement to broaden the search."
+            return f"Found {count} matching {'role' if count == 1 else 'roles'}."
         if count == 0:
             return "No internships match these filters. Change a requirement to broaden the search."
         if count == 1:

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, Bookmark, CalendarCheck, Check, CircleHelp, Eye, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
-import { type Card, type Criteria, type MinimumPay, fieldLabel, placeName, verified } from "./types";
+import { type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, verified } from "./types";
 
 export function Dialog({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -12,24 +12,29 @@ export function Dialog({ title, children, close, wide = false }: { title: string
   </dialog>;
 }
 
-export function JobCard({ card, number, internship, onEvidence, onSave, onHide, onCompare, compared, busy }: {
-  card: Card; number: number; internship: boolean; onEvidence: () => void; onSave: () => void; onHide: () => void;
+export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, compared, busy }: {
+  card: Card; number: number; onEvidence: () => void; onSave: () => void; onHide: () => void;
   onCompare: () => void; compared: boolean; busy: boolean;
 }) {
   const initials = card.company.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
-  const quote = card.evidence.find((span) => span.field === "eligibility") ?? card.evidence.find((span) => span.field === "location") ?? card.evidence[0];
+  const quote = card.evidence.find((span) => span.field === "eligibility") ?? card.evidence.find((span) => span.field === "location") ??
+    card.evidence.find((span) => ["relocation", "experience", "pay", "skills"].includes(span.field));
+  const internship = card.career_stage === "internship" || (!card.career_stage && card.source_mode === "fixture");
+  const kind = internship ? "Internship" : card.career_stage === "graduate" ? "New graduate" : card.career_stage === "junior" ? "Early career" : null;
+  const relocation = card.evidence.find((span) => span.field === "relocation");
   const saved = card.feedback === "saved";
   const hidden = card.feedback === "hidden";
   return <article className="job-card" aria-label={card.title}>
     <div className="job-top">
       <div className={`monogram mark-${(number - 1) % 4}`} aria-hidden>{initials}</div>
       <div className="job-heading"><p className="job-employer">{card.company}</p><h3>{card.title}</h3></div>
-      <button className={`icon-button save ${saved ? "selected" : ""}`} title={saved ? "Remove bookmark" : "Save internship"}
-        aria-label={saved ? "Remove bookmark" : "Save internship"} aria-pressed={saved} onClick={onSave}
+      <button className={`icon-button save ${saved ? "selected" : ""}`} title={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"}
+        aria-label={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"} aria-pressed={saved} onClick={onSave}
         disabled={busy || hidden}><Bookmark size={19} fill={saved ? "currentColor" : "none"}/></button>
     </div>
     <div className="facts">
-      {internship && <span className="fact job-kind">Internship</span>}
+      {kind && <span className="fact job-kind">{kind}</span>}
+      {relocation && <span className="fact" title={relocation.quote}>Visa or relocation support</span>}
       {card.source_mode === "fixture" && <span className="fact">Demo listing</span>}
       <span className="fact"><MapPin size={14}/>{card.locations.map(placeName).join(" · ") || "Location unspecified"}</span>
       <span className={`fact ${card.pay_status === "paid" ? "paid" : "uncertain"}`}>{card.pay}</span>
@@ -47,7 +52,7 @@ export function JobCard({ card, number, internship, onEvidence, onSave, onHide, 
       <button className="text-button" onClick={onEvidence}><Eye size={16}/> View evidence</button>
       <div className="job-actions">
         <button className={`icon-button ${compared ? "selected" : ""}`} aria-pressed={compared} onClick={onCompare} aria-label={compared ? "Remove from comparison" : "Add to comparison"} title="Compare"><GitCompareArrows size={17}/></button>
-        <button className="icon-button" onClick={onHide} disabled={busy} aria-label={hidden ? "Unhide internship" : "Hide internship"} title={hidden ? "Unhide" : "Hide"}><EyeOff size={17}/></button>
+        <button className="icon-button" onClick={onHide} disabled={busy} aria-label={hidden ? (internship ? "Unhide internship" : "Unhide role") : (internship ? "Hide internship" : "Hide role")} title={hidden ? "Unhide" : "Hide"}><EyeOff size={17}/></button>
       </div>
       <span className="verification">Source checked {verified(card.last_verified)}</span>
     </div>
@@ -100,8 +105,8 @@ function split(value: FormDataEntryValue | null) {
   return String(value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
 }
 
-export function Filters({ criteria, apply, remember, close, profileOnly = false }: {
-  criteria: Criteria; apply: (criteria: Criteria) => void; remember: (criteria: Criteria) => void; close: () => void; profileOnly?: boolean;
+export function Filters({ criteria, apply, remember, close, profileOnly = false, live = false }: {
+  criteria: Criteria; apply: (criteria: Criteria) => void; remember: (criteria: Criteria) => void; close: () => void; profileOnly?: boolean; live?: boolean;
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,12 +116,17 @@ export function Filters({ criteria, apply, remember, close, profileOnly = false 
     for (const country of data.getAll("remote")) locations.push({ mode: "remote", country: String(country) });
     const amount = Number(data.get("minimum"));
     const result: Criteria = {
+      ...criteria,
       query: String(data.get("query") ?? ""), role: String(data.get("role") || "") || null,
       locations, graduation_year: Number(data.get("year")) || null, explicit_eligibility: data.has("explicit"),
       pay_policy: amount && data.get("pay") !== "unpaid" ? "min_amount" : data.get("pay") as Criteria["pay_policy"],
       minimum_pay: amount ? { amount, currency: data.get("currency") as MinimumPay["currency"], period: data.get("period") as MinimumPay["period"] } : null,
       preferred_skills: split(data.get("preferred")), required_skills: split(data.get("required")),
     };
+    if (live) {
+      result.career_stage = data.get("career_stage") as Criteria["career_stage"];
+      result.placement = String(data.get("placement") || "") as Criteria["placement"] || null;
+    }
     (profileOnly || button?.value === "remember" ? remember : apply)(result);
   }
   const countries = criteria.locations.flatMap((item) => item.mode === "remote" ? [item.country] : []);
@@ -126,6 +136,15 @@ export function Filters({ criteria, apply, remember, close, profileOnly = false 
       <label>Role<select name="role" defaultValue={criteria.role ?? ""}>
         <option value="">Any engineering role</option>{["backend", "frontend", "data", "mobile", "security", "fullstack", "other"].map((role) => <option key={role}>{role}</option>)}
       </select></label>
+      {live && <>
+        <label>Career stage<select name="career_stage" defaultValue={criteria.career_stage ?? "internship"}>
+          {Object.entries(careerStages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>Work opportunity<select name="placement" defaultValue={criteria.placement ?? ""}>
+          {Object.entries(placements).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          <option value="">Any location</option>
+        </select></label>
+      </>}
       <label>Office cities<input name="cities" defaultValue={criteria.locations.flatMap((item) => item.mode === "office" ? [item.city] : []).join(", ")} placeholder="Delhi NCR, Bengaluru…"/></label>
       <fieldset><legend>Remote locations</legend>
         {[["IN", "India"], ["US", "US"], ["WORLD", "Worldwide"]].map(([country, label]) => <label className="checkbox" key={country}><input type="checkbox" name="remote" value={country} defaultChecked={countries.includes(country)}/>{label}</label>)}
