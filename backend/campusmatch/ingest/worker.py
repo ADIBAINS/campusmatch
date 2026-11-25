@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import and_, insert, or_, select, text, update
 
-from campusmatch.api.email import UnavailableEmailProvider
+from campusmatch.api.email import email_provider_from_settings
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import channel_updates, embeddings, jobs, revisions, skills, tasks
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync, source_network_enabled
@@ -230,7 +230,7 @@ def work(engine, settings, once=False):
     )
     next_nightly_poll = 0
     digest_day = None
-    email_provider = UnavailableEmailProvider()
+    email_provider = email_provider_from_settings(settings)
     while True:
         now = epoch()
         if settings.data_mode == "live" and source_network_enabled() and now >= next_nightly_poll:

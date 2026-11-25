@@ -88,7 +88,7 @@ Copy [.env.example](.env.example) through `make setup`. Backend processes load `
 | `SESSION_SECRET` | Signs browser session cookies. | Unique secret of at least 32 characters for HTTPS | Local fixture default in `.env.example` |
 | `SECURE_COOKIE` | Add the Secure attribute to session cookies. | `true` for HTTPS | `false` locally |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL embedded in static metadata, sitemap, and social previews. Set before the web build. | Hosted web deployment | `https://campusmatch-mu.vercel.app` |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Server-only Resend credential and verified sender address. Set both to enable email; never expose the key to the browser or logs. | Email delivery | Empty; email delivery is unavailable |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Server-only Resend credential and verified sender address. Set both on the API and worker services to enable account email and digest delivery; never expose the key to the browser or logs. | Email delivery | Empty; email delivery is unavailable |
 | `DATA_MODE` | Select the `fixture` or `live` corpus. | No | `fixture` |
 | `AGENT_MODE` | Select the scripted `fixture` or tool-calling `openai` agent. | No | `fixture` |
 | `PROVIDER_API_KEY`, `OPENAI_API_KEY` | OpenAI key. The first takes precedence. | OpenAI mode | Empty |
@@ -442,13 +442,13 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 
 ## Progress
 
-- P6 gate invocation: `CAMPUSMATCH_CHROMIUM=/usr/bin/chromium make gate-p6` (2026-11-25, working tree; exit 0). Automated checks passed: 123 PostgreSQL-backed tests, lint, TypeScript, static export, seven Chromium tests, and fixture/synthetic evaluation plus replay with zero failures. Human-dependent checks printed `PENDING`; they are not passed.
-- Current phase: SaaS redesign stages 1–5 implemented; product commit `85118dd` merged via #11. Follow-up `90262f1` accepts both static-route slash forms in the account E2E assertion. Resend is selected and the adapter sends current role titles/employers with separate detail and unsubscribe links. Deployment credentials remain unconfigured, so email is disabled.
-- Commands run: `make lint` (pass); `source scripts/fixture-postgres.sh && make test` (123 passed plus TypeScript); `make build-static` (pass); `CAMPUSMATCH_CHROMIUM=/usr/bin/chromium make gate-p6` (exit 0); `git diff --check` (pass).
+- P6 gate invocation: `CAMPUSMATCH_CHROMIUM=/usr/bin/chromium make gate-p6` (2026-11-25, working tree; exit 0). Automated checks passed: 124 PostgreSQL-backed tests, lint, TypeScript, static export, seven Chromium tests, and fixture/synthetic evaluation plus replay with zero failures. Human-dependent checks printed `PENDING`; they are not passed.
+- Current phase: SaaS redesign stages 1–5 implemented; product commit `85118dd` merged via #11 and the route assertion fix merged via #12. Resend is wired for the API and worker, including opt-in role digests. Deployment credentials remain unconfigured, so email is disabled.
+- Commands run: `make lint` (pass); `source scripts/fixture-postgres.sh && make test` (124 passed plus TypeScript); `make build-static` (pass); `CAMPUSMATCH_CHROMIUM=/usr/bin/chromium make gate-p6` (exit 0); `git diff --check` (pass).
 - Data/model mode: fixture data and scripted agent. Screenshots include explicitly synthetic long-title and mocked 401/429 states. Resend adapter tests use a mocked HTTPS connection; no provider, paid-model, or live-source network calls were made.
-- Outstanding failures: none in the final local gate. The first GitHub CI run found that production static routing serves `/signin` without a trailing slash; the E2E assertion now accepts both forms and the full local gate passes. `PENDING`: configured live-source settings, native provider credentials and spending ceiling, five real student observations, human held-out report, and independent grounding review.
+- Outstanding failures: none in the final local gate. The first GitHub CI run found that production static routing serves `/signin` without a trailing slash; the E2E assertion now accepts both forms, and follow-up CI passed. `PENDING`: configured live-source settings, native provider credentials and spending ceiling, five real student observations, human held-out report, and independent grounding review.
 - Unverified: real-device behavior, a complete WCAG 2.2 AA audit, and actual browser zoom at 200%. Automated width checks cover 320–1440 CSS pixels and zoom-equivalent 720/512px viewports.
-- Needs human / next task: configure `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` in deployment secrets before enabling email actions; review the Privacy and Terms drafts before public release. The P6 gate also reports live-source settings, model credentials/spending ceiling, five student observations, held-out judgments, and independent grounding review as `PENDING`.
+- Needs human / next task: add `RESEND_API_KEY` and verified `RESEND_FROM_EMAIL` to both Northflank API and worker secrets (not Vercel); check API readiness reports `email_available: true`; review Privacy and Terms before public release. The P6 gate also reports live-source settings, model credentials/spending ceiling, five student observations, held-out judgments, and independent grounding review as `PENDING`.
 
 <details>
 <summary>Historical progress records</summary>

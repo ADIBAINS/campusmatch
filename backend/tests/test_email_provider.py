@@ -10,6 +10,7 @@ from campusmatch.api.email import (
     link_email,
 )
 from campusmatch.api.main import create_app
+from campusmatch.ingest.worker import work
 from campusmatch.search.daily_digest import email_digest_message
 from campusmatch.settings import Settings
 
@@ -110,6 +111,28 @@ def test_resend_provider_is_enabled_only_with_complete_server_settings(seeded, s
     )
     with TestClient(create_app(configured, seeded)) as client:
         assert client.get("/v1/health/ready").json()["email_available"] is True
+
+
+def test_worker_uses_configured_email_provider(monkeypatch, settings):
+    from campusmatch.api.email import FakeEmailProvider
+
+    mail = FakeEmailProvider()
+    delivered_with = []
+    monkeypatch.setenv("TELEGRAM_MODE", "off")
+    monkeypatch.setattr(
+        "campusmatch.ingest.worker.email_provider_from_settings",
+        lambda config: mail,
+    )
+    monkeypatch.setattr("campusmatch.ingest.worker.generate", lambda *_: 0)
+    monkeypatch.setattr(
+        "campusmatch.ingest.worker.send_email_digests",
+        lambda _engine, _settings, provider: delivered_with.append(provider),
+    )
+    monkeypatch.setattr("campusmatch.ingest.worker.embed_once", lambda *_: False)
+
+    work(None, settings, once=True)
+
+    assert delivered_with == [mail]
 
 
 def test_digest_email_contains_roles_and_escapes_listing_text(settings):
