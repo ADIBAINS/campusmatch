@@ -20,7 +20,10 @@ test("chat, evidence, refresh, comparison and owner decisions", async ({ page })
   await expect(pebble.getByText("Unverified", { exact: true })).toBeVisible();
   await pebble.getByRole("button", { name: "View evidence" }).click();
   const evidence = page.getByRole("dialog", { name: "Employer evidence" });
-  await expect(evidence.getByText("₹20,000 per month", { exact: false })).toBeVisible();
+  await expect(evidence.getByRole("heading", { name: "Employer description" })).toBeVisible();
+  await expect(evidence.locator(".employer-description")).toContainText("₹20,000 per month");
+  await expect(evidence.locator("blockquote").filter({ hasText: "₹20,000 per month" })).toBeVisible();
+  await expect(evidence.getByText("Build internal APIs and improve PostgreSQL queries", { exact: false })).toBeVisible();
   await expect(evidence.getByRole("link", { name: "Employer listing" })).toHaveAttribute("href", /example.org/);
   await evidence.getByText("Listing verification", { exact: true }).click();
   await expect(evidence.getByText("No conclusive link check in the last seven days.")).toBeVisible();

@@ -24,7 +24,16 @@ export type Card = {
   source_mode: "fixture" | "live"; career_stage?: "internship" | "graduate" | "junior" | "advanced" | "unknown"; pay: string; pay_status: string;
   classification: { role: string; seniority: string; technical_discipline: string | null };
   locations: { mode: "office" | "remote"; place: string }[];
-  board_fields: { source_kind: "employer_board_field"; field: string; label: string; value: unknown }[];
+  board_fields: {
+    source_kind: "employer_board_field"; field: string; label: string; value: unknown;
+    message?: string | null;
+  }[];
+  description?: string | null;
+  created_on_board?: string | null;
+  first_seen?: string;
+  last_checked?: string;
+  old_posting_warning?: { age_days: number; threshold_days: number; message: string } | null;
+  stated_requirements?: { text: string; interpreted: boolean; message: string | null }[];
   eligibility: string; skills: string[]; unknowns: string[]; last_verified: string; url: string | null;
   feedback: "saved" | "hidden" | null; evidence: { source_kind: "employer_quote"; field: string; quote: string; start: number; end: number }[];
   verification_status?: "verified" | "unverified" | "suspect";
@@ -79,6 +88,12 @@ export function placeName(place: {mode: string; place: string}) {
 }
 export function verified(value: string) {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+}
+
+export function timestamp(value: string) {
+  return `${new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+  }).format(new Date(value))} UTC`;
 }
 
 export function criteriaChips(criteria: Criteria) {

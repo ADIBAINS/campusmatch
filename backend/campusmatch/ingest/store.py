@@ -107,6 +107,7 @@ def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
                     "technical_status",
                     "technical" if "discipline" in job.get("evidence", {}) else "uncertain",
                 ),
+                source_created_at=job.get("source_created_at"),
                 search_aliases=alias.strip(),
                 search_vector=fts,
                 source_reference=job.get("source_reference", {"url": job["url"]}),

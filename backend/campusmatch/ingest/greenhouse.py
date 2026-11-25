@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from html import unescape
 from html.parser import HTMLParser
 import logging
@@ -15,6 +16,7 @@ from sqlalchemy import insert, select, text, update
 
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import jobs, sources, sync_runs
+from campusmatch.ingest.board_config import company_display_name
 from campusmatch.ingest.store import upsert_job
 from campusmatch.search.contracts import CITY_ALIASES, INDIA_CITIES, role_family, skill_id
 from campusmatch.search.repository import safe_url
@@ -91,6 +93,31 @@ def normalize_html(value):
         )
         if line
     )
+
+
+def parse_source_time(value):
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        if isinstance(value, (int, float)):
+            seconds = value / 1000 if abs(value) >= 1_000_000_000_000 else value
+            return int(datetime.fromtimestamp(seconds, UTC).timestamp())
+        if isinstance(value, str):
+            candidate = value.strip()
+            if not candidate:
+                return None
+            if re.fullmatch(r"-?\d+(?:\.\d+)?", candidate):
+                number = float(candidate)
+                seconds = number / 1000 if abs(number) >= 1_000_000_000_000 else number
+                return int(datetime.fromtimestamp(seconds, UTC).timestamp())
+            parsed = datetime.fromisoformat(candidate.replace("Z", "+00:00"))
+            # Do not invent a timezone for a source date that omits its offset.
+            if parsed.tzinfo is None:
+                return None
+            return int(parsed.astimezone(UTC).timestamp())
+    except (OverflowError, OSError, ValueError):
+        return None
+    return None
 
 
 @dataclass(frozen=True)
@@ -251,7 +278,7 @@ INDIA_OFFICES = {
 }
 
 
-def normalize_job(board, item):
+def normalize_job(board, item, provider="greenhouse"):
     identifier = str(item["id"])
     title = " ".join(item["title"].split())
     raw_location = " ".join((item.get("location") or {}).get("name", "").split())
@@ -261,7 +288,7 @@ def normalize_job(board, item):
     link = safe_url(item["absolute_url"])
     if not title or not link:
         raise ValueError("Posting lacks a safe canonical URL or title")
-    company = " ".join((item.get("company_name") or board).split())
+    company = company_display_name(provider, board, item.get("company_name"))
     quotes = {}
     places = []
     board_fields = item.get("board_fields") or {
@@ -269,9 +296,12 @@ def normalize_job(board, item):
         for key, value in {
             "location": raw_location or None,
             "company_name": item.get("company_name"),
+            "created_at": item.get("created_at"),
+            "team": item.get("departments"),
         }.items()
         if value is not None
     }
+    source_fields = item.get("source_fields", item)
     workplace_type = str(board_fields.get("workplace_type") or "").casefold()
     if workplace_type == "remote":
         scope = raw_location.strip().casefold()
@@ -417,9 +447,14 @@ def normalize_job(board, item):
         "job_type": "internship" if INTERN.search(title) else "other",
         "closed": item.get("closed") is True or item.get("status") == "closed",
         "seniority": seniority,
-        "source_fields": item.get("source_fields", item),
+        "source_fields": source_fields,
         "board_fields": board_fields,
         "technical_status": technical_status,
+        "source_created_at": parse_source_time(
+            source_fields.get("createdAt", source_fields.get("created_at"))
+            if isinstance(source_fields, dict)
+            else None
+        ),
         "locations": sorted(set(places)),
         "pay_status": pay_status,
         **compensation,

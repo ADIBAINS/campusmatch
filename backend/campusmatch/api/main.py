@@ -109,7 +109,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0006":
+                if revision != "0007":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":
@@ -240,7 +240,9 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
     def details(job_id: str, request: Request):
         session = owner(request, required=False)
         with engine.connect() as connection:
-            result = job_details(connection, settings, session, job_id)
+            result = job_details(
+                connection, settings, session, job_id, include_description=True
+            )
         if result is None:
             raise HTTPException(404, "Job not found")
         return result

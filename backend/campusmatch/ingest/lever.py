@@ -27,6 +27,7 @@ def normalize_lever(board, posting):
     item = normalize_job(board, {
         "id": external,
         "title": posting["text"],
+        "company_name": posting.get("companyName"),
         "location": {"name": location},
         "content": "\n".join(filter(None, sections)),
         "absolute_url": posting["hostedUrl"],
@@ -36,6 +37,7 @@ def normalize_lever(board, posting):
             for key, value in {
                 "workplace_type": posting.get("workplaceType"),
                 "location": location or None,
+                "country": posting.get("country"),
                 "all_locations": posting.get("allLocations"),
                 "commitment": categories.get("commitment"),
                 "team": categories.get("team"),
@@ -45,7 +47,7 @@ def normalize_lever(board, posting):
             }.items()
             if value is not None
         },
-    })
+    }, provider="lever")
     if INTERN.search(categories.get("commitment") or ""):
         item.update(job_type="internship", seniority="intern")
     item["id"] = f"lever:{board}:{external}"

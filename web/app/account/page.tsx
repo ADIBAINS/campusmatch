@@ -160,7 +160,9 @@ export default function AccountPage() {
                   {job.status !== "open" && <span className="fact uncertain">{job.status === "closed" ? "Closed" : "Verification overdue"}</span>}
                 </div>
                 <div className="account-actions">
-                  <button className="text-button" onClick={() => setEvidence(job)}>Evidence</button>
+                  <button className="text-button" disabled={active} onClick={() => void act(async () => {
+                    setEvidence(await api<Card>(`/jobs/${encodeURIComponent(job.id)}`));
+                  })}>Evidence</button>
                   <button className="secondary" disabled={active} onClick={() => void act(async () => {
                     await api(`/me/jobs/${encodeURIComponent(job.id)}/feedback`, "PUT", { state: "clear" });
                     await refresh();

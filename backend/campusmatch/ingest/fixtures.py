@@ -35,6 +35,12 @@ def seed(engine):
             hours_ago = row.pop("last_seen_hours_ago", 0)
             if row.pop("provenance") != "fixture":
                 raise ValueError("Only fixture listings may be seeded")
+            row["source_fields"] = {
+                "title": row["title"],
+                "company_name": row["company"],
+                "description": row["text"],
+                "url": row["url"],
+            }
             upsert_job(connection, FIXTURE_SOURCE, row, now - hours_ago * 3600, queued_at=now)
     return len(corpus)
 

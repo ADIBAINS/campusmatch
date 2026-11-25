@@ -1,3 +1,4 @@
+import re
 from urllib.parse import urlsplit
 
 from sqlalchemy import and_, case, exists, func, literal_column, or_, select
@@ -246,9 +247,45 @@ def safe_url(value):
     return None
 
 
+def requirement_statements(description, evidence_rows, has_rules):
+    results = []
+    for line in description.splitlines():
+        statement = line.strip()
+        if not statement or not re.search(
+            r"\b(?:degree|bachelor|master|graduate|graduat|batch|pass[ -]?out|eligible|eligibility|student)\b",
+            statement,
+            re.IGNORECASE,
+        ):
+            continue
+        is_graduation_statement = re.search(
+            r"\b(?:graduate|graduat|batch|pass[ -]?out|class of)\b",
+            statement,
+            re.IGNORECASE,
+        )
+        interpreted = bool(
+            is_graduation_statement
+            and has_rules
+            and any(
+                span["field"] == "eligibility"
+                and statement.casefold() in span["quote"].casefold()
+                for span in evidence_rows
+            )
+        )
+        results.append(
+            {
+                "text": statement,
+                "interpreted": interpreted,
+                "message": None
+                if interpreted
+                else "CampusMatch couldn't interpret this requirement.",
+            }
+        )
+    return results
+
+
 def card(
     connection, row, owner=None, year=None, search_now=None, freshness_hours=48,
-    verification_threshold=50,
+    verification_threshold=50, include_details=False, old_posting_warning_days=180,
 ):
     job_id, revision = row["id"], row["revision"]
 
@@ -306,7 +343,52 @@ def card(
         )
     ):
         status = "unverified"
-    return {
+    employer_quotes = [
+        {
+            "source_kind": span["source_kind"],
+            **{k: span[k] for k in ("field", "quote", "start", "end")},
+        }
+        for span in connection.execute(
+            select(evidence)
+            .where(
+                evidence.c.job_id == job_id,
+                evidence.c.revision == revision,
+                evidence.c.source_kind == "employer_quote",
+            )
+            .order_by(*evidence.primary_key.columns)
+        ).mappings()
+    ]
+    board_field_values = []
+    for field, value in (row["board_fields"] or {}).items():
+        if value in (None, "", [], {}):
+            continue
+        if field == "created_at" and row["source_created_at"] is not None:
+            continue
+        board_field_values.append(
+            {
+                "source_kind": "employer_board_field",
+                "field": field,
+                "label": {
+                    "workplace_type": "Workplace type",
+                    "location": "Location",
+                    "country": "Country",
+                    "all_locations": "All locations",
+                    "commitment": "Commitment",
+                    "team": "Team",
+                    "department": "Department",
+                    "salary_range": "Pay range",
+                    "created_at": "Created on employer's board",
+                    "company_name": "Company name",
+                }.get(field, field.replace("_", " ").title()),
+                "value": value,
+                "message": (
+                    "CampusMatch couldn't interpret this board date."
+                    if field == "created_at" and row["source_created_at"] is None
+                    else None
+                ),
+            }
+        )
+    result = {
         **evaluate_verification(
             connection, row, search_now if search_now is not None else epoch(),
             freshness_hours=freshness_hours, threshold=verification_threshold,
@@ -335,26 +417,7 @@ def card(
         "years": allowed,
         "denied_years": denied,
         "skills": sorted(p["skill"] for p in facts(skills)),
-        "board_fields": [
-            {
-                "source_kind": "employer_board_field",
-                "field": field,
-                "label": {
-                    "workplace_type": "Workplace type",
-                    "location": "Location",
-                    "all_locations": "All locations",
-                    "commitment": "Commitment",
-                    "team": "Team",
-                    "department": "Department",
-                    "salary_range": "Pay range",
-                    "created_at": "Created on employer's board",
-                    "company_name": "Company name",
-                }.get(field, field.replace("_", " ").title()),
-                "value": value,
-            }
-            for field, value in (row["board_fields"] or {}).items()
-            if value not in (None, "", [], {})
-        ],
+        "board_fields": board_field_values,
         "unknowns": [
             field
             for field, missing in (
@@ -368,25 +431,46 @@ def card(
         "last_verified": utc(row["last_seen"]),
         "url": safe_url(row["url"]),
         "feedback": decision,
-        "evidence": [
-            {
-                "source_kind": span["source_kind"],
-                **{k: span[k] for k in ("field", "quote", "start", "end")},
-            }
-            for span in connection.execute(
-                select(evidence)
-                .where(
-                    evidence.c.job_id == job_id,
-                    evidence.c.revision == revision,
-                    evidence.c.source_kind == "employer_quote",
-                )
-                .order_by(*evidence.primary_key.columns)
-            ).mappings()
-        ],
+        "evidence": employer_quotes,
     }
+    if include_details:
+        # Older revisions may contain synthesized text without retained source
+        # provenance.
+        description = row["text"] if row["source_fields"] is not None else None
+        age_days = (
+            max(0, (search_now - row["source_created_at"]) // 86400)
+            if row["source_created_at"] is not None and search_now is not None
+            else None
+        )
+        result.update(
+            description=description,
+            created_on_board=(
+                utc(row["source_created_at"])
+                if row["source_created_at"] is not None
+                else None
+            ),
+            first_seen=utc(row["first_seen"]),
+            last_checked=utc(row["last_seen"]),
+            old_posting_warning=(
+                {
+                    "age_days": age_days,
+                    "threshold_days": old_posting_warning_days,
+                    "message": (
+                        f"This posting is over {old_posting_warning_days} days old. "
+                        "Check the employer listing for current details."
+                    ),
+                }
+                if age_days is not None and age_days > old_posting_warning_days
+                else None
+            ),
+            stated_requirements=requirement_statements(
+                description or "", employer_quotes, bool(allowed or denied)
+            ),
+        )
+    return result
 
 
-def job_details(connection, settings, owner, job_id, year=None):
+def job_details(connection, settings, owner, job_id, year=None, include_description=False):
     row = (
         connection.execute(
             select(*columns)
@@ -408,6 +492,8 @@ def job_details(connection, settings, owner, job_id, year=None):
             epoch(settings.search_time()),
             settings.freshness_hours,
             settings.verification_threshold,
+            include_description,
+            settings.old_posting_warning_days,
         )
         if row
         else None

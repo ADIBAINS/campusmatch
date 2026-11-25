@@ -20,6 +20,7 @@ EmployerQuoteField = Literal[
 BoardField = Literal[
     "workplace_type",
     "location",
+    "country",
     "all_locations",
     "commitment",
     "team",

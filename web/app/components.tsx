@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, Bookmark, CalendarCheck, Check, CircleHelp, Eye, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
-import { type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, verified } from "./types";
+import { type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, timestamp, verified } from "./types";
 
 export function Dialog({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -70,7 +70,25 @@ export function Evidence({ card, close, explanation }: {
     <div className="detail-title"><h3>{card.title}</h3><p>{card.company} · Revision {card.revision} · {card.status === "open" ? "Open" : card.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
     {!!card.board_fields.length && <section><h4>Employer board fields</h4>
       {card.board_fields.map((field, index) => <p key={`${field.field}/${index}`}><strong>{field.label}:</strong> {Array.isArray(field.value) ? field.value.join(", ") :
-        field.value && typeof field.value === "object" ? JSON.stringify(field.value) : String(field.value)}</p>)}
+        field.value && typeof field.value === "object" ? JSON.stringify(field.value) : String(field.value)}
+        {field.message && <span className="muted"> {field.message}</span>}</p>)}
+    </section>}
+    {card.description !== undefined && <section><h4>Employer description</h4>
+      <div className="employer-description">{card.description === null
+        ? "Description unavailable for this stored revision."
+        : card.description || "No description was included in this revision."}</div>
+    </section>}
+    {card.first_seen && card.last_checked && <section><h4>Posting dates</h4>
+      <p>Created on employer's board: {card.created_on_board ? timestamp(card.created_on_board) : "No parsed creation timestamp available"}</p>
+      <p>First seen by CampusMatch: {timestamp(card.first_seen)}</p>
+      <p>Last checked: {timestamp(card.last_checked)}</p>
+    </section>}
+    {card.old_posting_warning && <p className="notice" role="note">{card.old_posting_warning.message}</p>}
+    {!!card.skills.length && <section><h4>Skills detected by CampusMatch</h4><p>{card.skills.join(", ")}</p></section>}
+    {!!card.stated_requirements?.length && <section><h4>Requirements stated by employer</h4>
+      {card.stated_requirements.map((requirement, index) => <p key={`${index}/${requirement.text}`}>
+        “{requirement.text}” {requirement.message && <span className="muted">{requirement.message}</span>}
+      </p>)}
     </section>}
     <section><h4>CampusMatch classification</h4>
       <p>Role family: {card.classification.role} · Seniority: {card.classification.seniority} · Technical discipline: {card.classification.technical_discipline ?? "uncertain"}</p>
@@ -89,8 +107,10 @@ export function Evidence({ card, close, explanation }: {
           {reason.evidence.map((span) => <p key={span.start}>“{span.quote}”</p>)}
         </li>)}</ul>}
     </details>}
-    <div className="detail-footer"><span>Source checked {verified(card.last_verified)}</span>
-      {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">Employer listing <ArrowUpRight size={16}/></a>}
+    <div className="detail-footer">
+      {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">
+        {card.source_mode === "fixture" ? "Employer listing" : "Apply on employer site"} <ArrowUpRight size={16}/>
+      </a>}
     </div>
   </Dialog>;
 }

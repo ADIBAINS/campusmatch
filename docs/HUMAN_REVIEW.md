@@ -182,3 +182,15 @@ In one minute, explain how the importer derives each fact, how the revision bind
   3. What prevents a CampusMatch classification from grounding an employer claim?
 - Files to read: `backend/campusmatch/ingest/lever.py`, `backend/campusmatch/ingest/greenhouse.py`, `backend/campusmatch/search/repository.py`, `backend/campusmatch/agent/contracts.py`
 - Reviewed by human: [ ] yes, date:
+
+### Job detail and source dates | Fix issue 2
+
+- What it does: Stores the source-provided creation time on each revision, serves the employer-authored plain-text description only from the job detail endpoint, and returns labeled board fields plus first-seen and last-checked timestamps.
+- Why this design: Search cards stay compact, old revisions without retained source fields are not mislabeled as verbatim employer descriptions, and a neutral configurable age notice uses only a source-supplied creation time.
+- One-minute explanation: The importer keeps the raw feed fields per revision and parses its creation timestamp only when it has an explicit timezone or epoch value. The detail serializer returns the normalized plain-text description, structured board fields, and three distinct dates; unparsed requirement statements remain visible with a notice instead of being called eligible.
+- Three questions an interviewer might ask:
+  1. Why is the full description omitted from search cards and historical revisions without raw source fields?
+  2. How do you distinguish a source creation date from CampusMatch's first-seen and last-checked dates?
+  3. Why is an unparsed graduation or degree statement shown instead of discarded or treated as a hard rule?
+- Files to read: `backend/campusmatch/ingest/greenhouse.py`, `backend/campusmatch/ingest/lever.py`, `backend/campusmatch/search/repository.py`, `backend/migrations/versions/0007_source_created_at.py`, `web/app/components.tsx`
+- Reviewed by human: [ ] yes, date:

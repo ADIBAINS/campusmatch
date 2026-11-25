@@ -1,17 +1,21 @@
 import json
+from dataclasses import replace
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import insert, select, text
 
 from campusmatch.agent.contracts import verified_claims
+from campusmatch.api.main import create_app
 from campusmatch.cli import ROOT
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import evidence, revisions, sources
 from campusmatch.ingest.lever import normalize_lever
 from campusmatch.ingest.store import upsert_job
 from campusmatch.search.repository import job_details
+from campusmatch.settings import FIXTURE_TIME
 
 
 def test_lever_keeps_board_fields_and_classifications_out_of_employer_quotes():
@@ -143,30 +147,76 @@ def test_0006_migrates_existing_evidence_as_unclassified(database):
             text(
                 "INSERT INTO jobs (id, source_id, external_id, current_revision, active, "
                 "first_seen, last_seen, misses) "
-                "VALUES ('legacy-job', 'legacy-source', 'legacy-job', 1, 1, 1, 1, 0)"
-            )
+                "VALUES (:id, :source_id, :external_id, NULL, :active, "
+                ":first_seen, :last_seen, :misses)"
+            ),
+            {
+                "id": "legacy-job",
+                "source_id": "legacy-source",
+                "external_id": "legacy-job",
+                "active": True,
+                "first_seen": 1,
+                "last_seen": 1,
+                "misses": 0,
+            },
         )
         connection.execute(
             text(
                 "INSERT INTO job_revisions "
                 "(job_id, revision, hash, text, created_at, title, company, url, role, "
                 "job_type, pay_status, seniority, search_aliases, source_reference) "
-                "VALUES ('legacy-job', 1, 'hash', 'old text', 1, 'Intern', 'Example', "
-                "'https://example.org/job', 'other', 'internship', 'unknown', 'intern', "
-                "'', '{}')"
-            )
+                "VALUES (:job_id, :revision, :hash, :text, :created_at, :title, :company, "
+                ":url, :role, :job_type, :pay_status, :seniority, :search_aliases, "
+                ":source_reference)"
+            ),
+            {
+                "job_id": "legacy-job",
+                "revision": 1,
+                "hash": "hash",
+                "text": "old text",
+                "created_at": 1,
+                "title": "Intern",
+                "company": "Example",
+                "url": "https://example.org/job",
+                "role": "other",
+                "job_type": "internship",
+                "pay_status": "unknown",
+                "seniority": "intern",
+                "search_aliases": "",
+                "source_reference": "{}",
+            },
+        )
+        connection.execute(
+            text("UPDATE jobs SET current_revision = :revision WHERE id = :job_id"),
+            {"revision": 1, "job_id": "legacy-job"},
         )
         connection.execute(
             text(
-                "INSERT INTO evidence (job_id, revision, field, start, end, quote) "
-                "VALUES ('legacy-job', 1, 'discipline', 0, 5, 'Intern')"
-            )
+                'INSERT INTO evidence (job_id, revision, field, "start", "end", quote) '
+                "VALUES (:job_id, :revision, :field, :start, :end, :quote)"
+            ),
+            {
+                "job_id": "legacy-job",
+                "revision": 1,
+                "field": "discipline",
+                "start": 0,
+                "end": 5,
+                "quote": "Intern",
+            },
         )
         connection.execute(
             text(
-                "INSERT INTO evidence (job_id, revision, field, start, end, quote) "
-                "VALUES ('legacy-job', 1, 'skills', 0, 3, 'old')"
-            )
+                'INSERT INTO evidence (job_id, revision, field, "start", "end", quote) '
+                "VALUES (:job_id, :revision, :field, :start, :end, :quote)"
+            ),
+            {
+                "job_id": "legacy-job",
+                "revision": 1,
+                "field": "skills",
+                "start": 0,
+                "end": 3,
+                "quote": "old",
+            },
         )
     with database.begin() as connection:
         config.attributes["connection"] = connection
@@ -188,3 +238,112 @@ def test_0006_migrates_existing_evidence_as_unclassified(database):
     assert fixture_quote.source_kind == "employer_quote"
     assert old_revision.technical_status == "technical"
     assert old_revision.source_fields is None
+    assert old_revision.source_created_at is None
+
+
+def test_job_detail_exposes_full_plain_text_and_employer_fields_only_on_detail(
+    database, settings
+):
+    posting = {
+        "id": "synthetic-details",
+        "text": "Backend Engineering Intern",
+        "workplaceType": "hybrid",
+        "country": "India",
+        "categories": {
+            "location": "Bengaluru",
+            "commitment": "Intern",
+            "team": "Platform",
+            "department": "Engineering",
+        },
+        "allLocations": ["Bengaluru", "Pune"],
+        "salaryRange": {
+            "currency": "INR",
+            "min": 25000,
+            "max": 30000,
+            "interval": "month",
+        },
+        "createdAt": (epoch(FIXTURE_TIME) - 181 * 86400) * 1000,
+        "description": (
+            "<h2>Requirements</h2><ul>"
+            "<li>Bachelor's degree in engineering.</li>"
+            "<li>2027 batch preferred.</li>"
+            "</ul>"
+        ),
+        "hostedUrl": "https://jobs.example.org/synthetic-details",
+    }
+    job = normalize_lever("drivetrain", posting)
+    now = epoch(settings.search_time())
+    with database.begin() as connection:
+        connection.execute(
+            insert(sources).values(
+                id="synthetic-detail-source",
+                provider="lever",
+                board="drivetrain",
+                mode="fixture",
+                created_at=now,
+            )
+        )
+        upsert_job(connection, "synthetic-detail-source", job, now)
+
+    with TestClient(create_app(settings, database)) as client:
+        detail = client.get(f"/v1/jobs/{job['id']}")
+        listing = client.post(
+            "/v1/search",
+            json={"criteria": {"query": ""}},
+            headers={"X-CampusMatch": "1"},
+        )
+
+    assert detail.status_code == 200
+    data = detail.json()
+    assert data["company"] == "Drivetrain"
+    assert data["description"] == (
+        "Requirements\nBachelor's degree in engineering.\n2027 batch preferred."
+    )
+    assert "<" not in data["description"]
+    assert data["created_on_board"] is not None
+    assert data["created_on_board"].endswith("+00:00")
+    assert data["created_on_board"] != data["first_seen"]
+    assert data["first_seen"] == data["last_checked"]
+    assert data["old_posting_warning"]["age_days"] == 181
+    assert any(
+        statement["text"] == "2027 batch preferred."
+        and not statement["interpreted"]
+        and statement["message"] == "CampusMatch couldn't interpret this requirement."
+        for statement in data["stated_requirements"]
+    )
+    assert {
+        field["field"] for field in data["board_fields"]
+    } >= {
+        "workplace_type",
+        "location",
+        "country",
+        "all_locations",
+        "commitment",
+        "team",
+        "department",
+        "salary_range",
+    }
+    country = next(field for field in data["board_fields"] if field["field"] == "country")
+    assert verified_claims(
+        json.dumps(
+            {
+                "claims": [
+                    {
+                        "job_id": job["id"],
+                        "revision": 1,
+                        "source_kind": "employer_board_field",
+                        "field": country["field"],
+                        "quote": country["value"],
+                    }
+                ]
+            }
+        ),
+        [data],
+    )
+    assert listing.status_code == 200
+    assert "description" not in listing.json()["cards"][0]
+    assert "stated_requirements" not in listing.json()["cards"][0]
+
+    with TestClient(create_app(replace(settings, old_posting_warning_days=200), database)) as client:
+        detail = client.get(f"/v1/jobs/{job['id']}")
+    assert detail.json()["old_posting_warning"] is None

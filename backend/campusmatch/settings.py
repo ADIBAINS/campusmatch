@@ -36,6 +36,7 @@ class Settings:
     max_output_tokens: int = int(env("AGENT_MAX_OUTPUT_TOKENS", "400"))
     freshness_hours: int = int(env("FRESHNESS_HOURS", "48"))
     verification_threshold: int = int(env("VERIFICATION_THRESHOLD", "50"))
+    old_posting_warning_days: int = int(env("OLD_POSTING_WARNING_DAYS", "180"))
     source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
     boards: tuple = tuple(
         filter(None, (x.strip() for x in env("GREENHOUSE_BOARDS", "").split(",")))
@@ -89,6 +90,8 @@ class Settings:
             raise ValueError("FUSION_WEIGHT must be between zero and one")
         if not 16 <= self.verification_threshold <= 100:
             raise ValueError("VERIFICATION_THRESHOLD must be between 16 and 100")
+        if self.old_posting_warning_days < 1:
+            raise ValueError("OLD_POSTING_WARNING_DAYS must be positive")
 
     def search_time(self):
         if self.search_as_of is not None:

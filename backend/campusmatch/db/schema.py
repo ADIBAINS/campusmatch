@@ -114,6 +114,7 @@ revisions = table(
     C("source_fields", JSON),
     C("board_fields", JSON),
     C("technical_status", String(20)),
+    time("source_created_at"),
     C("search_aliases", Text, nullable=False),
     C("search_vector", Text().with_variant(TSVECTOR(), "postgresql")),
     C("source_reference", JSON, nullable=False),
