@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function say(page: Page, message: string) {
   const ready = page.getByRole("button", { name: "Run keyword search" });
   await expect(ready).toBeEnabled();
-  const input = page.getByRole("textbox", { name: "Message the search assistant" });
+  const input = page.getByRole("textbox", { name: "Refine your role search" });
   await input.fill(message);
   const response = page.waitForResponse((res) => res.url().endsWith("/turns") && res.request().method() === "POST");
   await input.press("Enter");
@@ -11,26 +11,31 @@ async function say(page: Page, message: string) {
   await expect(ready).toBeEnabled();
 }
 
+async function expectLatestResponse(page: Page, text: string) {
+  await expect(page.locator(".latest-response")).toHaveText(text);
+}
+
 test("chat, evidence, refresh, comparison and owner decisions", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/search/");
   await expect(page.getByText("Fixture demo")).toBeVisible();
+  await expect(page.getByText("These listings are fictional.")).toBeVisible();
+  await expect(page.getByText("Guest data is kept for 7 days.")).toBeVisible();
   await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
-  await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
+  await expectLatestResponse(page, "Found 3 matching internships.");
   const pebble = page.getByRole("article", { name: "Backend Engineering Intern" });
-  await expect(pebble.getByText("Unverified", { exact: true })).toBeVisible();
-  await pebble.getByRole("button", { name: "View evidence" }).click();
-  const evidence = page.getByRole("dialog", { name: "Employer evidence" });
+  await expect(pebble.locator(".job-verification")).toContainText("Unverified");
+  await pebble.getByRole("button", { name: "Backend Engineering Intern" }).click();
+  const evidence = page.getByRole("region", { name: "Employer evidence" });
   await expect(evidence.getByText("₹20,000 per month", { exact: false })).toBeVisible();
-  await expect(evidence.getByRole("link", { name: "Employer listing" })).toHaveAttribute("href", /example.org/);
-  await evidence.getByText("Listing verification", { exact: true }).click();
+  await expect(evidence.getByRole("link", { name: "Apply" })).toHaveAttribute("href", /example.org/);
   await expect(evidence.getByText("No conclusive link check in the last seven days.")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
+  await expectLatestResponse(page, "Found 3 matching internships.");
   await say(page, "Remote within India works too. Only show confirmed paid roles.");
   await expect(page.getByText("Confirmed paid", { exact: true })).toBeVisible();
   const orbit = page.getByRole("article", { name: "Platform API Intern" });
-  await expect(orbit.getByText("Graduation rule unspecified")).toBeVisible();
+  await expect(orbit.getByText("Eligibility not stated")).toBeVisible();
   await say(page, "Why is the second one here? Am I eligible?");
   await expect(evidence).toBeVisible();
   await page.keyboard.press("Escape");
@@ -39,7 +44,7 @@ test("chat, evidence, refresh, comparison and owner decisions", async ({ page })
   await pebble.getByRole("button", { name: "Add to comparison" }).click();
   await orbit.getByRole("button", { name: "Add to comparison" }).click();
   await page.getByRole("button", { name: "Compare 2" }).click();
-  await expect(page.getByRole("dialog", { name: "Compare internships" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Compare roles" })).toBeVisible();
   await page.keyboard.press("Escape");
   await orbit.getByRole("button", { name: "Hide internship" }).click();
   await page.getByRole("combobox", { name: "Reason (optional)" }).selectOption("too_senior");
@@ -53,33 +58,55 @@ test("chat, evidence, refresh, comparison and owner decisions", async ({ page })
 });
 
 test("keyword search, filter controls, and mobile widths", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/search/");
   await expect(page.getByText("Fixture demo")).toBeVisible();
   const keyword = page.getByRole("textbox", { name: "Direct keyword search" });
   await expect(page.getByRole("button", { name: "Run keyword search" })).toBeEnabled();
   await keyword.fill("golang");
   await page.getByRole("button", { name: "Run keyword search" }).click();
-  await expect(page.getByText("Found 1 matching internship.")).toBeVisible();
+  await expectLatestResponse(page, "Found 1 matching internship.");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("textbox", { name: "Office cities" }).fill("Delhi NCR");
-  await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page.getByText("No internships match", { exact: true })).toBeVisible();
-  for (const width of [320, 375, 414, 768, 1440]) {
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByText("No roles match", { exact: true })).toBeVisible();
+  for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
 
-test("inbox opt-in uses the current session's saved preferences", async ({ page }) => {
-  await page.goto("/");
+test("filter dialog traps focus, returns it to the opener, and reflows at zoom-equivalent widths", async ({ page }) => {
+  await page.goto("/search/");
+  const filters = page.getByRole("button", { name: "Filters", exact: true });
+  await expect(filters).toBeEnabled();
+  await filters.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Edit search filters" });
+  await expect(dialog).toBeVisible();
+  const close = dialog.getByRole("button", { name: "Close dialog" });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Save preferences" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(filters).toBeFocused();
+
+  for (const width of [720, 512]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test("alerts opt-in uses the current session's saved preferences", async ({ page }) => {
+  await page.goto("/search/");
   await expect(page.getByText("Fixture demo")).toBeVisible();
   const filters = page.getByRole("button", { name: "Filters", exact: true });
   await expect(filters).toBeEnabled();
   await filters.click();
   await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.getByText("Preferences saved for new conversations.")).toBeVisible();
-  await page.getByRole("link", { name: "Inbox" }).click();
-  await expect(page.getByRole("heading", { name: "Internship inbox" })).toBeVisible();
+  await expect(page.getByText("Preferences saved for new searches.")).toBeVisible();
+  await page.getByRole("link", { name: "Alerts" }).click();
+  await expect(page.getByRole("heading", { name: "Alerts" })).toBeVisible();
   await page.getByRole("button", { name: "Turn on daily digest" }).click();
   await expect(page.getByRole("button", { name: "Turn off daily digest" })).toBeVisible();
   await page.reload();
@@ -87,19 +114,37 @@ test("inbox opt-in uses the current session's saved preferences", async ({ page 
 });
 
 test("an empty search explains an earlier exclusion and offers a one-click recovery", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/search/");
   await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
-  await expect(page.getByText("Found 3 matching internships.")).toBeVisible();
+  await expectLatestResponse(page, "Found 3 matching internships.");
   await say(page, "Remote within India works too. Only show confirmed paid roles.");
   await say(page, "Only roles that explicitly accept my batch.");
   await say(page, "Actually, remote only.");
-  await expect(page.getByText("No internships match", { exact: true })).toBeVisible();
+  await expect(page.getByText("No roles match", { exact: true })).toBeVisible();
   await page.getByText("Check an earlier result", { exact: true }).click();
   await page.getByRole("button", { name: "Backend Engineering Intern", exact: true }).click();
-  const evidence = page.getByRole("dialog", { name: "Employer evidence" });
+  const evidence = page.getByRole("region", { name: "Employer evidence" });
   await expect(evidence.getByText("No employer-confirmed location matches the search.")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Include unspecified graduation rules 1 match" }).click();
   await expect(page.getByRole("article", { name: "Platform API Intern" })).toBeVisible();
   await expect(page.getByText("Confirmed paid", { exact: true })).toBeVisible();
+});
+
+test("a shared role URL selects the detail and browser Back closes the mobile view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/search/");
+  await expect(page.getByRole("button", { name: "Run keyword search" })).toBeEnabled();
+  const first = page.getByRole("article").first();
+  const id = await first.getAttribute("data-job-id");
+  const title = await first.getAttribute("aria-label");
+  expect(id).not.toBeNull();
+  expect(title).not.toBeNull();
+  if (!id || !title) throw new Error("The first result is missing its title or identifier.");
+  await first.getByRole("button", { name: title }).click();
+  await expect(page).toHaveURL(new RegExp(`[?&]job=${id}`));
+  await expect(page.getByRole("region", { name: "Employer evidence" })).toBeVisible();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/[?&]job=/);
+  await expect(page.getByRole("region", { name: "Employer evidence" })).not.toBeVisible();
 });

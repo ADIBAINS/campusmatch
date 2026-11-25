@@ -395,7 +395,7 @@ class TelegramBot:
                 confirm_token=confirm["callback_data"],
             )
             buttons = [confirm, cancel]
-            linked = connection.scalar(select(auth_accounts.c.username).where(auth_accounts.c.owner == owner))
+            linked = connection.scalar(select(auth_accounts.c.account_id).where(auth_accounts.c.owner == owner))
             self.reply(
                 connection,
                 row,
@@ -412,7 +412,8 @@ class TelegramBot:
             account = eligible_account(connection, owner, code_hash, int(self.clock()))
             if account:
                 button = self.button(connection, owner, "Connect account", "link", code_hash=code_hash)
-                self.reply(connection, row, f"Share your CampusMatch data with web account {account['username']}?", [[button]])
+                identity = account["username"] or account["email"]
+                self.reply(connection, row, f"Share your CampusMatch data with web account {identity}?", [[button]])
             else:
                 self.reply(connection, row, "Use a fresh link code from your CampusMatch web account. Each Telegram chat can link to one account.")
         elif command == "/new":

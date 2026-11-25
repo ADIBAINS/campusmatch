@@ -33,20 +33,25 @@ def issue_link(connection, account, now):
     values = {"code_hash": link_hash(code), "expires_at": now + LINK_MAX_AGE}
     connection.execute(
         upsert(connection, telegram_links)
-        .values(username=account["username"], **values)
-        .on_conflict_do_update(index_elements=[telegram_links.c.username], set_=values)
+        .values(account_id=account["account_id"], **values)
+        .on_conflict_do_update(index_elements=[telegram_links.c.account_id], set_=values)
     )
     return {"code": code, "expires_in": LINK_MAX_AGE}
 
 
 def eligible_account(connection, telegram_owner, code_hash, now, *, lock=False):
     if not code_hash or connection.scalar(
-        select(auth_accounts.c.username).where(auth_accounts.c.owner == telegram_owner)
+        select(auth_accounts.c.account_id).where(auth_accounts.c.owner == telegram_owner)
     ):
         return None
     query = (
-        select(auth_accounts.c.username, auth_accounts.c.owner)
-        .join(telegram_links, telegram_links.c.username == auth_accounts.c.username)
+        select(
+            auth_accounts.c.account_id,
+            auth_accounts.c.username,
+            auth_accounts.c.email,
+            auth_accounts.c.owner,
+        )
+        .join(telegram_links, telegram_links.c.account_id == auth_accounts.c.account_id)
         .where(
             telegram_links.c.code_hash == code_hash, telegram_links.c.expires_at > now
         )
@@ -73,11 +78,11 @@ def attach_telegram(connection, telegram_owner, code_hash, now):
     consumed = connection.scalar(
         delete(telegram_links)
         .where(
-            telegram_links.c.username == account["username"],
+            telegram_links.c.account_id == account["account_id"],
             telegram_links.c.code_hash == code_hash,
             telegram_links.c.expires_at > now,
         )
-        .returning(telegram_links.c.username)
+        .returning(telegram_links.c.account_id)
     )
     if consumed is None:
         return False
@@ -106,7 +111,7 @@ def attach_telegram(connection, telegram_owner, code_hash, now):
     )
     connection.execute(
         update(auth_accounts)
-        .where(auth_accounts.c.username == consumed)
+        .where(auth_accounts.c.account_id == consumed)
         .values(owner=telegram_owner)
     )
     delete_owner(connection, web_owner)
