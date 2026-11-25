@@ -8,12 +8,14 @@ from alembic.config import Config
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from campusmatch.db.core import make_engine
+from campusmatch.db.core import epoch, make_engine
 from campusmatch.db.schema import jobs
 from campusmatch.ingest.corpus import corpus_counts, fetch_corpus, import_csv
+from campusmatch.ingest.diagnostics import service_diagnostics
 from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync
 from campusmatch.ingest.link_checks import observe
+from campusmatch.ingest.reparse import reparse_current
 from campusmatch.ingest.worker import embed_once, replay, work
 from campusmatch.search.contracts import Criteria
 from campusmatch.search.daily_digest import generate
@@ -109,6 +111,12 @@ def main():
     sub.add_parser("digest")
     links = sub.add_parser("verify-links")
     links.add_argument("--limit", type=int, default=25)
+    reparse = sub.add_parser("reparse")
+    reparse_mode = reparse.add_mutually_exclusive_group()
+    reparse_mode.add_argument("--apply", action="store_true")
+    reparse_mode.add_argument("--dry-run", action="store_true")
+    reparse.add_argument("--output", type=Path)
+    sub.add_parser("diagnostics")
     corpus = sub.add_parser("corpus")
     corpus.add_argument("--csv", type=Path)
     corpus.add_argument("--collection")
@@ -194,6 +202,21 @@ def main():
             print(f"Created {generate(engine, settings)} daily digests.")
         elif args.command == "verify-links":
             print(json.dumps({"posting_provenance": "live", "links": observe(engine, settings, args.limit)}))
+        elif args.command == "reparse":
+            report = reparse_current(
+                engine, apply=args.apply, now=epoch()
+            )
+            output = json.dumps(report, indent=2)
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(output + "\n")
+            print(output)
+            if report["errors"]:
+                sys.exit(1)
+        elif args.command == "diagnostics":
+            with engine.connect() as connection:
+                report = service_diagnostics(connection, settings.build_revision)
+            print(json.dumps(report, indent=2))
         elif args.command == "corpus":
             if bool(args.csv) != bool(args.collection):
                 sys.exit("Supply both --csv and --collection.")

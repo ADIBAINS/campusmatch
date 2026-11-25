@@ -12,12 +12,13 @@ from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 
 import httpx2
-from sqlalchemy import insert, select, text, update
+from sqlalchemy import and_, insert, select, text, update
 
 from campusmatch.db.core import epoch
-from campusmatch.db.schema import jobs, sources, sync_runs
+from campusmatch.db.schema import jobs, revisions, sources, sync_runs
 from campusmatch.ingest.board_config import company_display_name
 from campusmatch.ingest.store import upsert_job
+from campusmatch.ingest.version import NORMALIZER_VERSION
 from campusmatch.search.contracts import CITY_ALIASES, INDIA_CITIES, role_family, skill_id
 from campusmatch.search.repository import safe_url
 
@@ -528,11 +529,29 @@ def run_sync(
             )
             if current and not current["enabled"]:
                 raise SourceReadError("Source is disabled")
+            outdated_revision = connection.scalar(
+                select(revisions.c.job_id)
+                .select_from(
+                    jobs.join(
+                        revisions,
+                        and_(
+                            revisions.c.job_id == jobs.c.id,
+                            revisions.c.revision == jobs.c.current_revision,
+                        ),
+                    )
+                )
+                .where(
+                    jobs.c.source_id == source,
+                    revisions.c.normalizer_version != NORMALIZER_VERSION,
+                )
+                .limit(1)
+            )
             if (
                 nightly
                 and current
                 and current["last_complete_at"] is not None
                 and current["last_complete_at"] // 86400 == start // 86400
+                and outdated_revision is None
             ):
                 return None
             if not current:

@@ -161,7 +161,8 @@ export default function AccountPage() {
                 </div>
                 <div className="account-actions">
                   <button className="text-button" disabled={active} onClick={() => void act(async () => {
-                    setEvidence(await api<Card>(`/jobs/${encodeURIComponent(job.id)}`));
+                    const current = await api<Card>(`/jobs/${encodeURIComponent(job.id)}`);
+                    setEvidence({ ...current, revision_changed: current.revision !== job.revision });
                   })}>Evidence</button>
                   <button className="secondary" disabled={active} onClick={() => void act(async () => {
                     await api(`/me/jobs/${encodeURIComponent(job.id)}/feedback`, "PUT", { state: "clear" });

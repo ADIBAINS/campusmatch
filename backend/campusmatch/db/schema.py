@@ -98,6 +98,7 @@ revisions = table(
     fk("job_id", "jobs.id", primary_key=True),
     C("revision", Integer, primary_key=True),
     C("hash", String(64), nullable=False),
+    C("normalizer_version", String(32), nullable=False, server_default="legacy"),
     C("text", Text, nullable=False),
     time("created_at", nullable=False),
     C("title", Text, nullable=False),
@@ -118,6 +119,14 @@ revisions = table(
     C("search_aliases", Text, nullable=False),
     C("search_vector", Text().with_variant(TSVECTOR(), "postgresql")),
     C("source_reference", JSON, nullable=False),
+)
+worker_heartbeats = table(
+    "worker_heartbeats",
+    C("service", String(24), primary_key=True),
+    C("build_revision", String(64), nullable=False),
+    C("normalizer_version", String(32), nullable=False),
+    time("started_at", nullable=False),
+    time("heartbeat_at", nullable=False),
 )
 
 

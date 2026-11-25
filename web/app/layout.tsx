@@ -18,6 +18,9 @@ const jakarta = localFont({
 export const metadata: Metadata = {
   title: "CampusMatch — Internship search",
   description: "Find engineering internships and check the employer evidence behind each match.",
+  other: {
+    "campusmatch-build-revision": process.env.NEXT_PUBLIC_BUILD_REVISION ?? "unknown",
+  },
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en"><body className={`${inter.variable} ${jakarta.variable}`}>{children}</body></html>;

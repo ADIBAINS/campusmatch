@@ -30,6 +30,7 @@ from campusmatch.channels.telegram import TelegramConfig
 from campusmatch.channels.webhook import install_webhook
 from campusmatch.db.core import make_engine, write_transaction
 from campusmatch.db.schema import feedback, profiles, turns
+from campusmatch.ingest.diagnostics import service_diagnostics
 from campusmatch.ingest.store import digest
 from campusmatch.logging import configure_logging
 from campusmatch.search.contracts import Criteria, Input, SearchRequest
@@ -109,11 +110,14 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0007":
+                if revision != "0008":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":
                     connection.execute(text("SELECT '[1]'::vector"))
+                diagnostics = service_diagnostics(
+                    connection, settings.build_revision
+                )
         except SQLAlchemyError:
             raise HTTPException(
                 503, "Database unavailable or migrations pending"
@@ -124,6 +128,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
             "data_mode": settings.data_mode,
             "agent_mode": settings.agent_mode,
             "trace": settings.trace,
+            **diagnostics,
         }
 
     @app.post("/v1/sessions", status_code=201)

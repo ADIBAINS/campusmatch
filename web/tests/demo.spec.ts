@@ -106,3 +106,25 @@ test("an empty search explains an earlier exclusion and offers a one-click recov
   await expect(page.getByRole("article", { name: "Platform API Intern" })).toBeVisible();
   await expect(page.getByText("Confirmed paid", { exact: true })).toBeVisible();
 });
+
+test("open job details detect a changed revision", async ({ page }) => {
+  let detailReads = 0;
+  await page.route("**/v1/jobs/**", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    if (!route.request().url().includes("/why-not") && detailReads++ > 0) {
+      data.revision += 1;
+    }
+    await route.fulfill({ response, json: data });
+  });
+  await page.goto("/");
+  await page.getByText("Service diagnostics").click();
+  await expect(page.getByText(/API build: .*Normalizer:/)).toBeVisible();
+  await expect(page.getByText(/Worker: (unknown|healthy|stale)/)).toBeVisible();
+  await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
+  await page.getByRole("article", { name: "Backend Engineering Intern" })
+    .getByRole("button", { name: "View evidence" }).click();
+  const evidence = page.getByRole("dialog", { name: "Employer evidence" });
+  await expect(evidence.getByText("This posting changed after these results", { exact: false })).toBeVisible();
+  await expect(evidence.getByText(/Revision 2/)).toBeVisible();
+});

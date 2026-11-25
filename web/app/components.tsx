@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, Bookmark, CalendarCheck, Check, CircleHelp, Eye, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
-import { type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, timestamp, verified } from "./types";
+import { api, type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, timestamp, verified } from "./types";
 
 export function Dialog({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -66,38 +66,74 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
 export function Evidence({ card, close, explanation }: {
   card: Card; close: () => void; explanation?: import("./types").EligibilityExplanation;
 }) {
+  const [current, setCurrent] = useState(card);
+  const [revisionCheckFailed, setRevisionCheckFailed] = useState(false);
+  useEffect(() => { setCurrent(card); }, [card]);
+  useEffect(() => {
+    let active = true;
+    let checking = false;
+    async function checkRevision() {
+      if (checking || document.visibilityState === "hidden") return;
+      checking = true;
+      try {
+        const latest = await api<Card>(`/jobs/${encodeURIComponent(current.id)}`);
+        if (!active) return;
+        setRevisionCheckFailed(false);
+        if (latest.revision !== current.revision) {
+          setCurrent({ ...latest, revision_changed: true });
+        }
+      } catch {
+        if (active) setRevisionCheckFailed(true);
+      } finally {
+        checking = false;
+      }
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void checkRevision();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void checkRevision();
+    const interval = window.setInterval(() => void checkRevision(), 60_000);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.clearInterval(interval);
+    };
+  }, [current.id, current.revision]);
   return <Dialog title="Employer evidence" close={close}>
-    <div className="detail-title"><h3>{card.title}</h3><p>{card.company} · Revision {card.revision} · {card.status === "open" ? "Open" : card.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
-    {!!card.board_fields.length && <section><h4>Employer board fields</h4>
-      {card.board_fields.map((field, index) => <p key={`${field.field}/${index}`}><strong>{field.label}:</strong> {Array.isArray(field.value) ? field.value.join(", ") :
+    {current.revision_changed && <p className="notice" role="status">This posting changed after these results were generated. You are viewing the latest revision.</p>}
+    {revisionCheckFailed && <p className="notice" role="status">CampusMatch could not check for posting updates.</p>}
+    <div className="detail-title"><h3>{current.title}</h3><p>{current.company} · Revision {current.revision} · {current.status === "open" ? "Open" : current.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
+    {!!current.board_fields.length && <section><h4>Employer board fields</h4>
+      {current.board_fields.map((field, index) => <p key={`${field.field}/${index}`}><strong>{field.label}:</strong> {Array.isArray(field.value) ? field.value.join(", ") :
         field.value && typeof field.value === "object" ? JSON.stringify(field.value) : String(field.value)}
         {field.message && <span className="muted"> {field.message}</span>}</p>)}
     </section>}
-    {card.description !== undefined && <section><h4>Employer description</h4>
-      <div className="employer-description">{card.description === null
+    {current.description !== undefined && <section><h4>Employer description</h4>
+      <div className="employer-description">{current.description === null
         ? "Description unavailable for this stored revision."
-        : card.description || "No description was included in this revision."}</div>
+        : current.description || "No description was included in this revision."}</div>
     </section>}
-    {card.first_seen && card.last_checked && <section><h4>Posting dates</h4>
-      <p>Created on employer's board: {card.created_on_board ? timestamp(card.created_on_board) : "No parsed creation timestamp available"}</p>
-      <p>First seen by CampusMatch: {timestamp(card.first_seen)}</p>
-      <p>Last checked: {timestamp(card.last_checked)}</p>
+    {current.first_seen && current.last_checked && <section><h4>Posting dates</h4>
+      <p>Created on employer's board: {current.created_on_board ? timestamp(current.created_on_board) : "No parsed creation timestamp available"}</p>
+      <p>First seen by CampusMatch: {timestamp(current.first_seen)}</p>
+      <p>Last checked: {timestamp(current.last_checked)}</p>
     </section>}
-    {card.old_posting_warning && <p className="notice" role="note">{card.old_posting_warning.message}</p>}
-    {!!card.skills.length && <section><h4>Skills detected by CampusMatch</h4><p>{card.skills.join(", ")}</p></section>}
-    {!!card.stated_requirements?.length && <section><h4>Requirements stated by employer</h4>
-      {card.stated_requirements.map((requirement, index) => <p key={`${index}/${requirement.text}`}>
+    {current.old_posting_warning && <p className="notice" role="note">{current.old_posting_warning.message}</p>}
+    {!!current.skills.length && <section><h4>Skills detected by CampusMatch</h4><p>{current.skills.join(", ")}</p></section>}
+    {!!current.stated_requirements?.length && <section><h4>Requirements stated by employer</h4>
+      {current.stated_requirements.map((requirement, index) => <p key={`${index}/${requirement.text}`}>
         “{requirement.text}” {requirement.message && <span className="muted">{requirement.message}</span>}
       </p>)}
     </section>}
     <section><h4>CampusMatch classification</h4>
-      <p>Role family: {card.classification.role} · Seniority: {card.classification.seniority} · Technical discipline: {card.classification.technical_discipline ?? "uncertain"}</p>
+      <p>Role family: {current.classification.role} · Seniority: {current.classification.seniority} · Technical discipline: {current.classification.technical_discipline ?? "uncertain"}</p>
     </section>
-    {card.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>Employer quote · {fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
-    {card.unknowns.length > 0 && <p className="muted">Unspecified in the listing · {card.unknowns.map((item) => item.replace("_", " ")).join(", ")}</p>}
-    {!!card.verification_reasons?.length && <details>
+    {current.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>Employer quote · {fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
+    {current.unknowns.length > 0 && <p className="muted">Unspecified in the listing · {current.unknowns.map((item) => item.replace("_", " ")).join(", ")}</p>}
+    {!!current.verification_reasons?.length && <details>
       <summary>Listing verification</summary>
-      <ul>{card.verification_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+      <ul>{current.verification_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
     </details>}
     {explanation && <details open={!explanation.eligible}>
       <summary>Match against your current filters</summary>
@@ -108,8 +144,8 @@ export function Evidence({ card, close, explanation }: {
         </li>)}</ul>}
     </details>}
     <div className="detail-footer">
-      {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">
-        {card.source_mode === "fixture" ? "Employer listing" : "Apply on employer site"} <ArrowUpRight size={16}/>
+      {current.url && <a className="primary" href={current.url} target="_blank" rel="noopener noreferrer">
+        {current.source_mode === "fixture" ? "Employer listing" : "Apply on employer site"} <ArrowUpRight size={16}/>
       </a>}
     </div>
   </Dialog>;
@@ -123,6 +159,7 @@ export function Compare({ cards, fields, close }: { cards: Card[]; fields: strin
     return card.skills.join(", ") || "Unspecified";
   }
   return <Dialog title="Compare internships" close={close} wide>
+    {cards.some((card) => card.revision_changed) && <p className="notice" role="status">One or more postings changed after these results were generated. The comparison uses the latest revisions.</p>}
     <div className="comparison">
       {cards.map((card) => <section key={card.id}><h3>{card.title}</h3><p className="muted">{card.company} · {card.status}</p>
         <dl>{fields.map((field) => <div key={field}><dt>{fieldLabel[field]}</dt><dd>{value(card, field)}

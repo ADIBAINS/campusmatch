@@ -1,4 +1,4 @@
-.PHONY: setup up down migrate seed test test-fixture test-e2e eval eval-live sync replay demo benchmark explain fetch-model fetch-cross-encoder embed fixture-close
+.PHONY: setup up down migrate seed test test-fixture test-e2e eval eval-live sync replay reparse demo benchmark explain fetch-model fetch-cross-encoder embed fixture-close
 
 UV ?= uv
 RUN = PYTHONPATH=backend:. $(UV) run --frozen
@@ -7,6 +7,7 @@ COMPOSE ?= docker compose
 NPM_FLAGS ?=
 EVAL_ARGS ?=
 REASON ?=
+REPARSE_ARGS ?= --dry-run
 PROVIDER ?= greenhouse
 CI_EVAL_BASE_REF ?= 733058a894b2658513db0de67889476de2745e60
 CI_EVAL_BASELINE ?= .state/ci-main/offline.json
@@ -82,6 +83,9 @@ sync:
 replay:
 	@test -n "$(JOB)" -a -n "$(REASON)" || { echo "Provide JOB and REASON."; exit 2; }
 	$(CLI) replay "$(JOB)" --reason "$(REASON)"
+
+reparse:
+	$(CLI) reparse $(REPARSE_ARGS)
 
 demo:
 	$(RUN) python -m evals.run demo $(EVAL_ARGS)

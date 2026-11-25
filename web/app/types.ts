@@ -21,6 +21,7 @@ export const emptyCriteria: Criteria = {
 };
 export type Card = {
   id: string; revision: number; title: string; company: string; status: "open" | "closed" | "unverified";
+  revision_changed?: boolean;
   source_mode: "fixture" | "live"; career_stage?: "internship" | "graduate" | "junior" | "advanced" | "unknown"; pay: string; pay_status: string;
   classification: { role: string; seniority: string; technical_discipline: string | null };
   locations: { mode: "office" | "remote"; place: string }[];
@@ -55,6 +56,19 @@ export type EligibilityExplanation = {
 };
 export type Conversation = { id: string; state_version: number; filter_chips: Criteria; turns: { message: string; response: Turn }[] };
 export type Mode = { data_mode: "fixture" | "live"; agent_mode: "fixture" | "openai"; trace: boolean };
+export type ServiceDiagnostics = {
+  build_revision: string;
+  normalizer_version: string;
+  outdated_revisions: number;
+  worker: {
+    status: "healthy" | "stale" | "unknown";
+    started_at: string | null;
+    last_heartbeat_at: string | null;
+    age_seconds: number | null;
+    build_revision: string | null;
+    normalizer_version: string | null;
+  };
+};
 export const fieldLabel: Record<string, string> = { location: "Location", pay: "Compensation", eligibility: "Graduation", skills: "Skills", discipline: "Technical discipline", experience: "Experience", relocation: "Visa and relocation" };
 export const compareFields = ["pay", "location", "eligibility", "skills"];
 

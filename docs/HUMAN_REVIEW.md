@@ -194,3 +194,15 @@ In one minute, explain how the importer derives each fact, how the revision bind
   3. Why is an unparsed graduation or degree statement shown instead of discarded or treated as a hard rule?
 - Files to read: `backend/campusmatch/ingest/greenhouse.py`, `backend/campusmatch/ingest/lever.py`, `backend/campusmatch/search/repository.py`, `backend/migrations/versions/0007_source_created_at.py`, `web/app/components.tsx`
 - Reviewed by human: [ ] yes, date:
+
+### Versioned normalization and worker health | Fix issue 8
+
+- What it does: Records the normalizer version with each job revision, re-parses only saved employer source fields, bypasses the daily sync skip when current revisions are stale, and publishes API, web, and worker build/parser diagnostics.
+- Why this design: Parser upgrades need explicit, reviewable data changes without treating a reparse as a new employer observation. A dry-run report shows parsed before/after fields; apply creates a version-bound revision while preserving first-seen, last-seen, and closure state.
+- One-minute explanation: Each revision's content hash includes the parser version. The operator command normalizes stored board data without network access and defaults to dry-run. During apply it locks each job and checks its revision again, preventing a concurrent sync from being overwritten; the worker heartbeat and readiness response expose deployment and parser mismatches without credentials.
+- Three questions an interviewer might ask:
+  1. Why does the parser version participate in the revision hash?
+  2. How does reparse avoid changing observation timestamps or closing a posting?
+  3. What conditions make the nightly worker bypass its daily sync skip?
+- Files to read: `backend/campusmatch/ingest/version.py`, `backend/campusmatch/ingest/reparse.py`, `backend/campusmatch/ingest/store.py`, `backend/campusmatch/ingest/worker.py`, `backend/campusmatch/api/main.py`, `web/app/components.tsx`
+- Reviewed by human: [ ] yes, date:

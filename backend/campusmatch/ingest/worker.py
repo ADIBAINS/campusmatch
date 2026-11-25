@@ -4,11 +4,22 @@ from time import sleep
 from uuid import uuid4
 
 from sqlalchemy import and_, insert, or_, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from campusmatch.db.core import epoch
-from campusmatch.db.schema import channel_updates, embeddings, jobs, revisions, skills, tasks
+from campusmatch.db.schema import (
+    channel_updates,
+    embeddings,
+    jobs,
+    revisions,
+    skills,
+    tasks,
+    worker_heartbeats,
+)
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync, source_network_enabled
 from campusmatch.ingest.store import MODEL_KEY
+from campusmatch.ingest.version import NORMALIZER_VERSION
 from campusmatch.search.encoder import (
     EncoderUnavailable,
     checked,
@@ -21,6 +32,27 @@ from campusmatch.settings import DIMENSIONS
 LEASE_SECONDS = 120
 MAX_ATTEMPTS = 5
 logger = logging.getLogger("campusmatch.worker")
+
+
+def write_heartbeat(engine, settings, started_at, now=None):
+    now = epoch() if now is None else now
+    values = {
+        "service": "ingest",
+        "build_revision": settings.build_revision,
+        "normalizer_version": NORMALIZER_VERSION,
+        "started_at": started_at,
+        "heartbeat_at": now,
+    }
+    with engine.begin() as connection:
+        insert_statement = (
+            pg_insert if connection.dialect.name == "postgresql" else sqlite_insert
+        )(worker_heartbeats)
+        connection.execute(
+            insert_statement.values(**values).on_conflict_do_update(
+                index_elements=[worker_heartbeats.c.service],
+                set_={key: value for key, value in values.items() if key != "service"},
+            )
+        )
 
 
 def claim(engine, now=None, *, telegram=False):
@@ -229,8 +261,10 @@ def work(engine, settings, once=False):
     )
     next_nightly_poll = 0
     digest_day = None
+    started_at = epoch()
     while True:
         now = epoch()
+        write_heartbeat(engine, settings, started_at, now)
         if settings.data_mode == "live" and source_network_enabled() and now >= next_nightly_poll:
             for provider, boards in (("greenhouse", settings.boards), ("lever", settings.lever_boards)):
                 for board in dict.fromkeys(boards):

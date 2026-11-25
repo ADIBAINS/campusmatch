@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUp, Bookmark, ChevronDown, ChevronRight, Compass, GitCompareArrows, Info, Layers3, ListFilter, Plus, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Compare, Dialog, Evidence, Filters, JobCard } from "./components";
-import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type Turn, emptyCriteria, compareFields, criteriaChips } from "./types";
+import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type ServiceDiagnostics, type Turn, emptyCriteria, compareFields, criteriaChips } from "./types";
 
 const examples = [
   ["Backend internships in Delhi NCR", "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL."],
@@ -11,12 +11,15 @@ const examples = [
   ["Roles that accept the 2028 batch", "I graduate in 2028. Only roles that explicitly accept my batch."],
 ];
 const sessionKey = "campusmatch-conversation";
+const webBuildRevision = process.env.NEXT_PUBLIC_BUILD_REVISION ?? "unknown";
 type Pending = { id: string; message: string; criteria?: Criteria };
 type DialogState = "filters" | "compare" | "forget" | "hide" | null;
 
 export default function Home() {
   const [signedIn, setSignedIn] = useState(false);
   const [mode, setMode] = useState<Mode | null>(null);
+  const [serviceDiagnostics, setServiceDiagnostics] = useState<ServiceDiagnostics | null>(null);
+  const [diagnosticsUnavailable, setDiagnosticsUnavailable] = useState(false);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [cards, setCards] = useState<Card[]>([]);
   const [saved, setSaved] = useState<Card[]>([]);
@@ -71,11 +74,17 @@ export default function Home() {
       localStorage.setItem(sessionKey, state.id);
       setConversation(state);
       const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
-      const [decisions, current, account] = await Promise.all([
+      const [decisions, current, account, health] = await Promise.all([
         api<{ cards: Card[] }>("/me/jobs"),
         api<{ cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[] }>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
         api<{ username: string | null }>("/account"),
+        api<ServiceDiagnostics>("/health/ready").then(
+          (data) => ({ data, unavailable: false }),
+          () => ({ data: null, unavailable: true }),
+        ),
       ]);
+      setServiceDiagnostics(health.data);
+      setDiagnosticsUnavailable(health.unavailable);
       setSignedIn(!!account.username);
       const displayed = lastSearch?.cards;
       const byId = new Map(current.cards.map((card) => [card.id, card]));
@@ -150,7 +159,10 @@ export default function Home() {
     finally { setFeedbackPending(null); }
   }
 
-  const fetchCard = (card: Card) => api<Card>(`/jobs/${encodeURIComponent(card.id)}`);
+  const fetchCard = async (card: Card) => {
+    const current = await api<Card>(`/jobs/${encodeURIComponent(card.id)}`);
+    return { ...current, revision_changed: current.revision !== card.revision };
+  };
   async function showEvidence(card: Card) {
     try {
       setExplanation(undefined);
@@ -313,6 +325,26 @@ export default function Home() {
               compared={compare.some((item) => item.id === card.id)}
               onCompare={() => setCompare((current) => current.some((item) => item.id === card.id) ? current.filter((item) => item.id !== card.id) : [...current.slice(-2), card])}
             />)}</div>
+            {serviceDiagnostics && webBuildRevision !== "unknown" &&
+              serviceDiagnostics.build_revision !== "unknown" &&
+              webBuildRevision !== serviceDiagnostics.build_revision &&
+              <p className="notice" role="status">
+                This page build ({webBuildRevision}) differs from the API build ({serviceDiagnostics.build_revision}). Reload after deployment completes.
+              </p>}
+            <details className="relaxations service-diagnostics">
+              <summary>Service diagnostics</summary>
+              <p>Web build: {webBuildRevision}</p>
+              {serviceDiagnostics ? <>
+                <p>API build: {serviceDiagnostics.build_revision} · Normalizer: {serviceDiagnostics.normalizer_version} · Outdated current revisions: {serviceDiagnostics.outdated_revisions}</p>
+                <p>Worker: {serviceDiagnostics.worker.status} · Build: {serviceDiagnostics.worker.build_revision ?? "unknown"} · Normalizer: {serviceDiagnostics.worker.normalizer_version ?? "unknown"} · Last heartbeat: {serviceDiagnostics.worker.last_heartbeat_at ?? "not reported"} ({serviceDiagnostics.worker.age_seconds ?? "unknown"} seconds ago)</p>
+                {serviceDiagnostics.worker.build_revision &&
+                  serviceDiagnostics.worker.build_revision !== serviceDiagnostics.build_revision &&
+                  <p className="notice" role="status">The worker build differs from the API build.</p>}
+                {serviceDiagnostics.worker.normalizer_version &&
+                  serviceDiagnostics.worker.normalizer_version !== serviceDiagnostics.normalizer_version &&
+                  <p className="notice" role="status">The worker normalizer differs from the API normalizer.</p>}
+              </> : <p role="status">{diagnosticsUnavailable ? "API diagnostics are unavailable." : "Loading API diagnostics."}</p>}
+            </details>
           </div>
         </section>
       </div>

@@ -13,6 +13,7 @@ from campusmatch.db.schema import (
     skills,
     tasks,
 )
+from campusmatch.ingest.version import NORMALIZER_VERSION
 from campusmatch.settings import EMBEDDING_MODEL, EMBEDDING_REVISION, ROOT
 
 MODEL_KEY = f"{EMBEDDING_MODEL}@{EMBEDDING_REVISION}"
@@ -25,7 +26,23 @@ def digest(value):
     ).hexdigest()
 
 
-def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
+def revision_hash(job, normalizer_version=NORMALIZER_VERSION):
+    content = {
+        k: v for k, v in job.items() if k not in {"closed", "source_reference"}
+    }
+    return digest(content | {"normalizer_version": normalizer_version})
+
+
+def upsert_job(
+    connection,
+    source,
+    job,
+    now,
+    *,
+    enqueue=True,
+    queued_at=None,
+    preserve_observation=False,
+):
     job_id = job["id"]
     current = (
         connection.execute(select(jobs).where(jobs.c.id == job_id).with_for_update())
@@ -48,8 +65,7 @@ def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
         raise ValueError("Job identity belongs to a different source")
 
     previous = current["current_revision"] if current else None
-    content = {k: v for k, v in job.items() if k not in {"closed", "source_reference"}}
-    content_hash = digest(content)
+    content_hash = revision_hash(job)
     old_hash = (
         connection.scalar(
             select(revisions.c.hash).where(
@@ -88,6 +104,7 @@ def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
             insert(revisions).values(
                 **ref,
                 hash=content_hash,
+                normalizer_version=NORMALIZER_VERSION,
                 text=job["text"],
                 created_at=now,
                 title=job["title"],
@@ -156,14 +173,12 @@ def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
                     next_attempt=now if queued_at is None else queued_at,
                 )
             )
-    connection.execute(
-        update(jobs)
-        .where(jobs.c.id == job_id)
-        .values(
-            current_revision=revision,
+    values = {"current_revision": revision}
+    if not preserve_observation:
+        values.update(
             active=not job.get("closed", False),
             last_seen=now,
             misses=0,
         )
-    )
+    connection.execute(update(jobs).where(jobs.c.id == job_id).values(**values))
     return revision

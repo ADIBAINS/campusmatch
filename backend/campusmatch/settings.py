@@ -21,6 +21,9 @@ def env(name, default):
 @dataclass(frozen=True)
 class Settings:
     database_url: str = env("DATABASE_URL", f"sqlite:///{ROOT / '.state/fixture.db'}")
+    build_revision: str = env(
+        "CAMPUSMATCH_BUILD_REVISION", env("GITHUB_SHA", "unknown")
+    )[:64]
     secret: str = env("SESSION_SECRET", "local-development-campusmatch-change-me")
     origin: str = env("PUBLIC_ORIGIN", "http://localhost:3000")
     origin_aliases: tuple[str, ...] = tuple(
