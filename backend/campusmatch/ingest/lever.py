@@ -1,7 +1,5 @@
 """Published postings from the allowlisted Lever global API."""
 
-from html import escape
-import re
 from time import monotonic
 
 import httpx2
@@ -18,17 +16,10 @@ def normalize_lever(board, posting):
     external = posting["id"]
     categories = posting.get("categories") or {}
     location = categories.get("location") or ""
-    if posting.get("workplaceType") == "remote" and "remote" not in location.casefold():
-        # Combine the published workplace type and location; a bare city never means nationwide remote.
-        location = f"Remote: {location}" if location else "Remote"
-        for country in ("India", "Worldwide", "United States", "USA", "US"):
-            if re.search(rf"(?:^|,)\s*{country}$", categories.get("location") or "", re.I):
-                location = f"Remote: {country}"
-                break
     sections = [
         posting.get("description"), posting.get("salaryDescription"),
         *(
-            "<p>" + escape(item.get("text") or "") + "</p>" + (item.get("content") or "")
+            (item.get("text") or "") + "\n" + (item.get("content") or "")
             for item in posting.get("lists") or ()
         ),
         posting.get("additional"),
@@ -39,6 +30,21 @@ def normalize_lever(board, posting):
         "location": {"name": location},
         "content": "\n".join(filter(None, sections)),
         "absolute_url": posting["hostedUrl"],
+        "source_fields": posting,
+        "board_fields": {
+            key: value
+            for key, value in {
+                "workplace_type": posting.get("workplaceType"),
+                "location": location or None,
+                "all_locations": posting.get("allLocations"),
+                "commitment": categories.get("commitment"),
+                "team": categories.get("team"),
+                "department": categories.get("department"),
+                "salary_range": posting.get("salaryRange"),
+                "created_at": posting.get("createdAt"),
+            }.items()
+            if value is not None
+        },
     })
     if INTERN.search(categories.get("commitment") or ""):
         item.update(job_type="internship", seniority="intern")

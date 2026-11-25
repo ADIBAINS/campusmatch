@@ -256,22 +256,63 @@ def normalize_job(board, item):
     title = " ".join(item["title"].split())
     raw_location = " ".join((item.get("location") or {}).get("name", "").split())
     body = normalize_html(item.get("content") or "")
-    canonical = "\n".join(part for part in (title, raw_location, body) if part)
+    # Keep searchable text employer-authored; board fields and classifications stay separate.
+    canonical = body
     link = safe_url(item["absolute_url"])
     if not title or not link:
         raise ValueError("Posting lacks a safe canonical URL or title")
     company = " ".join((item.get("company_name") or board).split())
     quotes = {}
     places = []
+    board_fields = item.get("board_fields") or {
+        key: value
+        for key, value in {
+            "location": raw_location or None,
+            "company_name": item.get("company_name"),
+        }.items()
+        if value is not None
+    }
+    workplace_type = str(board_fields.get("workplace_type") or "").casefold()
+    if workplace_type == "remote":
+        scope = raw_location.strip().casefold()
+        remote_country = {
+            "india": "IN",
+            "remote: india": "IN",
+            "us": "US",
+            "usa": "US",
+            "united states": "US",
+            "remote: us": "US",
+            "remote: usa": "US",
+            "remote: united states": "US",
+            "worldwide": "WORLD",
+            "remote: worldwide": "WORLD",
+        }.get(scope)
+        if remote_country is None:
+            remote_country = next(
+                (
+                    country
+                    for country, regex in REMOTE.items()
+                    if regex.search(raw_location)
+                ),
+                None,
+            )
+        if remote_country:
+            places.append(("remote", remote_country))
     for country, regex in REMOTE.items():
-        match = regex.search(raw_location) or regex.search(body)
-        if match:
+        board_match = regex.search(raw_location)
+        text_match = regex.search(body)
+        if board_match or text_match:
             places.append(("remote", country))
-            quotes.setdefault("location", []).append(match[0])
+            if text_match:
+                quotes.setdefault("location", []).append(text_match[0])
     for match in OFFICE.finditer(body):
         places.append(("office", CITY_ALIASES[match["city"].casefold()]))
         quotes.setdefault("location", []).append(match[0])
-    if raw_location and "remote" not in raw_location.casefold():
+    if (
+        raw_location
+        and "remote" not in raw_location.casefold()
+        and workplace_type != "remote"
+    ):
         for item_location in re.split(r"\s*(?:/|;|\|)\s*", raw_location):
             primary = item_location.split(",")[0].strip().casefold()
             if primary in INDIA_OFFICES or re.search(r",\s*India$", item_location, FLAGS):
@@ -279,24 +320,24 @@ def normalize_job(board, item):
                 places.append(("office", city))
                 if primary not in INDIA_OFFICES:
                     places.append(("office", "India"))
-                quotes.setdefault("location", []).append(item_location)
             elif primary in OFFSHORE_OFFICES:
                 places.append(("office", OFFSHORE_OFFICES[primary]))
-                quotes.setdefault("location", []).append(item_location)
 
     if any(mode == "office" and place in INDIA_CITIES for mode, place in places):
         places = [place for place in places if place != ("office", "India")]
 
     # A structured remote region takes precedence over geography mentioned in prose.
     explicit_scope = re.search(r"\bremote\s*[:·–—-]\s*\w", raw_location, FLAGS)
-    if explicit_scope:
+    if workplace_type == "remote" and raw_location:
+        places = [place for place in places if place[0] != "remote"]
+        if remote_country:
+            places.append(("remote", remote_country))
+    elif explicit_scope:
         places = [
             (mode, place) for mode, place in places
             if mode != "remote" or REMOTE[place].search(raw_location)
         ]
-    discipline = COMPUTING.search(title)
-    if discipline:
-        quotes["discipline"] = discipline[0]
+    technical_status = "technical" if COMPUTING.search(title) else "uncertain"
     relocation = MOVE.search(body)
     if relocation and not NO_MOVE.search(body) and any(
         mode == "office" and place in OFFSHORE_OFFICES.values() for mode, place in places
@@ -362,7 +403,7 @@ def normalize_job(board, item):
         accepts, rejects, accepted, denied = [], [], set(), set()
     if accepts or rejects:
         quotes["eligibility"] = [match[0] for match in accepts + rejects]
-    tech = list(TECH.finditer(canonical))
+    tech = list(TECH.finditer(body))
     if tech:
         quotes["skills"] = list(dict.fromkeys(match[0] for match in tech))[:20]
     return {
@@ -376,6 +417,9 @@ def normalize_job(board, item):
         "job_type": "internship" if INTERN.search(title) else "other",
         "closed": item.get("closed") is True or item.get("status") == "closed",
         "seniority": seniority,
+        "source_fields": item.get("source_fields", item),
+        "board_fields": board_fields,
+        "technical_status": technical_status,
         "locations": sorted(set(places)),
         "pay_status": pay_status,
         **compensation,

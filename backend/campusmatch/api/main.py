@@ -109,7 +109,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0005":
+                if revision != "0006":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":

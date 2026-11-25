@@ -1,7 +1,7 @@
 from typing import Annotated, Literal, Union
 from uuid import UUID
 
-from pydantic import Discriminator, Field, Tag, ValidationError
+from pydantic import Discriminator, Field, Tag, ValidationError, model_validator
 
 from campusmatch.search.contracts import Criteria, Input, Location, MinimumPay
 
@@ -14,6 +14,20 @@ Role = Literal[
 ]
 PayPolicy = Literal["any", "confirmed_paid", "unpaid"]
 Fact = Literal["pay", "location", "eligibility", "skills"]
+EmployerQuoteField = Literal[
+    "pay", "location", "eligibility", "skills", "experience", "relocation"
+]
+BoardField = Literal[
+    "workplace_type",
+    "location",
+    "all_locations",
+    "commitment",
+    "team",
+    "department",
+    "salary_range",
+    "created_at",
+    "company_name",
+]
 
 
 class SetLocations(Input):
@@ -201,8 +215,18 @@ def merge(criteria, action):
 class Claim(Input):
     job_id: str
     revision: int = Field(ge=1)
-    field: Fact
+    source_kind: Literal["employer_quote", "employer_board_field"] = "employer_quote"
+    field: EmployerQuoteField | BoardField
     quote: str
+
+
+    @model_validator(mode="after")
+    def field_matches_source(self):
+        if self.source_kind == "employer_quote" and self.field not in EmployerQuoteField.__args__:
+            raise ValueError("Employer quotes must cite quote-backed facts")
+        if self.source_kind == "employer_board_field" and self.field not in BoardField.__args__:
+            raise ValueError("Board-field claims must cite a board field")
+        return self
 
 
 class FinalAnswer(Input):
@@ -212,22 +236,65 @@ class FinalAnswer(Input):
 def verified_claims(payload, cards):
     answer = FinalAnswer.model_validate_json(payload)
     available = {
-        (c["id"], c["revision"], span["field"], span["quote"])
+        (
+            c["id"],
+            c["revision"],
+            span.get("source_kind", "employer_quote"),
+            span["field"],
+            span["quote"],
+        )
         for c in cards
         for span in c["evidence"]
     }
+    available.update(
+        (
+            card["id"],
+            card["revision"],
+            "employer_board_field",
+            field["field"],
+            board_field_quote(field["value"]),
+        )
+        for card in cards
+        for field in card.get("board_fields", [])
+    )
     if any(
-        (c.job_id, c.revision, c.field, c.quote) not in available for c in answer.claims
+        (
+            c.job_id,
+            c.revision,
+            c.source_kind,
+            c.field,
+            c.quote,
+        )
+        not in available
+        for c in answer.claims
     ):
         raise ValueError("Unsupported source claim")
     return answer
 
 
+def board_field_quote(value):
+    if isinstance(value, list):
+        return ", ".join(map(str, value))
+    if isinstance(value, dict):
+        import json
+
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
+    return "" if value is None else str(value)
+
+
 class SourceSpan(Input):
-    field: Fact
+    field: EmployerQuoteField
     quote: str
     start: int = Field(ge=0)
     end: int = Field(gt=0)
+    source_kind: Literal["employer_quote"] = "employer_quote"
+
+
+class BoardFieldSpan(Input):
+    field: BoardField
+    label: str
+    value: dict | list | str | int | float | bool | None
+    source_kind: Literal["employer_board_field"] = "employer_board_field"
 
 
 class ToolCard(Input):
@@ -242,6 +309,7 @@ class ToolCard(Input):
     skills: list[str]
     unknowns: list[str]
     evidence: list[SourceSpan]
+    board_fields: list[BoardFieldSpan]
 
     @classmethod
     def from_card(cls, card):

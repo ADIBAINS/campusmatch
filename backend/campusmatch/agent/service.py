@@ -52,7 +52,20 @@ class Result:
                 ),
                 None,
             )
-            return f"{answer} The employer lists “{source}”" if source else answer
+            board_location = next(
+                (
+                    field
+                    for field in selected["board_fields"]
+                    if field["field"] == "location"
+                ),
+                None,
+            )
+            if board_location:
+                value = board_location["value"]
+                if isinstance(value, list):
+                    value = ", ".join(map(str, value))
+                return f"{answer} Employer board field — {board_location['label']}: {value}."
+            return f"{answer} Employer quote: “{source}”." if source else answer
         if self.operation == "compare_jobs":
             return "Compare the employer facts and evidence for these postings."
         count = len(self.cards)

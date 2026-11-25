@@ -101,6 +101,12 @@ def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
                 currency=job.get("currency"),
                 period=job.get("period"),
                 seniority=job.get("seniority", "intern"),
+                source_fields=job.get("source_fields"),
+                board_fields=job.get("board_fields"),
+                technical_status=job.get(
+                    "technical_status",
+                    "technical" if "discipline" in job.get("evidence", {}) else "uncertain",
+                ),
                 search_aliases=alias.strip(),
                 search_vector=fts,
                 source_reference=job.get("source_reference", {"url": job["url"]}),
@@ -135,6 +141,7 @@ def upsert_job(connection, source, job, now, *, enqueue=True, queued_at=None):
                         start=start,
                         end=start + len(quote),
                         quote=quote,
+                        source_kind="employer_quote",
                     )
                 )
         if enqueue and job.get("job_type", "internship") == "internship":

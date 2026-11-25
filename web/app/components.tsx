@@ -24,6 +24,8 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
   const relocation = card.evidence.find((span) => span.field === "relocation");
   const saved = card.feedback === "saved";
   const hidden = card.feedback === "hidden";
+  const displayBoardValue = (value: unknown) => Array.isArray(value) ? value.join(", ") :
+    value && typeof value === "object" ? JSON.stringify(value) : String(value);
   return <article className="job-card" aria-label={card.title}>
     <div className="job-top">
       <div className={`monogram mark-${(number - 1) % 4}`} aria-hidden>{initials}</div>
@@ -36,6 +38,8 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
       {kind && <span className="fact job-kind">{kind}</span>}
       {relocation && <span className="fact" title={relocation.quote}>Visa or relocation support</span>}
       {card.source_mode === "fixture" && <span className="fact">Demo listing</span>}
+      {card.board_fields.filter((field) => field.field === "workplace_type" || field.field === "location")
+        .map((field) => <span className="fact" key={field.field}>{field.label}: {displayBoardValue(field.value)}</span>)}
       <span className="fact"><MapPin size={14}/>{card.locations.map(placeName).join(" · ") || "Location unspecified"}</span>
       <span className={`fact ${card.pay_status === "paid" ? "paid" : "uncertain"}`}>{card.pay}</span>
       {hidden && <span className="fact uncertain">Hidden</span>}
@@ -44,7 +48,7 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
         <span className="fact uncertain">{card.verification_status === "suspect" ? "Unverified · check listing" : "Unverified"}</span>}
     </div>
     <div className="eligibility">{card.unknowns.includes("eligibility") ? <CircleHelp size={15}/> : <CalendarCheck size={15}/>} {card.eligibility}</div>
-    {quote && <blockquote className="job-evidence"><cite>Employer evidence</cite><p>“{quote.quote}”</p></blockquote>}
+    {quote && <blockquote className="job-evidence"><cite>Employer quote</cite><p>“{quote.quote}”</p></blockquote>}
     <div className="job-footer">
       {card.url && card.status !== "closed" && <a className="primary job-apply" href={card.url} target="_blank" rel="noopener noreferrer">
         {card.source_mode === "fixture" ? "Employer site" : "Apply"} <ArrowUpRight size={15}/>
@@ -64,7 +68,14 @@ export function Evidence({ card, close, explanation }: {
 }) {
   return <Dialog title="Employer evidence" close={close}>
     <div className="detail-title"><h3>{card.title}</h3><p>{card.company} · Revision {card.revision} · {card.status === "open" ? "Open" : card.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
-    {card.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>{fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
+    {!!card.board_fields.length && <section><h4>Employer board fields</h4>
+      {card.board_fields.map((field, index) => <p key={`${field.field}/${index}`}><strong>{field.label}:</strong> {Array.isArray(field.value) ? field.value.join(", ") :
+        field.value && typeof field.value === "object" ? JSON.stringify(field.value) : String(field.value)}</p>)}
+    </section>}
+    <section><h4>CampusMatch classification</h4>
+      <p>Role family: {card.classification.role} · Seniority: {card.classification.seniority} · Technical discipline: {card.classification.technical_discipline ?? "uncertain"}</p>
+    </section>
+    {card.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>Employer quote · {fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
     {card.unknowns.length > 0 && <p className="muted">Unspecified in the listing · {card.unknowns.map((item) => item.replace("_", " ")).join(", ")}</p>}
     {!!card.verification_reasons?.length && <details>
       <summary>Listing verification</summary>

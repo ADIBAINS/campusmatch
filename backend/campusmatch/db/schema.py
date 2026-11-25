@@ -111,6 +111,9 @@ revisions = table(
     C("currency", String(3)),
     C("period", String(12)),
     C("seniority", String(20), nullable=False, default="unknown"),
+    C("source_fields", JSON),
+    C("board_fields", JSON),
+    C("technical_status", String(20)),
     C("search_aliases", Text, nullable=False),
     C("search_vector", Text().with_variant(TSVECTOR(), "postgresql")),
     C("source_reference", JSON, nullable=False),
@@ -148,6 +151,7 @@ evidence = revision_table(
     C("start", Integer, primary_key=True),
     C("end", Integer, nullable=False),
     C("quote", Text, nullable=False),
+    C("source_kind", String(24), nullable=False, default="legacy_unknown"),
 )
 link_checks = revision_table(
     "posting_link_checks",

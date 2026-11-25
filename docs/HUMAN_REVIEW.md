@@ -170,3 +170,15 @@ In one minute, explain how the importer derives each fact, how the revision bind
 - How does selecting a graduation year differ from selecting a career stage?
 - Why can a US-remote posting mention worldwide remote work without matching the worldwide filter?
 - Why does an employer's general relocation policy need further verification before it becomes evidence for a particular listing?
+
+### Source truth | Fix issue 1
+
+- What it does: Stores raw feed fields and labeled board fields on each revision, keeps employer-authored description text as the quote-offset text, and stores CampusMatch's technical classification separately. Grounding accepts only exact employer quotes or exact board-field values.
+- Why this design: Board fields and classifier outputs are useful for search, but neither should be disguised as an employer quote. Existing technical placement eligibility is preserved by moving its predicate to the revision classification.
+- One-minute explanation: Follow a Lever posting from its raw source fields to a revision. The employer's plain-text description contains quote offsets; workplace type and location are labeled board fields; role, seniority and technical status are separate CampusMatch classifications. The grounding validator checks the source kind as well as the field and value.
+- Three questions an interviewer might ask:
+  1. Why are old evidence rows labeled legacy-unknown instead of trusted after migration?
+  2. How does a structured remote location keep matching without becoming a quote?
+  3. What prevents a CampusMatch classification from grounding an employer claim?
+- Files to read: `backend/campusmatch/ingest/lever.py`, `backend/campusmatch/ingest/greenhouse.py`, `backend/campusmatch/search/repository.py`, `backend/campusmatch/agent/contracts.py`
+- Reviewed by human: [ ] yes, date:

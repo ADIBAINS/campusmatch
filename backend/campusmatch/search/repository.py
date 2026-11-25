@@ -90,9 +90,8 @@ def placement_allowed(placement):
         )),
     }
     match = or_(*alternatives.values()) if placement == "accessible" else alternatives[placement]
-    technical = exists(select(1).select_from(evidence).where(
-        revision_match(evidence), evidence.c.field == "discipline",
-    ))
+    # Preserve the old placement gate while keeping classifier output out of quote evidence.
+    technical = r.technical_status == "technical"
     return match & technical
 
 
@@ -320,6 +319,11 @@ def card(
         "role": row["role"],
         "source_mode": row["source_mode"],
         "career_stage": "internship" if row["job_type"] == "internship" else row["seniority"],
+        "classification": {
+            "role": row["role"],
+            "seniority": row["seniority"],
+            "technical_discipline": row["technical_status"],
+        },
         "pay": pay,
         "pay_status": row["pay_status"],
         "pay_min": row["pay_min"],
@@ -331,6 +335,26 @@ def card(
         "years": allowed,
         "denied_years": denied,
         "skills": sorted(p["skill"] for p in facts(skills)),
+        "board_fields": [
+            {
+                "source_kind": "employer_board_field",
+                "field": field,
+                "label": {
+                    "workplace_type": "Workplace type",
+                    "location": "Location",
+                    "all_locations": "All locations",
+                    "commitment": "Commitment",
+                    "team": "Team",
+                    "department": "Department",
+                    "salary_range": "Pay range",
+                    "created_at": "Created on employer's board",
+                    "company_name": "Company name",
+                }.get(field, field.replace("_", " ").title()),
+                "value": value,
+            }
+            for field, value in (row["board_fields"] or {}).items()
+            if value not in (None, "", [], {})
+        ],
         "unknowns": [
             field
             for field, missing in (
@@ -345,8 +369,19 @@ def card(
         "url": safe_url(row["url"]),
         "feedback": decision,
         "evidence": [
-            {k: span[k] for k in ("field", "quote", "start", "end")}
-            for span in facts(evidence)
+            {
+                "source_kind": span["source_kind"],
+                **{k: span[k] for k in ("field", "quote", "start", "end")},
+            }
+            for span in connection.execute(
+                select(evidence)
+                .where(
+                    evidence.c.job_id == job_id,
+                    evidence.c.revision == revision,
+                    evidence.c.source_kind == "employer_quote",
+                )
+                .order_by(*evidence.primary_key.columns)
+            ).mappings()
         ],
     }
 

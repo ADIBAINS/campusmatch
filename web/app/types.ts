@@ -22,9 +22,11 @@ export const emptyCriteria: Criteria = {
 export type Card = {
   id: string; revision: number; title: string; company: string; status: "open" | "closed" | "unverified";
   source_mode: "fixture" | "live"; career_stage?: "internship" | "graduate" | "junior" | "advanced" | "unknown"; pay: string; pay_status: string;
+  classification: { role: string; seniority: string; technical_discipline: string | null };
   locations: { mode: "office" | "remote"; place: string }[];
+  board_fields: { source_kind: "employer_board_field"; field: string; label: string; value: unknown }[];
   eligibility: string; skills: string[]; unknowns: string[]; last_verified: string; url: string | null;
-  feedback: "saved" | "hidden" | null; evidence: { field: string; quote: string; start: number; end: number }[];
+  feedback: "saved" | "hidden" | null; evidence: { source_kind: "employer_quote"; field: string; quote: string; start: number; end: number }[];
   verification_status?: "verified" | "unverified" | "suspect";
   verification_reasons?: string[];
 };
