@@ -14,8 +14,74 @@
     "takedown_contact",
     "status"
   ],
-  "allowed_providers": ["greenhouse", "lever", "csv"],
-  "allowed_statuses": ["pending", "approved", "disabled"],
-  "required_public_uses": ["collection", "public_display"],
-  "sources": []
+  "allowed_providers": [
+    "greenhouse",
+    "lever",
+    "csv"
+  ],
+  "allowed_statuses": [
+    "pending",
+    "approved",
+    "disabled"
+  ],
+  "required_public_uses": [
+    "collection",
+    "public_display"
+  ],
+  "sources": [
+    {
+      "employer_id": "omnidesigntech",
+      "employer_name": "Omni Design Technologies",
+      "provider": "lever",
+      "board_id": "omnidesigntech",
+      "official_career_url": "https://www.omnidesigntech.com/company/careers",
+      "india_relevance": "Bengaluru and Hyderabad listed on the employer's board.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "careers@omnidesigntech.com",
+      "status": "approved"
+    },
+    {
+      "employer_id": "hevodata",
+      "employer_name": "Hevo Data",
+      "provider": "lever",
+      "board_id": "hevodata",
+      "official_career_url": "https://hevodata.com/careers/",
+      "india_relevance": "Employer lists a Bengaluru backend engineering internship.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "careers@hevodata.com",
+      "status": "approved"
+    },
+    {
+      "employer_id": "merklescience",
+      "employer_name": "Merkle Science",
+      "provider": "lever",
+      "board_id": "merklescience",
+      "official_career_url": "https://www.merklescience.com/about",
+      "india_relevance": "Employer's Lever board lists Bengaluru backend and frontend engineering internships.",
+      "terms_url": "https://github.com/lever/postings-api#introduction",
+      "reviewer": "Codex (public Lever documentation review)",
+      "approved_by": "Adil Bains (CampusMatch maintainer)",
+      "reviewed_at": "2026-11-25",
+      "approved_uses": [
+        "collection",
+        "public_display"
+      ],
+      "takedown_contact": "support@merklescience.com",
+      "status": "approved"
+    }
+  ]
 }

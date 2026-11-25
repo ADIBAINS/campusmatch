@@ -6,7 +6,7 @@ CampusMatch helps Indian engineering students find internships through chat, key
 
 Describe a role and your constraints, refine the same search, and inspect the employer text behind pay, location, and graduation requirements. Search as a guest or create an account to access your searches and job library across browsers. Link the Telegram bot to share saved jobs, hidden jobs, search history, and saved preferences. You can opt in to an in-app digest after saving preferences.
 
-The [hosted demo](https://campusmatch-mu.vercel.app) uses nine fictional listings and a scripted assistant. The repository also supports live employer feeds, optional semantic ranking, and OpenAI tool calling. Those modes require separate configuration. The hosted Telegram rollout currently uses a test allowlist.
+The [hosted site](https://campusmatch-mu.vercel.app) searches approved live employer feeds with keyword ranking and a scripted assistant. Local fixture mode uses nine fictional listings. Optional semantic ranking and OpenAI tool calling require separate configuration. The hosted Telegram bot currently uses a test allowlist.
 
 ## Contents
 
@@ -444,8 +444,9 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 - Base revision `9046c06e1d2e1312075af7f69e87abd7e5e9aa67` from `main`. The baseline was prepared on `feature/live-supply-v3`. The [decision log](evals/live_supply/decision-log.md) records the [ten frozen searches](evals/live_supply/launch-searches.json), classifier protocol, and launch thresholds.
 - Offline commands. `make test` passed 101 PostgreSQL-backed tests and the web checks. `make test-e2e` passed four tests using the installed Chromium executable. `make gate-p6` exited 0 with that executable and fixture data and agent mode. The initial clean run required the locally installed Ruff package, and the default Playwright browser build was missing. Logs are in `.state/live-supply-baseline/`.
 - The [fixture benchmark](evals/live_supply/baseline.json) uses the recorded two-posting Greenhouse response and a disposable PostgreSQL database. Reproduce it with `bash -c 'source scripts/fixture-postgres.sh && PYTHONPATH=backend:. uv run --frozen python evals/live_supply/benchmark.py'`.
-- Needs human. Name a terms reviewer and approve a board for collection and public display in the [source register](evals/live_supply/source-approvals.json). Live coverage, the factual audits, and the P6 student observations and judgments remain pending.
-- Next task. Run the P6 live-source smoke test on the approved board with the source network opt-in and zero-dollar ceiling, then collect the approved boards for the supply report.
+- The first approved Lever boards and review details are in the [source register](evals/live_supply/source-approvals.json). Broader coverage measurement, factual audits, and the P6 student observations and judgments remain pending.
+- Live cutover (2026-11-25). The Northflank worker imported 56 Omni Design, 40 Hevo Data, and 25 Merkle Science postings from Lever. A public search through Vercel returned five live internships and zero fixture cards. The hosted API reported PostgreSQL and live data mode. The assistant stayed in fixture mode.
+- Next task. Collect coverage measurements from the approved boards for the supply report.
 
 ### Web redesign
 
