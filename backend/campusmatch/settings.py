@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from ipaddress import ip_network
 from pathlib import Path
 import os
 from urllib.parse import urlsplit
@@ -26,6 +27,11 @@ class Settings:
     origin_aliases: tuple[str, ...] = tuple(
         alias.strip() for alias in env("PUBLIC_ORIGIN_ALIASES", "").split(",") if alias.strip()
     )
+    trusted_proxies: tuple[str, ...] = tuple(
+        proxy.strip() for proxy in env("TRUSTED_PROXIES", "").split(",") if proxy.strip()
+    )
+    resend_api_key: str = env("RESEND_API_KEY", "")
+    resend_from_email: str = env("RESEND_FROM_EMAIL", "")
     secure_cookie: bool = env("SECURE_COOKIE", "false") == "true"
     data_mode: str = env("DATA_MODE", "fixture")
     agent_mode: str = env("AGENT_MODE", "fixture")
@@ -52,6 +58,15 @@ class Settings:
     search_as_of: datetime | None = None
 
     def __post_init__(self):
+        if bool(self.resend_api_key) != bool(self.resend_from_email):
+            raise ValueError(
+                "Set both RESEND_API_KEY and RESEND_FROM_EMAIL to enable email delivery"
+            )
+        try:
+            for proxy in self.trusted_proxies:
+                ip_network(proxy, strict=False)
+        except ValueError as error:
+            raise ValueError("TRUSTED_PROXIES must contain IP addresses or CIDR ranges") from error
         for origin in self.origin_aliases:
             url = urlsplit(origin)
             if (

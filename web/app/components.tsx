@@ -1,102 +1,163 @@
 "use client";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
-import { ArrowUpRight, Bookmark, CalendarCheck, Check, CircleHelp, Eye, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
-import { type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, verified } from "./types";
+import { Bookmark, Check, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
+import { type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, verified, emptyCriteria } from "./types";
 
 export function Dialog({ title, children, close, wide = false }: { title: string; children: ReactNode; close: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} className={wide ? "dialog wide" : "dialog"} aria-label={title} onCancel={(event) => { event.preventDefault(); close(); }}>
+  useEffect(() => {
+    const dialog = ref.current;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog?.showModal();
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, []);
+  return <dialog ref={ref} className={wide ? "dialog wide" : "dialog"} aria-label={title}
+    onKeyDown={(event) => {
+      if (event.key !== "Tab") return;
+      const dialog = event.currentTarget;
+      const items = [...dialog.querySelectorAll<HTMLElement>(
+        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+      )].filter((item) => item.tabIndex >= 0 && item.getClientRects().length > 0);
+      const first = items[0];
+      const last = items.at(-1);
+      if (!first || !last) return;
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }}
+    onCancel={(event) => { event.preventDefault(); close(); }}>
     <div className="dialog-head"><h2>{title}</h2><button className="icon-button" type="button" onClick={close} aria-label="Close dialog"><X size={19}/></button></div>
     {children}
   </dialog>;
 }
 
-export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, compared, busy }: {
+export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, compared, busy, selected }: {
   card: Card; number: number; onEvidence: () => void; onSave: () => void; onHide: () => void;
+  selected: boolean;
   onCompare: () => void; compared: boolean; busy: boolean;
 }) {
-  const initials = card.company.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
-  const quote = card.evidence.find((span) => span.field === "eligibility") ?? card.evidence.find((span) => span.field === "location") ??
-    card.evidence.find((span) => ["relocation", "experience", "pay", "skills"].includes(span.field));
   const internship = card.career_stage === "internship" || (!card.career_stage && card.source_mode === "fixture");
-  const kind = internship ? "Internship" : card.career_stage === "graduate" ? "New graduate" : card.career_stage === "junior" ? "Early career" : null;
-  const relocation = card.evidence.find((span) => span.field === "relocation");
+  const locations = card.locations.map(placeName).join(", ");
   const saved = card.feedback === "saved";
   const hidden = card.feedback === "hidden";
-  return <article className="job-card" aria-label={card.title}>
-    <div className="job-top">
-      <div className={`monogram mark-${(number - 1) % 4}`} aria-hidden>{initials}</div>
-      <div className="job-heading"><p className="job-employer">{card.company}</p><h3>{card.title}</h3></div>
-      <button className={`icon-button save ${saved ? "selected" : ""}`} title={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"}
-        aria-label={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"} aria-pressed={saved} onClick={onSave}
-        disabled={busy || hidden}><Bookmark size={19} fill={saved ? "currentColor" : "none"}/></button>
-    </div>
-    <div className="facts">
-      {kind && <span className="fact job-kind">{kind}</span>}
-      {relocation && <span className="fact" title={relocation.quote}>Visa or relocation support</span>}
-      {card.source_mode === "fixture" && <span className="fact">Demo listing</span>}
-      <span className="fact"><MapPin size={14}/>{card.locations.map(placeName).join(" · ") || "Location unspecified"}</span>
-      <span className={`fact ${card.pay_status === "paid" ? "paid" : "uncertain"}`}>{card.pay}</span>
-      {hidden && <span className="fact uncertain">Hidden</span>}
-      {card.status !== "open" && <span className="fact uncertain">{card.status === "closed" ? "Closed" : "Verification overdue"}</span>}
-      {card.status === "open" && card.verification_status && card.verification_status !== "verified" &&
-        <span className="fact uncertain">{card.verification_status === "suspect" ? "Unverified · check listing" : "Unverified"}</span>}
-    </div>
-    <div className="eligibility">{card.unknowns.includes("eligibility") ? <CircleHelp size={15}/> : <CalendarCheck size={15}/>} {card.eligibility}</div>
-    {quote && <blockquote className="job-evidence"><cite>Employer evidence</cite><p>“{quote.quote}”</p></blockquote>}
-    <div className="job-footer">
-      {card.url && card.status !== "closed" && <a className="primary job-apply" href={card.url} target="_blank" rel="noopener noreferrer">
-        {card.source_mode === "fixture" ? "Employer site" : "Apply"} <ArrowUpRight size={15}/>
-      </a>}
-      <button className="text-button" onClick={onEvidence}><Eye size={16}/> View evidence</button>
-      <div className="job-actions">
-        <button className={`icon-button ${compared ? "selected" : ""}`} aria-pressed={compared} onClick={onCompare} aria-label={compared ? "Remove from comparison" : "Add to comparison"} title="Compare"><GitCompareArrows size={17}/></button>
-        <button className="icon-button" onClick={onHide} disabled={busy} aria-label={hidden ? (internship ? "Unhide internship" : "Unhide role") : (internship ? "Hide internship" : "Hide role")} title={hidden ? "Unhide" : "Hide"}><EyeOff size={17}/></button>
+  const title = card.title;
+  const roleWord = internship ? "internship" : "role";
+  return <article className={`job-row${selected ? " is-selected" : ""}`} aria-label={title} tabIndex={0} data-index={number - 1} data-job-id={card.id}>
+    <div className="job-row-main">
+      <div className="company-initial" aria-hidden="true">{card.company.trim().charAt(0).toUpperCase()}</div>
+      <div className="job-row-copy">
+        <button className="job-title-button" type="button" onClick={onEvidence} aria-current={selected ? "true" : undefined}>{title}</button>
+        <p className="job-company">{card.company}</p>
+        <div className="job-row-facts">
+          <span><MapPin size={14}/>{locations || "Location not stated"}</span>
+          <span>{card.unknowns.includes("pay") ? "Pay not stated" : card.pay}</span>
+          <span>{card.unknowns.includes("eligibility") ? "Eligibility not stated" : card.eligibility}</span>
+        </div>
+        <p className={`job-verification${card.status !== "open" ? " is-warning" : ""}`}>
+          {card.status !== "open" ? card.status === "closed" ? "Closed" : "Verification overdue" :
+            card.verification_status && card.verification_status !== "verified" ? "Unverified" : null}
+          <span>Source checked {verified(card.last_verified)}</span>
+        </p>
       </div>
-      <span className="verification">Source checked {verified(card.last_verified)}</span>
+      <button className={`icon-button save-button${saved ? " is-selected" : ""}`} title={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"}
+        aria-label={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"} aria-pressed={saved} onClick={onSave}
+        disabled={busy || hidden}><Bookmark size={18} fill={saved ? "currentColor" : "none"}/></button>
+    </div>
+    <div className="job-row-actions">
+      <button className="row-action" type="button" onClick={onCompare} aria-pressed={compared}
+        aria-label={compared ? "Remove from comparison" : "Add to comparison"}><GitCompareArrows size={15}/>{compared ? "Compared" : "Compare"}</button>
+      <button className="row-action" type="button" onClick={onHide} disabled={busy}
+        aria-label={hidden ? `Unhide ${roleWord}` : `Hide ${roleWord}`}><EyeOff size={15}/>{hidden ? "Unhide" : "Hide"}</button>
+      {card.verification_status === "suspect" && <span className="row-warning">Check listing</span>}
     </div>
   </article>;
 }
 
-export function Evidence({ card, close, explanation }: {
+export function Evidence({ card, close, explanation, loading = false, saved = false, onSave }: {
   card: Card; close: () => void; explanation?: import("./types").EligibilityExplanation;
+  loading?: boolean; saved?: boolean; onSave?: () => void;
 }) {
-  return <Dialog title="Employer evidence" close={close}>
-    <div className="detail-title"><h3>{card.title}</h3><p>{card.company} · Revision {card.revision} · {card.status === "open" ? "Open" : card.status === "closed" ? "Closed" : "Verification overdue"}</p></div>
-    {card.evidence.map((span) => <blockquote key={`${span.field}/${span.start}`}><strong>{fieldLabel[span.field]}</strong><p>“{span.quote}”</p><small>Source characters {span.start}–{span.end}</small></blockquote>)}
-    {card.unknowns.length > 0 && <p className="muted">Unspecified in the listing · {card.unknowns.map((item) => item.replace("_", " ")).join(", ")}</p>}
-    {!!card.verification_reasons?.length && <details>
-      <summary>Listing verification</summary>
-      <ul>{card.verification_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-    </details>}
-    {explanation && <details open={!explanation.eligible}>
-      <summary>Match against your current filters</summary>
-      {explanation.eligible ? <p>This posting meets the current eligibility filters.</p> :
+  const facts = [
+    ["Location", card.locations.map(placeName).join(", ") || "Location not stated"],
+    ["Pay", card.unknowns.includes("pay") ? "Pay not stated" : card.pay],
+    ["Eligibility", card.unknowns.includes("eligibility") ? "Eligibility not stated" : card.eligibility],
+    ["Skills", card.skills.length ? card.skills.join(", ") : "Skills not stated"],
+  ];
+  return <section className="evidence-detail" aria-label="Employer evidence">
+    <header className="detail-header">
+      <div>
+        <p className="detail-company">{card.company}</p>
+        <h2>{card.title}</h2>
+        <p className={`detail-status${card.status !== "open" ? " is-warning" : ""}`}>
+          {card.status === "open" ? card.verification_status && card.verification_status !== "verified" ? "Unverified" : "Open" :
+            card.status === "closed" ? "Closed" : "Verification overdue"}
+          <span>Source checked {verified(card.last_verified)}</span>
+        </p>
+      </div>
+      <button className="icon-button detail-close" type="button" onClick={close} aria-label="Close role details"><X size={19}/></button>
+    </header>
+    <div className="detail-actions">
+      {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">Apply</a>}
+      {onSave && <button className="secondary" type="button" aria-pressed={saved} onClick={onSave}>
+        <Bookmark size={16} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}
+      </button>}
+    </div>
+    {loading && <p className="detail-loading" role="status">Loading source details…</p>}
+    <dl className="detail-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <section className="employer-evidence" aria-labelledby="employer-writing">
+      <h3 id="employer-writing">What the employer wrote</h3>
+      {card.evidence.length > 0 ? card.evidence.map((span) => <blockquote className="employer-quote" key={`${span.field}/${span.start}`}>
+        <h4>{fieldLabel[span.field] ?? span.field}</h4>
+        <p>“<mark>{span.quote}</mark>”</p>
+      </blockquote>) : <p className="muted">No source excerpts are available for this role.</p>}
+    </section>
+    {card.unknowns.length > 0 && <section className="unspecified-fields">
+      <h3>Not stated in the listing</h3>
+      <p>{card.unknowns.map((item) => fieldLabel[item] ?? item.replaceAll("_", " ")).join(", ")}</p>
+    </section>}
+    {!!card.verification_reasons?.length && <section className="detail-reasons">
+      <h3>Verification</h3>
+      <p>{card.verification_status === "suspect" ? "Check these source details." : "Current verification notes."}</p>
+      <ul>{card.verification_reasons.map((item) => <li key={item}>{item}</li>)}</ul>
+    </section>}
+    {explanation && <details className="filter-match" open={!explanation.eligible}>
+      <summary>Match against your filters</summary>
+      {explanation.eligible ? <p>This role meets the current eligibility filters.</p> :
         <ul>{explanation.reasons.map((reason) => <li key={reason.id}>
-          {reason.message}
-          {reason.evidence.map((span) => <p key={span.start}>“{span.quote}”</p>)}
+          <p>{reason.message}</p>
+          {reason.evidence.map((span) => <blockquote className="employer-quote" key={span.start}>“<mark>{span.quote}</mark>”</blockquote>)}
         </li>)}</ul>}
     </details>}
-    <div className="detail-footer"><span>Source checked {verified(card.last_verified)}</span>
-      {card.url && <a className="primary" href={card.url} target="_blank" rel="noopener noreferrer">Employer listing <ArrowUpRight size={16}/></a>}
-    </div>
-  </Dialog>;
+    <details className="source-details">
+      <summary>Source details</summary>
+      <p>Revision {card.revision}</p>
+      {card.evidence.map((span) => <p key={`${span.field}-${span.start}`}>{fieldLabel[span.field] ?? span.field}: characters {span.start}–{span.end}</p>)}
+    </details>
+  </section>;
 }
 
 export function Compare({ cards, fields, close }: { cards: Card[]; fields: string[]; close: () => void }) {
   function value(card: Card, field: string) {
     if (field === "pay") return card.pay;
     if (field === "eligibility") return card.eligibility;
-    if (field === "location") return card.locations.map(placeName).join(", ") || "Unspecified";
-    return card.skills.join(", ") || "Unspecified";
+    if (field === "location") return card.locations.map(placeName).join(", ") || "Location not stated";
+    return card.skills.join(", ") || "Skills not stated";
   }
-  return <Dialog title="Compare internships" close={close} wide>
-    <div className="comparison">
-      {cards.map((card) => <section key={card.id}><h3>{card.title}</h3><p className="muted">{card.company} · {card.status}</p>
-        <dl>{fields.map((field) => <div key={field}><dt>{fieldLabel[field]}</dt><dd>{value(card, field)}
-          {card.evidence.filter((span) => span.field === field).map((span) => <p className="muted" key={span.start}>“{span.quote}”</p>)}</dd></div>)}</dl>
-      </section>)}
+  return <Dialog title="Compare roles" close={close} wide>
+    <div className="comparison-scroll">
+      <table className="comparison-table">
+        <thead><tr><th scope="col">Field</th>{cards.map((card) => <th key={card.id} scope="col">
+          <strong>{card.title}</strong><span>{card.company}</span>
+        </th>)}</tr></thead>
+        <tbody>{fields.map((field) => <tr key={field}><th scope="row">{fieldLabel[field] ?? field}</th>{cards.map((card) => <td key={card.id}>
+          <p>{value(card, field)}</p>
+          {card.evidence.filter((span) => span.field === field).map((span) => <blockquote key={span.start}>“<mark>{span.quote}</mark>”</blockquote>)}
+        </td>)}</tr>)}</tbody>
+      </table>
     </div>
   </Dialog>;
 }
@@ -132,35 +193,49 @@ export function Filters({ criteria, apply, remember, close, profileOnly = false,
   const countries = criteria.locations.flatMap((item) => item.mode === "remote" ? [item.country] : []);
   return <Dialog title="Edit search filters" close={close}>
     <form className="filter-form" onSubmit={submit}>
-      <label>Keywords<input name="query" defaultValue={criteria.query} placeholder="API, Python, observability…" maxLength={200}/></label>
-      <label>Role<select name="role" defaultValue={criteria.role ?? ""}>
-        <option value="">Any engineering role</option>{["backend", "frontend", "data", "mobile", "security", "fullstack", "other"].map((role) => <option key={role}>{role}</option>)}
-      </select></label>
-      {live && <>
-        <label>Career stage<select name="career_stage" defaultValue={criteria.career_stage ?? "internship"}>
-          {Object.entries(careerStages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
-        <label>Work opportunity<select name="placement" defaultValue={criteria.placement ?? ""}>
-          {Object.entries(placements).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          <option value="">Any location</option>
-        </select></label>
-      </>}
-      <label>Office cities<input name="cities" defaultValue={criteria.locations.flatMap((item) => item.mode === "office" ? [item.city] : []).join(", ")} placeholder="Delhi NCR, Bengaluru…"/></label>
-      <fieldset><legend>Remote locations</legend>
-        {[["IN", "India"], ["US", "US"], ["WORLD", "Worldwide"]].map(([country, label]) => <label className="checkbox" key={country}><input type="checkbox" name="remote" value={country} defaultChecked={countries.includes(country)}/>{label}</label>)}
-      </fieldset>
-      <label>Graduation year<input name="year" type="number" min={2000} max={2100} defaultValue={criteria.graduation_year ?? ""} placeholder="2028"/></label>
-      <label className="checkbox"><input name="explicit" type="checkbox" defaultChecked={criteria.explicit_eligibility}/> Require explicit employer acceptance</label>
-      <label>Pay<select name="pay" defaultValue={criteria.pay_policy === "min_amount" ? "confirmed_paid" : criteria.pay_policy}><option value="any">Any pay status</option><option value="confirmed_paid">Confirmed paid</option><option value="unpaid">Unpaid</option></select></label>
-      <fieldset className="pay-input"><legend>Minimum pay</legend>
-        <input name="minimum" type="number" min={1} max={100000000} aria-label="Minimum amount" defaultValue={criteria.minimum_pay?.amount ?? ""} placeholder="Amount"/>
-        <select name="currency" aria-label="Currency" defaultValue={criteria.minimum_pay?.currency ?? "INR"}>{["INR", "USD", "EUR", "GBP"].map((item) => <option key={item}>{item}</option>)}</select>
-        <select name="period" aria-label="Pay period" defaultValue={criteria.minimum_pay?.period ?? "month"}>{["month", "year", "hour", "week"].map((item) => <option key={item}>{item}</option>)}</select>
-      </fieldset>
-      <label>Preferred skills<input name="preferred" defaultValue={criteria.preferred_skills.join(", ")} placeholder="Go, SQL…"/></label>
-      <label>Required skills<input name="required" defaultValue={criteria.required_skills.join(", ")} placeholder="PostgreSQL…"/></label>
-      <div className="dialog-actions">
-        {!profileOnly && <button className="primary" type="submit" value="apply"><Check size={17}/> Apply filters</button>}
+      <div className="filter-groups">
+        <fieldset className="filter-group"><legend>Role</legend>
+          <label>Keywords<input name="query" defaultValue={criteria.query} placeholder="API, Python, observability…" maxLength={200}/></label>
+          <label>Role family<select name="role" defaultValue={criteria.role ?? ""}>
+            <option value="">Any engineering role</option>{["backend", "frontend", "data", "mobile", "security", "fullstack", "other"].map((role) => <option key={role}>{role}</option>)}
+          </select></label>
+          {live && <label>Career stage<select name="career_stage" defaultValue={criteria.career_stage ?? "internship"}>
+            {Object.entries(careerStages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>}
+        </fieldset>
+        <fieldset className="filter-group"><legend>Location</legend>
+          <label>Office cities<input name="cities" defaultValue={criteria.locations.flatMap((item) => item.mode === "office" ? [item.city] : []).join(", ")} placeholder="Delhi NCR, Bengaluru…"/></label>
+          <fieldset><legend>Remote work</legend>
+            {[["IN", "India"], ["US", "US"], ["WORLD", "Worldwide"]].map(([country, label]) =>
+              <label className="checkbox" key={country}><input type="checkbox" name="remote" value={country} defaultChecked={countries.includes(country)}/>{label}</label>)}
+          </fieldset>
+          {live && <label>Work opportunity<select name="placement" defaultValue={criteria.placement ?? ""}>
+            {Object.entries(placements).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <option value="">Any location</option>
+          </select></label>}
+        </fieldset>
+        <fieldset className="filter-group"><legend>Eligibility</legend>
+          <label>Graduation year<input name="year" type="number" min={2000} max={2100} inputMode="numeric" defaultValue={criteria.graduation_year ?? ""} placeholder="2028"/></label>
+          <label className="checkbox"><input name="explicit" type="checkbox" defaultChecked={criteria.explicit_eligibility}/> Require explicit employer acceptance</label>
+        </fieldset>
+        <fieldset className="filter-group"><legend>Pay</legend>
+          <label>Pay status<select name="pay" defaultValue={criteria.pay_policy === "min_amount" ? "confirmed_paid" : criteria.pay_policy}>
+            <option value="any">Any pay status</option><option value="confirmed_paid">Confirmed paid</option><option value="unpaid">Unpaid</option>
+          </select></label>
+          <div className="pay-input">
+            <label>Minimum pay<input name="minimum" type="number" min={1} max={100000000} inputMode="decimal" defaultValue={criteria.minimum_pay?.amount ?? ""} placeholder="Amount"/></label>
+            <label>Currency<select name="currency" defaultValue={criteria.minimum_pay?.currency ?? "INR"}>{["INR", "USD", "EUR", "GBP"].map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label>Period<select name="period" defaultValue={criteria.minimum_pay?.period ?? "month"}>{["month", "year", "hour", "week"].map((item) => <option key={item}>{item}</option>)}</select></label>
+          </div>
+        </fieldset>
+        <fieldset className="filter-group"><legend>Skills</legend>
+          <label>Preferred skills<input name="preferred" defaultValue={criteria.preferred_skills.join(", ")} placeholder="Go, SQL…"/></label>
+          <label>Required skills<input name="required" defaultValue={criteria.required_skills.join(", ")} placeholder="PostgreSQL…"/></label>
+        </fieldset>
+      </div>
+      <div className="filter-footer">
+        {!profileOnly && <button className="text-button" type="button" onClick={() => apply(emptyCriteria)}>Clear all</button>}
+        {!profileOnly && <button className="primary" type="submit" value="apply"><Check size={16}/> Apply</button>}
         <button className={profileOnly ? "primary" : "secondary"} type="submit" value="remember"><Bookmark size={16}/> Save preferences</button>
       </div>
     </form>

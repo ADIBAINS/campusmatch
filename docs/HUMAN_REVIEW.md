@@ -170,3 +170,15 @@ In one minute, explain how the importer derives each fact, how the revision bind
 - How does selecting a graduation year differ from selecting a career stage?
 - Why can a US-remote posting mention worldwide remote work without matching the worldwide filter?
 - Why does an employer's general relocation policy need further verification before it becomes evidence for a particular listing?
+
+## Account identity and email credentials | SaaS
+
+- What it does: Migration 0006 introduces an opaque stable account owner ID while preserving existing username accounts, browser sessions, Telegram identities and link codes. Email addresses are optional and become sign-in identifiers only after verification; one-time verification and reset tokens are stored as hashes.
+- Why this design: Stable ownership lets users add email without changing IDs already referenced by searches, saved roles or Telegram. A username migration would force unrelated data rewrites and risk breaking active sessions.
+- One-minute explanation: `account_id` is the permanent owner key. A legacy username is a nullable alias, not the owner identity. Registration moves a guest's owned data to the new account ID in the existing account flow, while tokens are random, hashed, expiring and consumed once.
+- Three questions an interviewer might ask:
+  1. Why is the account owner ID separate from the username and email?
+  2. How does the migration preserve Telegram-linked data and browser sessions?
+  3. What prevents a verification or reset token from being replayed?
+- Files to read: `backend/migrations/versions/0006_email_accounts.py`, `backend/campusmatch/api/credentials.py`, `backend/campusmatch/api/account_routes.py`.
+- Reviewed by human: [ ] yes, date:

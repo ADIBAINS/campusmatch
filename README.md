@@ -4,7 +4,7 @@ CampusMatch helps Indian engineering students find internships through chat, key
 
 ## Overview
 
-Describe a role and your constraints, refine the same search, and inspect the employer text behind pay, location, and graduation requirements. Search as a guest or create an account to access your searches and job library across browsers. Link the Telegram bot to share saved jobs, hidden jobs, search history, and saved preferences. You can opt in to an in-app digest after saving preferences.
+Describe a role and your constraints, refine the same search, and inspect the employer text behind pay, location, and graduation requirements. Search as a guest or sign in to access your searches and job library across browsers. Resend handles email registration, recovery, and email alerts when its server-side key and verified sender are configured; the default remains unavailable. The offline fake is used by tests only.
 
 The [hosted site](https://campusmatch-mu.vercel.app) searches approved live employer feeds with keyword ranking and a scripted assistant. Local fixture mode uses nine fictional listings. Optional semantic ranking and OpenAI tool calling require separate configuration. The hosted Telegram bot currently uses a test allowlist.
 
@@ -84,8 +84,11 @@ Copy [.env.example](.env.example) through `make setup`. Backend processes load `
 | `POSTGRES_PASSWORD` | Database password for Compose. Update both connection URLs when changing it. | Hosted Compose | `campusmatch` for local Compose |
 | `PUBLIC_ORIGIN` | Primary browser origin allowed to make writes. | Hosted or custom origin | `http://localhost:3000` |
 | `PUBLIC_ORIGIN_ALIASES` | Comma-separated additional browser origins allowed to make writes. Use exact URLs without paths or trailing slashes. | Optional | Empty |
+| `TRUSTED_PROXIES` | Proxy IP addresses or CIDR ranges permitted to supply the client address used by account throttles. | Behind a trusted reverse proxy | Empty |
 | `SESSION_SECRET` | Signs browser session cookies. | Unique secret of at least 32 characters for HTTPS | Local fixture default in `.env.example` |
 | `SECURE_COOKIE` | Add the Secure attribute to session cookies. | `true` for HTTPS | `false` locally |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URL embedded in static metadata, sitemap, and social previews. Set before the web build. | Hosted web deployment | `https://campusmatch-mu.vercel.app` |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Server-only Resend credential and verified sender address. Set both to enable email; never expose the key to the browser or logs. | Email delivery | Empty; email delivery is unavailable |
 | `DATA_MODE` | Select the `fixture` or `live` corpus. | No | `fixture` |
 | `AGENT_MODE` | Select the scripted `fixture` or tool-calling `openai` agent. | No | `fixture` |
 | `PROVIDER_API_KEY`, `OPENAI_API_KEY` | OpenAI key. The first takes precedence. | OpenAI mode | Empty |
@@ -113,7 +116,9 @@ Copy [.env.example](.env.example) through `make setup`. Backend processes load `
 
 ## Usage
 
-Open **Sign in** at `/account/` to create an account with a username and password. Registration keeps the searches and decisions from your current guest session. The account workspace lets you reopen recent searches, search your saved and hidden jobs, inspect evidence, edit shared defaults, and change your password.
+Open `/signin/` to sign in with an existing username or verified email. `/signup/`, password recovery, email verification, and email alerts require both `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; until configured, the API reports `email_available: false` and email-based account actions are unavailable. Legacy username accounts remain supported. Guest searches and saved decisions are carried over by the account registration flow when email delivery is enabled.
+
+The shared workspace is available at `/search/`, `/saved/`, `/alerts/`, `/history/`, and `/settings/`. `/account/` and `/inbox/` are client redirects to the current account and Alerts pages. Settings includes account export and deletion; deletion continues to use `DELETE /v1/me`.
 
 To connect Telegram, choose **Get link code** in your workspace. In the private CampusMatch chat, accept the bot’s consent prompt, send the generated `/link` command, and tap **Connect account**. Refresh the workspace to confirm the connection. Send `/saved` to see the shared library or `/remember` to use your current Telegram filters for future searches. [Telegram channel guide](docs/telegram.md)
 
@@ -121,7 +126,7 @@ To connect Telegram, choose **Get link code** in your workspace. In the private 
 
 1. Start a conversation with “I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL.”
 2. Refine with “Remote within India works too. Only show confirmed paid roles.”
-3. Ask “Why is the second one here? Am I eligible?” and open **View evidence**. Use **Filters** or direct keyword search for typed criteria. Save preferences and enable the daily digest in **Inbox** to use the in-app digest.
+3. Ask “Why is the second one here? Am I eligible?” and open **View evidence**. Use **Filters** or direct keyword search for typed criteria. Save preferences and enable the daily digest in **Alerts** to use the in-app digest.
 
 The direct search endpoint also works without a session cookie. This command uses the local web proxy and returns the eligible fixture IDs `A`, `D`, and `E` for the requested constraints.
 
@@ -317,7 +322,7 @@ sequenceDiagram
 | Eligibility before ranking | A good keyword or vector score cannot override requirements. Exact vector search favors reliable filtered recall at the cost of greater search work as the corpus grows. |
 | Grounded fields and bounded provider calls | Provider tools emit typed changes and validated references. Employer text supplies evidence. Direct keyword search remains available during provider failure, and Telegram can fall back to it. |
 | Durable Telegram delivery | The webhook acknowledges a stored update and the worker processes it later. Reserving a send before calling Telegram avoids duplicates, with a risk of a missing reply if delivery is ambiguous. |
-| Explicit HTTP failures | Missing sessions return 401, cross-site writes or invalid webhook secrets return 403, and unowned resources return 404. A 409 signals a conflict, 429 a session write limit, and 503 a dependency or migration failure. A successful empty search returns 200. |
+| Explicit HTTP failures | Missing sessions return 401, cross-site writes or invalid webhook secrets return 403, and unowned resources return 404. A 409 signals a conflict, 429 a client/account rate limit, and 503 a dependency or migration failure. A successful empty search returns 200. |
 
 See the [architecture notes](docs/architecture.md), [recorded PostgreSQL plan](docs/query-plan.md), and [engineering review guide](docs/HUMAN_REVIEW.md) for implementation details.
 
@@ -394,7 +399,13 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 | GET | `/v1/me/jobs` | List jobs with owner-scoped feedback. |
 | PUT | `/v1/me/jobs/{job_id}/feedback` | Save, hide, or clear a decision. |
 | PUT | `/v1/me/profile` | Save preferences with consent. |
-| GET, PUT | `/v1/me/digest` | Read daily matches or change the inbox subscription. |
+| GET, PUT | `/v1/me/digest` | Read daily matches or change the in-app digest subscription. |
+| PUT | `/v1/me/digest/email` | Opt into email alerts after a verified address and delivery provider are available. |
+| POST | `/v1/account/register`, `/v1/account/login` | Register by email or sign in with an existing username or verified email. |
+| POST | `/v1/account/email/verification`, `/v1/account/email/verify` | Request or consume a single-use email verification link. |
+| POST | `/v1/account/password/forgot`, `/v1/account/password/reset` | Start or complete password recovery. |
+| GET, DELETE | `/v1/account/sessions` | List active sessions or sign out other sessions. |
+| GET | `/v1/me/export` | Download the current owner's account data as JSON. |
 | DELETE | `/v1/me` | Delete the current owner's data and clear the cookie. |
 | POST | `/v1/telegram/webhook` | Authenticate a Telegram update and enqueue it. |
 
@@ -419,9 +430,9 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 
 ## Known limitations
 
-- The hosted MVP uses fixture postings and a scripted assistant. Live ingestion coverage for Delhi NCR and India-remote internships is still limited. [Sources and coverage workflow](docs/SOURCES.md)
-- Accounts support username and password, including password changes. Self-service recovery and email sign-in are pending. Each account can link one Telegram identity. Existing chats keep their own active filters until you start a new conversation or reopen the same conversation from your workspace.
-- The digest is an in-app inbox. Telegram access is currently limited to the hosted test allowlist. Users open employer links to apply.
+- The hosted site searches allowlisted live employer feeds with a scripted assistant; local fixture mode uses fictional postings. Live coverage for Delhi NCR and India-remote internships remains limited. [Sources and coverage workflow](docs/SOURCES.md)
+- Email registration, verification, recovery, and email alerts use the Resend adapter but remain unavailable until server-side credentials and a verified sender are configured. The default runtime adapter intentionally sends no email; the fake provider is test-only. Existing username accounts and password changes remain available.
+- The digest is available in-app under Alerts. Telegram access is currently limited to the hosted test allowlist. Users open employer links to apply.
 - The five-student pilot, development relevance judgments, and independent grounding review remain pending. [Pilot and review materials](docs/pilot.md)
 
 ## License and maintainers
@@ -431,6 +442,20 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 
 ## Progress
 
+- P6 gate invocation: `CAMPUSMATCH_CHROMIUM=/usr/bin/chromium make gate-p6` (2026-11-25, working tree; exit 0). Automated checks passed: 123 PostgreSQL-backed tests, lint, TypeScript, static export, seven Chromium tests, and fixture/synthetic evaluation plus replay with zero failures. Human-dependent checks printed `PENDING`; they are not passed.
+- Current phase: SaaS redesign stages 1–5 implemented on `saas/all-stages`; Resend is selected and its adapter sends current role titles/employers with separate detail and unsubscribe links. Deployment credentials remain unconfigured, so email is disabled. No SaaS commit or merge yet.
+- Commands run: `make lint` (pass); `source scripts/fixture-postgres.sh && make test` (123 passed plus TypeScript); `make build-static` (pass); `CAMPUSMATCH_CHROMIUM=/usr/bin/chromium make gate-p6` (exit 0); `git diff --check` (pass).
+- Data/model mode: fixture data and scripted agent. Screenshots include explicitly synthetic long-title and mocked 401/429 states. Resend adapter tests use a mocked HTTPS connection; no provider, paid-model, or live-source network calls were made.
+- Outstanding failures: none in the automated gate. `PENDING`: configured live-source settings, native provider credentials and spending ceiling, five real student observations, human held-out report, and independent grounding review.
+- Unverified: real-device behavior, a complete WCAG 2.2 AA audit, and actual browser zoom at 200%. Automated width checks cover 320–1440 CSS pixels and zoom-equivalent 720/512px viewports.
+- Needs human / next task: configure `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` in deployment secrets before enabling email actions; review the Privacy and Terms drafts before public release. The P6 gate also reports live-source settings, model credentials/spending ceiling, five student observations, held-out judgments, and independent grounding review as `PENDING`.
+
+<details>
+<summary>Historical progress records</summary>
+
+- SaaS redesign Stage 1 (2026-11-25): audit and four static mockups are recorded in [the plan](docs/saas-redesign-plan.md) and [mockups](docs/saas-mockups.html). Based on `origin/main` at `cb6f33b`; fixture examples only. No product code changed or tests edited; no network, provider, or model calls were made. `git switch -c saas/stage-1-plan origin/main` succeeded and the new branch was clean before these artifacts. An inline Playwright check using `/usr/bin/chromium` rendered and inspected the 1440×900 and 390×844 light/dark frames; all exact dimensions, text-theme colors, and internal overflow checks passed. `git diff --check` passed. No app tests or gates were run. Awaiting human approval before Stage 2. Needs human: approve the account-ID migration direction and provide an Elip reference if one should be studied. Email provider selection is pending before Stage 4. Next task: begin Stage 2 only after approval.
+- SaaS redesign Stage 2 (2026-11-25): blocked before implementation because the required Instrument Sans and Newsreader variable WOFF2 files and OFL licenses are absent from the repository and `web/node_modules`. No network request was made; no product files or tests changed in this stage. Data/model mode: none. Needs human: provide the exact font assets and licenses, or authorize a bounded public-asset fetch with the required network/spending configuration. Next task: implement the new token system and shared shell after the font dependency is available.
+- Last passing gate: P6 (2026-11-25, commit `9289ebf`); not rerun for the SaaS planning stage.
 - README rehearsal (2026-11-24): verified `make setup PORTABLE=1` and `make up PORTABLE=1` in a clean checkout with cached dependencies. Verified `make setup`, `make up`, and `make seed` with Compose. `make test-fixture` and `make test` each passed 101 backend tests, and `make test-e2e` passed four Chromium tests against each stack. SQLite evaluation and replay each reported zero failures.
 - Hosted fixture deployment (2026-11-24, revision `a21b2a0`): Vercel Hobby and Northflank Developer Sandbox. PostgreSQL migration `0004`, pgvector 0.8.3, and idempotent seeding of nine fixtures were verified. Hosted web search, refinement, history, and secure cookies passed.
 - Last recorded P6 automated gate passed on 2026-11-25 in commit `9289ebf`, using fixture data and scripted mode. Live-source sync, provider checks, student observations, held-out judgments and grounding review remain pending. The separate hosted Telegram search check is pending consent and a first search.
@@ -459,3 +484,5 @@ Open [Swagger UI](http://localhost:8000/docs) or the [OpenAPI JSON](http://local
 - Web redesign Stages 3–5 added the sticky search toolbar, refreshed cards and workspace, short transitions, and fallback safeguards. Browser stress cases and device measurements were deferred at the user's request.
 - Web redesign verification (2026-11-25): `make test-fixture` passed 104 backend tests and TypeScript checking, and `make lint`, `npm --prefix web run check`, and `npm --prefix web run build` passed. `npm --prefix web run test:e2e` passed all five Chromium tests with the installed Chromium executable against a disposable SQLite fixture database. PostgreSQL-backed `make test`, browser stress cases, and device measurements were not rerun.
 - Web UI refresh (2026-11-25): `make gate-p6` first exited 2 because Playwright's pinned Chromium executable was absent. `CAMPUSMATCH_CHROMIUM=/usr/bin/chromium make gate-p6` passed on the final UI: 104 PostgreSQL tests, lint, TypeScript, static production build, five Chromium tests, and fixture/synthetic offline evaluation plus fixture replay (both zero failures). `git diff --check` passed; `git commit -m "P6: polish the CampusMatch web workbench"` created `9289ebf`. Live-source sync, provider checks, five student observations, held-out judgments and grounding review remain `PENDING`; UI verification used fixture data and scripted mode.
+
+</details>

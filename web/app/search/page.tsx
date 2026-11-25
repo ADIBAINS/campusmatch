@@ -1,0 +1,431 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUp, Bookmark, GitCompareArrows, Info, ListFilter, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { AppShell } from "../app-shell";
+import { Compare, Dialog, Evidence, Filters, JobCard } from "../components";
+import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type Turn, emptyCriteria, compareFields, criteriaChips, careerStages } from "../types";
+
+const examples = [
+  ["Backend internships in Delhi NCR", "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL."],
+  ["Paid remote roles", "Paid backend internships remote within India"],
+  ["Roles that accept the 2028 batch", "I graduate in 2028. Only roles that explicitly accept my batch."],
+];
+const sessionKey = "campusmatch-conversation";
+type Pending = { id: string; message: string; criteria?: Criteria };
+type SearchPage = { cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[]; next_cursor: string | null };
+type SearchMode = "filters" | "compare" | "hide" | null;
+
+function removeFilter(criteria: Criteria, label: string): Criteria {
+  const updated = { ...criteria, locations: [...criteria.locations], preferred_skills: [...criteria.preferred_skills], required_skills: [...criteria.required_skills] };
+  if (label === criteria.role) updated.role = null;
+  else if (label === criteria.query) updated.query = "";
+  else if (criteria.graduation_year && label === `Class of ${criteria.graduation_year}`) updated.graduation_year = null;
+  else if (criteria.career_stage && label === careerStages[criteria.career_stage]) updated.career_stage = "internship";
+  else if (label === "Confirmed paid" || label === "Unpaid") updated.pay_policy = "any";
+  else if (label === "Explicit eligibility") updated.explicit_eligibility = false;
+  else if (criteria.placement && label === (criteria.placement === "india_onsite" ? "On-site in India" : criteria.placement === "india_remote" ? "Remote in India" : criteria.placement === "worldwide" ? "Remote worldwide" : criteria.placement === "relocation" ? "Visa or relocation support" : "India, worldwide remote and relocation")) updated.placement = null;
+  else if (criteria.minimum_pay && label === `${criteria.minimum_pay.currency} ${criteria.minimum_pay.amount.toLocaleString("en-IN")} / ${criteria.minimum_pay.period} minimum`) updated.minimum_pay = null;
+  else if (label.startsWith("Prefer ")) updated.preferred_skills = updated.preferred_skills.filter((skill) => label !== `Prefer ${skill}`);
+  else if (label.startsWith("Require ")) updated.required_skills = updated.required_skills.filter((skill) => label !== `Require ${skill}`);
+  else updated.locations = updated.locations.filter((item) =>
+    item.mode === "office" ? item.city !== label :
+      item.country === "IN" ? label !== "Remote within India" :
+        item.country === "WORLD" ? label !== "Remote worldwide" : label !== `Remote · ${item.country}`,
+  );
+  return updated;
+}
+
+function filterTurn(message: string) {
+  return message.startsWith("Apply search filters") || message.startsWith("Keyword search:") ||
+    message === "Clear keywords" || message.startsWith("Remove filter:");
+}
+
+export default function SearchPage() {
+  const [signedIn, setSignedIn] = useState(false);
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [saved, setSaved] = useState<Card[]>([]);
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [booting, setBooting] = useState(true);
+  const [retry, setRetry] = useState<Pending | null>(null);
+  const [dialog, setDialog] = useState<SearchMode>(null);
+  const [evidence, setEvidence] = useState<Card | null>(null);
+  const [explanation, setExplanation] = useState<EligibilityExplanation>();
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+  const [hide, setHide] = useState<Card | null>(null);
+  const [reason, setReason] = useState("");
+  const [compare, setCompare] = useState<Card[]>([]);
+  const [fields, setFields] = useState(compareFields);
+  const [trace, setTrace] = useState<unknown>(null);
+  const [keyword, setKeyword] = useState("");
+  const [feedbackPending, setFeedbackPending] = useState<string | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [paginationCapped, setPaginationCapped] = useState(false);
+  const [lastHidden, setLastHidden] = useState<Card | null>(null);
+  const inFlight = useRef(false);
+
+  const restore = useCallback(async () => {
+    setBooting(true);
+    setError("");
+    try {
+      const info = await api<Mode>("/sessions", "POST");
+      setMode(info);
+      let state: Conversation | null = null;
+      const url = new URL(window.location.href);
+      const requested = url.searchParams.get("conversation");
+      const fresh = url.searchParams.has("new");
+      const prior = fresh ? null : requested ?? localStorage.getItem(sessionKey);
+      if (requested || fresh) {
+        url.searchParams.delete("conversation");
+        url.searchParams.delete("new");
+        window.history.replaceState(window.history.state, "", url);
+      }
+      if (prior && /^[a-f0-9-]{36}$/i.test(prior)) {
+        try { state = await api<Conversation>(`/conversations/${prior}`); }
+        catch (failure) {
+          if (!(failure instanceof ApiError && [401, 404].includes(failure.status))) throw failure;
+        }
+      }
+      if (!state) {
+        const route = info.data_mode === "live" ? "/conversations?early_career=true" : "/conversations";
+        state = { ...await api<Omit<Conversation, "turns">>(route, "POST"), turns: [] };
+      }
+      localStorage.setItem(sessionKey, state.id);
+      setConversation(state);
+      const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
+      const [decisions, current, account] = await Promise.all([
+        api<{ cards: Card[] }>("/me/jobs"),
+        api<SearchPage>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
+        api<{ account_id?: string | null; username: string | null }>("/account"),
+      ]);
+      setSignedIn(!!(account.account_id || account.username));
+      const displayed = lastSearch?.cards;
+      const byId = new Map(current.cards.map((card) => [card.id, card]));
+      setCards(displayed ? displayed.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
+      setSuggestions(lastSearch?.suggestions?.length ? lastSearch.suggestions : current.suggestions ?? []);
+      setSaved(decisions.cards);
+      setWarnings(current.warnings);
+      setKeyword(state.filter_chips.query);
+      setNextCursor(current.next_cursor);
+      setPaginationCapped(false);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not load search.");
+    } finally { setBooting(false); }
+  }, []);
+
+  const bootStarted = useRef(false);
+  useEffect(() => { if (!bootStarted.current) { bootStarted.current = true; void restore(); } }, [restore]);
+  useEffect(() => {
+    const readSelection = () => {
+      setSelectedId(new URL(window.location.href).searchParams.get("job"));
+      setEvidence(null);
+      setExplanation(undefined);
+    };
+    readSelection();
+    window.addEventListener("popstate", readSelection);
+    return () => window.removeEventListener("popstate", readSelection);
+  }, []);
+
+  const criteria = conversation?.filter_chips ?? emptyCriteria;
+  const active = criteriaChips(criteria);
+  const disabled = booting || !!pending || !conversation;
+  const display = cards.filter((card) => card.feedback !== "hidden");
+  const selectedCard = evidence?.id === selectedId ? evidence : display.find((card) => card.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let activeRequest = true;
+    setDetailLoading(true);
+    setError("");
+    api<Card>(`/jobs/${encodeURIComponent(selectedId)}`).then(async (card) => {
+      if (!activeRequest) return;
+      setEvidence(card);
+      if (conversation) {
+        const match = await api<EligibilityExplanation>(
+          `/jobs/${encodeURIComponent(selectedId)}/why-not?conversation_id=${encodeURIComponent(conversation.id)}`,
+        ).catch((failure) => {
+          if (failure instanceof ApiError && failure.status === 404) return undefined;
+          throw failure;
+        });
+        if (activeRequest) setExplanation(match);
+      }
+    }).catch((failure) => {
+      if (activeRequest) setError(failure instanceof Error ? failure.message : "Could not load role details.");
+    }).finally(() => { if (activeRequest) setDetailLoading(false); });
+    return () => { activeRequest = false; };
+  }, [selectedId, conversation]);
+
+  function selectCard(card: Card) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("job") !== card.id) {
+      url.searchParams.set("job", card.id);
+      window.history.pushState({ campusmatchJob: true }, "", url);
+    }
+    setSelectedId(card.id);
+  }
+
+  function closeDetail() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("job");
+    window.history.replaceState(window.history.state, "", url);
+    setSelectedId(null);
+    setEvidence(null);
+    setExplanation(undefined);
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const editing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target?.isContentEditable;
+      if (event.key === "Escape" && selectedId && !dialog) {
+        event.preventDefault();
+        closeDetail();
+        return;
+      }
+      if (editing || (event.key !== "ArrowDown" && event.key !== "ArrowUp") || !selectedId || dialog) return;
+      const index = display.findIndex((card) => card.id === selectedId);
+      const next = display[index + (event.key === "ArrowDown" ? 1 : -1)];
+      if (next) { event.preventDefault(); selectCard(next); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId, dialog, display]);
+
+  async function submit(item: Pending) {
+    if (!conversation || inFlight.current) return;
+    inFlight.current = true;
+    setPending(item); setError(""); setNotice(""); setRetry(null); setTrace(null); setNextCursor(null); setPaginationCapped(false);
+    try {
+      const response = await api<Turn>(`/conversations/${conversation.id}/turns`, "POST", {
+        client_request_id: item.id, expected_version: conversation.state_version, message: item.message, criteria: item.criteria,
+      });
+      setConversation((current) => current ? {
+        ...current, state_version: response.state_version, filter_chips: response.filter_chips,
+        turns: current.turns.some((turn) => turn.response.id === response.id) ? current.turns : [...current.turns, { message: item.message, response }],
+      } : current);
+      setWarnings(response.warnings);
+      if (response.operation === "search_jobs") {
+        setSuggestions(response.suggestions ?? []);
+        setCards(response.cards);
+        setKeyword(response.filter_chips.query);
+        void api<SearchPage>("/search", "POST", { criteria: response.filter_chips, limit: 50 })
+          .then((page) => setNextCursor(page.next_cursor))
+          .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not prepare more results."));
+      } else if (response.operation === "get_job_details") {
+        const selected = response.cards[0];
+        if (selected) selectCard(selected);
+      } else if (response.operation === "compare_jobs") {
+        setCompare(response.cards); setFields(response.compared_fields); setDialog("compare");
+      }
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.retryable) setRetry(item);
+      else if (failure instanceof ApiError && failure.status === 409) await restore();
+      setError(failure instanceof Error ? failure.message : "The request failed.");
+    } finally { inFlight.current = false; setPending(null); }
+  }
+
+  function send(value: string, updated?: Criteria) {
+    if (!value.trim() || !conversation || inFlight.current) return;
+    setMessage("");
+    void submit({ id: crypto.randomUUID(), message: value.trim(), criteria: updated });
+  }
+
+  async function newSearch() {
+    if (inFlight.current) return;
+    localStorage.removeItem(sessionKey);
+    setCompare([]); setNotice(""); setRetry(null); setSelectedId(null); setEvidence(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("job");
+    window.history.replaceState(window.history.state, "", url);
+    await restore();
+  }
+
+  async function feedback(card: Card, state: "saved" | "hidden" | "clear", selectedReason?: string) {
+    setFeedbackPending(card.id); setError(""); setNotice("");
+    try {
+      await api(`/me/jobs/${encodeURIComponent(card.id)}/feedback`, "PUT", { state, reason: selectedReason || null });
+      setSaved((current) => state === "clear" ? current.filter((item) => item.id !== card.id) :
+        [...current.filter((item) => item.id !== card.id), { ...card, feedback: state }]);
+      setCards((current) => state === "hidden" ? current.filter((item) => item.id !== card.id) :
+        current.map((item) => item.id === card.id ? { ...item, feedback: state === "clear" ? null : state } : item));
+      const name = card.career_stage && card.career_stage !== "internship" ? "Role" : "Internship";
+      setNotice(state === "hidden" ? `${name} hidden from future searches.` : state === "saved" ? `${name} saved.` : "Decision cleared.");
+      setLastHidden(state === "hidden" ? card : null);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not update this role."); }
+    finally { setFeedbackPending(null); }
+  }
+
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const page = await api<SearchPage>("/search", "POST", { criteria, limit: 50, cursor: nextCursor });
+      setCards((current) => [...current, ...page.cards.filter((card) => !current.some((item) => item.id === card.id))]);
+      const offset = page.next_cursor ? Number(page.next_cursor.split(".")[0]) : 0;
+      setPaginationCapped(offset >= 100);
+      setNextCursor(offset >= 100 ? null : page.next_cursor);
+      setWarnings(page.warnings);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not load more roles."); }
+    finally { setLoadingMore(false); }
+  }
+
+  async function openCompare() {
+    try {
+      const current = await Promise.all(compare.map((card) => api<Card>(`/jobs/${encodeURIComponent(card.id)}`)));
+      setCompare(current); setFields(compareFields); setDialog("compare");
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not load roles to compare."); }
+  }
+
+  const turnCount = conversation?.turns.length ?? 0;
+  const last = conversation?.turns.at(-1)?.response;
+  const savedCount = saved.filter((card) => card.feedback === "saved").length;
+  const hasSearch = conversation?.turns.some((turn) => turn.response.operation === "search_jobs");
+  const earlierCards = conversation?.turns.filter(({ response }) => response.operation === "search_jobs")
+    .slice(0, -1).reverse().find(({ response }) => response.cards.length > 0)?.response.cards ?? [];
+  const rejectedEarlier = earlierCards.filter((card) => !cards.some((current) => current.id === card.id)
+    && !saved.some((decision) => decision.id === card.id && decision.feedback === "hidden")).slice(0, 3);
+
+  return <AppShell workspace active="search">
+    <main className={`search-workspace${selectedId ? " has-selection" : ""}`}>
+      <section className="results-pane" aria-label="Search results" aria-busy={booting || !!pending}>
+        <div className="search-pane-head">
+          <form className="keyword-search" onSubmit={(event) => {
+            event.preventDefault();
+            if (!disabled) send(keyword ? `Keyword search: ${keyword}` : "Clear keywords", { ...criteria, query: keyword });
+          }}>
+            <label className="sr-only" htmlFor="keyword">Direct keyword search</label>
+            <Search size={18} aria-hidden="true"/>
+            <input id="keyword" value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={200} placeholder="Search by keyword"/>
+            <button type="submit" className="primary" disabled={disabled} aria-label="Run keyword search">Search</button>
+          </form>
+          <button className="secondary filter-button" type="button" onClick={() => setDialog("filters")} disabled={disabled} aria-haspopup="dialog">
+            <SlidersHorizontal size={17}/> Filters
+          </button>
+          <button className="icon-button" type="button" onClick={() => void newSearch()} disabled={booting || !!pending} aria-label="New search" title="New search">
+            <Plus size={19}/>
+          </button>
+        </div>
+        {active.length > 0 && <div className="active-filters" aria-label="Active filters">
+          <span><ListFilter size={15}/> Filters</span>
+          {active.map((item, index) => <button key={`${item}-${index}`} type="button" onClick={() => send(`Remove filter: ${item}`, removeFilter(criteria, String(item)))}
+            disabled={disabled} aria-label={`Remove ${item} filter`}>{item}<X size={13}/></button>)}
+          <button type="button" className="clear-filters" onClick={() => send("Apply search filters", emptyCriteria)} disabled={disabled}>Clear all</button>
+        </div>}
+        {!signedIn && <p className="guest-retention">Guest data is kept for 7 days. <a href="/signup/">Create an account to keep it.</a></p>}
+        <div className="result-list-head">
+          <div><h1>{mode?.data_mode === "live" ? (hasSearch ? "Matching roles" : "Early-career roles") : hasSearch ? "Matching internships" : "Internships"}</h1>
+            <p>{booting ? "Loading roles" : `${display.length} ${display.length === 1 ? "role" : "roles"}`}</p></div>
+        </div>
+        {error && <div className="inline-error" role="alert">{error}
+          {retry && <button className="text-button" type="button" onClick={() => void submit(retry)}>Retry request</button>}
+          {!conversation && !booting && <button className="text-button" type="button" onClick={() => void restore()}>Reconnect</button>}
+          {conversation && !retry && <button className="text-button" type="button" onClick={() => void restore()}>Retry</button>}
+        </div>}
+        {notice && <p className="toast-message" role="status">{notice}
+          {lastHidden && <button className="text-button" type="button" onClick={() => { void feedback(lastHidden, "clear"); setLastHidden(null); }}>Undo</button>}
+        </p>}
+        {warnings.map((warning) => <p key={warning} className="source-warning" role="status"><Info size={16}/>{warning}</p>)}
+        {mode?.agent_mode === "openai" && <p className="privacy-note">AI interprets refine requests. Request text is sent to the configured model provider.</p>}
+        {!booting && !display.length && !error && <div className="empty-results">
+          <Search size={22}/><h2>{hasSearch ? "No roles match" : "No roles available"}</h2>
+          <p>Change a filter or try a broader keyword.</p>
+        </div>}
+        {booting && <div className="role-skeletons" aria-hidden="true">{[1, 2, 3, 4].map((row) => <div key={row}><i/><i/><i/></div>)}</div>}
+        {suggestions.length > 0 && !booting && <section className="suggestion-list" aria-label="Try one filter change">
+          <h2>Try one filter change</h2>
+          {suggestions.map((suggestion) => <button key={suggestion.id} className="suggestion-row" type="button"
+            disabled={disabled} onClick={() => send(suggestion.label, suggestion.criteria)}>
+            <span>{suggestion.label}</span><small>{suggestion.eligible_count.toLocaleString("en-IN")} {suggestion.count_basis === "keyword" ? "matches" : "eligible before ranking"}</small>
+          </button>)}
+        </section>}
+        {rejectedEarlier.length > 0 && !booting && <details className="earlier-results">
+          <summary>Check an earlier result</summary>
+          {rejectedEarlier.map((card) => <button key={card.id} type="button" onClick={() => selectCard(card)}>{card.title}</button>)}
+        </details>}
+        <div className="role-list">
+          {display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} busy={feedbackPending === card.id}
+            selected={selectedId === card.id} onEvidence={() => selectCard(card)}
+            onSave={() => void feedback(card, card.feedback === "saved" ? "clear" : "saved")}
+            onHide={() => { if (card.feedback === "hidden") void feedback(card, "clear"); else { setHide(card); setReason(""); setDialog("hide"); } }}
+            compared={compare.some((item) => item.id === card.id)}
+            onCompare={() => setCompare((current) => current.some((item) => item.id === card.id) ? current.filter((item) => item.id !== card.id) : [...current.slice(-2), card])}
+          />)}
+        </div>
+        {nextCursor && <button className="load-more" type="button" onClick={() => void loadMore()} disabled={loadingMore}>
+          {loadingMore ? "Loading roles…" : "Load more"}
+        </button>}
+        {paginationCapped && <p className="pagination-cap" role="status">Reached the current 100-result search limit. Refine your search to narrow the results.</p>}
+        {compare.length > 0 && <div className="compare-bar" role="region" aria-label="Role comparison">
+          <span>{compare.length} {compare.length === 1 ? "role" : "roles"} selected</span>
+          <button type="button" className="text-button" onClick={() => setCompare([])}>Clear</button>
+          <button type="button" className="primary" onClick={() => void openCompare()} disabled={compare.length < 2}>
+            <GitCompareArrows size={16}/> Compare{compare.length >= 2 ? ` ${compare.length}` : ""}
+          </button>
+        </div>}
+        {mode?.data_mode === "live" && <p className="programmes-link"><a href="/programmes/">Hiring programmes</a></p>}
+        {mode?.data_mode === "fixture" && mode.agent_mode === "fixture" && mode.trace && last && <details className="tool-trace" key={last.trace_id} onToggle={(event) => {
+          if (event.currentTarget.open && !trace) api(`/conversations/${conversation?.id}/traces/${last.trace_id}`).then(setTrace)
+            .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load tool trace."));
+        }}><summary>Tool trace</summary>{trace ? <pre>{JSON.stringify(trace, null, 2)}</pre> : <p role="status">Loading trace…</p>}</details>}
+      </section>
+      <section className="refine-pane" aria-label="Refine search">
+        <div className="refine-pane-head"><div><h2>Refine in a sentence</h2>
+          {mode?.agent_mode === "fixture" && <p>Scripted requests follow the examples below.</p>}</div>
+        </div>
+        {turnCount > 0 && <p className="latest-response" role="status">{conversation?.turns.at(-1)?.response.text}</p>}
+        <details className="refine-history" open={turnCount === 0}>
+          <summary>{turnCount ? `Search history (${turnCount})` : "What this search understands"}</summary>
+          {turnCount > 0 ? <ol>{conversation?.turns.map((turn) => <li className={filterTurn(turn.message) ? "filter-turn" : ""} key={turn.response.id}>
+            <p>{filterTurn(turn.message) ? turn.message.replace(/^Apply search filters$/, "Filters updated").replace(/^Keyword search: /, "Keyword search: ").replace(/^Remove filter: /, "Removed filter: ") : turn.message}</p>
+            <p>{turn.response.text}</p>
+            {turn.response.previous_result_reference && <small>Result {turn.response.previous_result_reference.position}: {turn.response.previous_result_reference.job_id}</small>}
+            {turn.response.operation === "get_job_details" && turn.response.cards[0] &&
+              <button className="text-button" type="button" onClick={() => selectCard(turn.response.cards[0])}>Check the earlier result</button>}
+          </li>)}</ol> : mode?.agent_mode === "fixture" ? <ul className="fixture-examples">{examples.map(([label, prompt]) =>
+            <li key={label}><button type="button" disabled={disabled} onClick={() => send(prompt)}>{label}</button></li>)}</ul> : <p>Describe a role, location, graduation year, pay or skill.</p>}
+        </details>
+        {pending && <p className="refine-pending" role="status">Checking your request…</p>}
+        <form className="refine-composer" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(message); }}>
+          <label className="sr-only" htmlFor="refine-message">Refine your role search</label>
+          <textarea id="refine-message" value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={2000}
+            placeholder="Describe what to change…" onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled) send(message); }
+            }}/>
+          <button type="submit" className="primary" disabled={disabled || !message.trim()}><ArrowUp size={17}/> Send</button>
+        </form>
+      </section>
+      <section className={`detail-pane${selectedId ? " is-open" : ""}`} aria-label="Role details">
+        {selectedCard ? <Evidence card={selectedCard} explanation={explanation} close={closeDetail} loading={detailLoading}
+          saved={selectedCard.feedback === "saved"} onSave={() => void feedback(selectedCard, selectedCard.feedback === "saved" ? "clear" : "saved")}/> :
+          <div className="detail-placeholder"><h2>Select a role</h2><p>Employer evidence and eligibility details will appear here.</p></div>}
+      </section>
+    </main>
+    {dialog === "filters" && <Filters live={mode?.data_mode === "live"} criteria={criteria} close={() => setDialog(null)}
+      apply={(updated) => { setDialog(null); send("Apply search filters", updated); }}
+      remember={async (updated) => {
+        try { await api("/me/profile", "PUT", { consent: true, preferences: updated }); setDialog(null); setNotice("Preferences saved for new searches."); }
+        catch (failure) { setDialog(null); setError(failure instanceof Error ? failure.message : "Could not save preferences."); }
+      }}/>}
+    {dialog === "compare" && <Compare cards={compare} fields={fields} close={() => setDialog(null)}/>}
+    {dialog === "hide" && hide && <Dialog title={hide.career_stage && hide.career_stage !== "internship" ? "Hide role" : "Hide internship"} close={() => setDialog(null)}>
+      <p>{hide.title} — {hide.company}</p>
+      <label className="hide-reason">Reason (optional)<select value={reason} onChange={(event) => setReason(event.target.value)}>
+        <option value="">Choose a reason</option><option value="too_senior">Too senior</option><option value="location">Location</option><option value="pay">Pay</option><option value="other">Other</option>
+      </select></label>
+      <div className="dialog-actions"><button className="secondary" type="button" onClick={() => setDialog(null)}>Cancel</button>
+        <button className="primary" type="button" onClick={() => { setDialog(null); void feedback(hide, "hidden", reason); }}>
+          {hide.career_stage && hide.career_stage !== "internship" ? "Hide role" : "Hide internship"}
+        </button></div>
+    </Dialog>}
+  </AppShell>;
+}

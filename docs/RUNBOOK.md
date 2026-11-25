@@ -57,3 +57,21 @@ The rehearsal uses a separate Compose project, a loopback-only HTTPS port, a loc
 - Missing local encoder returns keyword matches and an explanation that semantic search is unavailable.
 - A source timeout on a later page preserves the previous complete snapshot. Direct search remains available.
 - A database connection failure leaves process liveness at 200, reports readiness 503, and returns a retryable search 503 with a trace ID for the redacted logs. This deployment uses a single primary.
+
+## Account and email readiness
+
+Migration `0006` adds stable account IDs, optional verified email, hashed one-time tokens, and email-digest state. The API readiness check requires Alembic revision `0006`; migrate before deploying the matching API and static web build. Verify both `/v1/health/ready` and its `email_available` field after rollout.
+
+Resend is the selected provider. `create_app` uses `ResendEmailProvider` only when both `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set; otherwise it uses `UnavailableEmailProvider`. The `.env.example` values are blank. Keep the key and sender configuration in server-side secret storage, never in the browser build or logs. The adapter sends through [Resend's HTTPS email endpoint](https://resend.com/docs/api-reference/emails/send-email) with the documented [idempotency header](https://resend.com/docs/dashboard/emails/idempotency-keys) and a bounded request timeout; it does not log the provider response body. Opt-in digests contain only current open matching role titles, employers, CampusMatch detail links, and an unsubscribe link; listing text is HTML-escaped. The offline fake exists for tests only. Tests and fixture verification use fake or mocked providers and make no Resend request.
+
+The web form disables email registration and recovery when readiness reports `email_available: false`, and API requests fail explicitly with 503. Do not enable email actions in a public release until the owner has configured the Resend key and a sender address verified for the Resend account. Keep provider account spending controls explicit; this repository does not estimate or enforce Resend billing.
+
+Once a provider is approved and configured, validate the account lifecycle in a private staging environment:
+
+1. Set the exact HTTPS `PUBLIC_ORIGIN`, a unique `SESSION_SECRET` of at least 32 characters, and `SECURE_COOKIE=true`. Set `NEXT_PUBLIC_SITE_URL` to the canonical public URL at web build time. Configure `TRUSTED_PROXIES` only with the reverse-proxy IPs or CIDR ranges that actually connect to the API.
+2. Confirm readiness reports `email_available: true`. Register with a new test address, verify the single-use link, sign out and sign in again, then request a password reset and verify all prior browser sessions are revoked.
+3. Enable an email digest only after verifying the account address and opting in under Alerts. Run the digest worker twice for the same delivery window and confirm it does not duplicate sends. Follow the generated unsubscribe link and confirm delivery is disabled.
+4. Confirm requests and logs do not expose passwords, session credentials, verification links, reset links, or email contents. Delete the staging account and verify its owner-scoped data is removed.
+5. Review `/privacy/` and `/terms/` with the owner before public release; both pages are drafts marked “Needs human review.”
+
+The in-app digest does not require email delivery. Keep it separate from email opt-in, which defaults off. Account export is available from Settings; account deletion remains `DELETE /v1/me` and must not be removed.

@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import and_, insert, or_, select, text, update
 
+from campusmatch.api.email import UnavailableEmailProvider
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import channel_updates, embeddings, jobs, revisions, skills, tasks
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync, source_network_enabled
@@ -15,7 +16,7 @@ from campusmatch.search.encoder import (
     local_encoder,
     passage,
 )
-from campusmatch.search.daily_digest import generate
+from campusmatch.search.daily_digest import generate, send_email_digests
 from campusmatch.settings import DIMENSIONS
 
 LEASE_SECONDS = 120
@@ -229,6 +230,7 @@ def work(engine, settings, once=False):
     )
     next_nightly_poll = 0
     digest_day = None
+    email_provider = UnavailableEmailProvider()
     while True:
         now = epoch()
         if settings.data_mode == "live" and source_network_enabled() and now >= next_nightly_poll:
@@ -241,6 +243,7 @@ def work(engine, settings, once=False):
             next_nightly_poll = now + 900
         if digest_day != now // 86400:
             count = generate(engine, settings)
+            send_email_digests(engine, settings, email_provider)
             digest_day = now // 86400
             logger.info("daily_digest", extra={"result_count": count})
         encoder = (

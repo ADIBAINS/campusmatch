@@ -18,6 +18,7 @@ from campusmatch.api.account_routes import install_accounts
 from campusmatch.api.accounts import delete_owner, save_profile, set_feedback
 from campusmatch.api.conversation import TurnRequest, owned, start_conversation, submit
 from campusmatch.api.credentials import browser_account
+from campusmatch.api.email import email_provider_from_settings
 from campusmatch.api.session import (
     clear_session_cookie,
     find_owner,
@@ -40,6 +41,14 @@ from campusmatch.search.repository import job_details
 from campusmatch.search.service import search
 from campusmatch.settings import ROOT, Settings
 
+CSP = (
+    "default-src 'self'; base-uri 'self'; object-src 'none'; "
+    "frame-ancestors 'none'; form-action 'self'; "
+    "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+    "upgrade-insecure-requests"
+)
+
 
 class Feedback(Input):
     state: Literal["saved", "hidden", "clear"]
@@ -55,13 +64,21 @@ class DigestSubscription(Input):
     enabled: bool
 
 
-def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *, telegram=None):
+def create_app(
+    settings=None,
+    engine=None,
+    agent: AgentProvider | None = None,
+    *,
+    telegram=None,
+    email_provider=None,
+):
     configure_logging()
     settings = settings or Settings()
     engine = engine or make_engine(settings.database_url)
     agent = agent or (
         OpenAIAgent(settings) if settings.agent_mode == "openai" else FixtureAgent()
     )
+    email_provider = email_provider or email_provider_from_settings(settings)
     app = FastAPI(title="CampusMatch", version="0.1.0")
     app.state.engine = engine
     if (
@@ -79,9 +96,14 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
     async def no_client_caching(request, call_next):
         request.state.trace_id = uuid4().hex
         response = await call_next(request)
+        response.headers["X-CampusMatch-Trace"] = request.state.trace_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Content-Security-Policy"] = CSP
         if request.url.path.startswith("/v1/"):
             response.headers["Cache-Control"] = "private, no-store"
-            response.headers["X-CampusMatch-Trace"] = request.state.trace_id
         return response
 
     @app.exception_handler(SQLAlchemyError)
@@ -94,6 +116,21 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
             {"detail": "Database temporarily unavailable"},
             status_code=503,
             headers={"Retry-After": "2"},
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, error):
+        logging.getLogger("campusmatch").error(
+            "unhandled_error",
+            extra={
+                "error_type": type(error).__name__,
+                "trace_id": request.state.trace_id,
+            },
+        )
+        return JSONResponse(
+            {"detail": "Service temporarily unavailable"},
+            status_code=500,
+            headers={"X-CampusMatch-Trace": request.state.trace_id},
         )
 
     @app.get("/health/live")
@@ -109,7 +146,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
                 revision = connection.scalar(
                     text("SELECT version_num FROM alembic_version")
                 )
-                if revision != "0005":
+                if revision != "0006":
                     raise HTTPException(503, "Database migrations pending")
                 connection.execute(text("SELECT id FROM sources LIMIT 1"))
                 if connection.dialect.name == "postgresql":
@@ -123,6 +160,7 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
             "database": engine.dialect.name,
             "data_mode": settings.data_mode,
             "agent_mode": settings.agent_mode,
+            "email_available": email_provider.available,
             "trace": settings.trace,
         }
 
@@ -306,9 +344,14 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
             enabled = connection.scalar(
                 select(profiles.c.digest_enabled).where(profiles.c.owner == session)
             )
+            email_enabled = connection.scalar(
+                select(profiles.c.digest_email).where(profiles.c.owner == session)
+            )
             return {
                 "profile_saved": enabled is not None,
                 "enabled": bool(enabled),
+                "email_enabled": bool(email_enabled),
+                "email_available": email_provider.available,
                 **inbox(connection, settings, session),
             }
 
@@ -325,7 +368,8 @@ def create_app(settings=None, engine=None, agent: AgentProvider | None = None, *
         return {"enabled": payload.enabled}
 
     telegram = telegram or TelegramConfig()
-    install_accounts(app, engine, settings, telegram)
+    app.state.email_provider = email_provider
+    install_accounts(app, engine, settings, telegram, email_provider)
     install_webhook(app, engine, telegram)
     site = Path(os.getenv("CAMPUSMATCH_STATIC_DIR", ROOT / "web/out"))
     if (site / "index.html").is_file():
