@@ -47,12 +47,13 @@ services. They share the backend image; the worker sends email digests.
 
 ```text
 RESEND_API_KEY=<the send-only key>
-RESEND_FROM_EMAIL=CampusMatch <noreply@adibains.me>
+RESEND_FROM_EMAIL=CampusMatch <noreply@campusmatch.adibains.me>
 ```
 
+The verified domain is the subdomain `campusmatch.adibains.me`, not the root.
 If the key is restricted to a different domain, create a new send-only key in
-Resend for `adibains.me`, or update the key's domain restriction. A 403
-`This API key is not authorized to send emails from adibains.me` means the key
+Resend for `campusmatch.adibains.me`, or update the key's domain restriction.
+A 403 `This API key is not authorized to send emails from ...` means the key
 and the sender domain do not match.
 
 Do not add these values to Vercel. The frontend only reads
