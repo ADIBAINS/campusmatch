@@ -7,6 +7,7 @@ output="${1:?Provide a browser artifact directory}"
 mkdir -p "$output"
 port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 export PUBLIC_ORIGIN="http://127.0.0.1:$port" PLAYWRIGHT_BASE_URL="http://127.0.0.1:$port"
+export RESEND_API_KEY="" RESEND_FROM_EMAIL=""
 PYTHONPATH=backend:. uv run --frozen uvicorn campusmatch.api.main:create_app \
     --factory --host 127.0.0.1 --port "$port" --no-access-log > "$output/api.log" 2>&1 &
 api_pid=$!

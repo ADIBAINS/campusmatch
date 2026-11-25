@@ -18,7 +18,8 @@ from campusmatch.ingest.link_checks import observe
 from campusmatch.ingest.reparse import reparse_current
 from campusmatch.ingest.worker import embed_once, replay, work
 from campusmatch.search.contracts import Criteria
-from campusmatch.search.daily_digest import generate
+from campusmatch.api.email import email_provider_from_settings
+from campusmatch.search.daily_digest import generate, send_email_digests
 from campusmatch.search.encoder import SentenceEncoder, local_encoder
 from campusmatch.search.repository import eligible, keyword_query
 from campusmatch.search.reranker import CrossReranker, MODEL_KEY as CROSS_MODEL
@@ -199,7 +200,11 @@ def main():
         elif args.command == "explain":
             explain(engine, settings, args.output)
         elif args.command == "digest":
-            print(f"Created {generate(engine, settings)} daily digests.")
+            count = generate(engine, settings)
+            send_email_digests(
+                engine, settings, email_provider_from_settings(settings)
+            )
+            print(f"Created {count} daily digests.")
         elif args.command == "verify-links":
             print(json.dumps({"posting_provenance": "live", "links": observe(engine, settings, args.limit)}))
         elif args.command == "reparse":

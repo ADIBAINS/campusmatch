@@ -192,7 +192,7 @@ In one minute, explain how the importer derives each fact, how the revision bind
   1. Why is the full description omitted from search cards and historical revisions without raw source fields?
   2. How do you distinguish a source creation date from CampusMatch's first-seen and last-checked dates?
   3. Why is an unparsed graduation or degree statement shown instead of discarded or treated as a hard rule?
-- Files to read: `backend/campusmatch/ingest/greenhouse.py`, `backend/campusmatch/ingest/lever.py`, `backend/campusmatch/search/repository.py`, `backend/migrations/versions/0007_source_created_at.py`, `web/app/components.tsx`
+- Files to read: `backend/campusmatch/ingest/greenhouse.py`, `backend/campusmatch/ingest/lever.py`, `backend/campusmatch/search/repository.py`, `backend/migrations/versions/0008_source_created_at.py`, `web/app/components.tsx`
 - Reviewed by human: [ ] yes, date:
 
 ### Versioned normalization and worker health | Fix issue 8
@@ -205,4 +205,16 @@ In one minute, explain how the importer derives each fact, how the revision bind
   2. How does reparse avoid changing observation timestamps or closing a posting?
   3. What conditions make the nightly worker bypass its daily sync skip?
 - Files to read: `backend/campusmatch/ingest/version.py`, `backend/campusmatch/ingest/reparse.py`, `backend/campusmatch/ingest/store.py`, `backend/campusmatch/ingest/worker.py`, `backend/campusmatch/api/main.py`, `web/app/components.tsx`
+- Reviewed by human: [ ] yes, date:
+
+## Account identity and email credentials | SaaS
+
+- What it does: Migration 0006 introduces an opaque stable account owner ID while preserving existing username accounts, browser sessions, Telegram identities and link codes. Email addresses are optional and become sign-in identifiers only after verification; one-time verification and reset tokens are stored as hashes.
+- Why this design: Stable ownership lets users add email without changing IDs already referenced by searches, saved roles or Telegram. A username migration would force unrelated data rewrites and risk breaking active sessions.
+- One-minute explanation: `account_id` is the permanent owner key. A legacy username is a nullable alias, not the owner identity. Registration moves a guest's owned data to the new account ID in the existing account flow, while tokens are random, hashed, expiring and consumed once.
+- Three questions an interviewer might ask:
+  1. Why is the account owner ID separate from the username and email?
+  2. How does the migration preserve Telegram-linked data and browser sessions?
+  3. What prevents a verification or reset token from being replayed?
+- Files to read: `backend/migrations/versions/0006_email_accounts.py`, `backend/campusmatch/api/credentials.py`, `backend/campusmatch/api/account_routes.py`.
 - Reviewed by human: [ ] yes, date:

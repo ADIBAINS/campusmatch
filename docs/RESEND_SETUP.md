@@ -90,5 +90,5 @@ Then:
 - **`This API key is not authorized to send emails from ...`** — the key's
   domain restriction does not include the sender domain. Create or update the
   key in Resend.
-- **Migration readiness 503** — the API requires Alembic revision `0006`.
+- **Migration readiness 503** — the current production API requires Alembic revision `0006`. The merged data-truth branch requires `0009`; apply `0007`–`0009` before deploying it.
   Run `python -m campusmatch.cli migrate` before deploying the API.

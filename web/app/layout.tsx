@@ -1,27 +1,80 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import Script from "next/script";
+import { PageTitle } from "./page-title";
 import "./styles.css";
 
-const inter = localFont({
-  src: "./fonts/Inter-Variable.woff2",
-  variable: "--font-inter",
+const instrument = localFont({
+  src: "./fonts/InstrumentSans-Latin.woff2",
+  variable: "--font-instrument",
   display: "swap",
-  weight: "100 900",
+  weight: "400 600",
 });
-const jakarta = localFont({
-  src: "./fonts/PlusJakartaSans-Variable.woff2",
-  variable: "--font-jakarta",
+const instrumentExt = localFont({
+  src: "./fonts/InstrumentSans-LatinExt.woff2",
+  variable: "--font-instrument-ext",
   display: "swap",
-  weight: "200 800",
+  weight: "400 600",
+});
+const newsreader = localFont({
+  src: "./fonts/Newsreader-Latin.woff2",
+  variable: "--font-newsreader",
+  display: "swap",
+  weight: "400 600",
+});
+const newsreaderExt = localFont({
+  src: "./fonts/Newsreader-LatinExt.woff2",
+  variable: "--font-newsreader-ext",
+  display: "swap",
+  weight: "400 600",
 });
 
 export const metadata: Metadata = {
-  title: "CampusMatch — Internship search",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  title: { default: "CampusMatch — Search roles", template: "%s — CampusMatch" },
   description: "Find engineering internships and check the employer evidence behind each match.",
+  applicationName: "CampusMatch",
   other: {
     "campusmatch-build-revision": process.env.NEXT_PUBLIC_BUILD_REVISION ?? "unknown",
   },
+  icons: { icon: "/favicon.svg" },
+  openGraph: {
+    title: "CampusMatch — Search roles",
+    description: "Find engineering roles and check what employers actually wrote.",
+    type: "website",
+    siteName: "CampusMatch",
+    images: [{
+      url: "/opengraph-image.png",
+      width: 1200,
+      height: 630,
+      alt: "CampusMatch — search roles and check employer evidence",
+    }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "CampusMatch — Search roles",
+    description: "Find engineering roles and check what employers actually wrote.",
+    images: ["/opengraph-image.png"],
+  },
 };
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F5F7F6" },
+    { media: "(prefers-color-scheme: dark)", color: "#101413" },
+  ],
+};
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body className={`${inter.variable} ${jakarta.variable}`}>{children}</body></html>;
+  return <html lang="en" data-theme="system" suppressHydrationWarning>
+    <head><Script src="/theme-init.js" strategy="beforeInteractive"/></head>
+    <body className={`${instrument.variable} ${instrumentExt.variable} ${newsreader.variable} ${newsreaderExt.variable}`}>
+      <PageTitle/>
+      {children}
+    </body>
+  </html>;
 }

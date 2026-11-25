@@ -19,6 +19,8 @@ def settings():
         ranker="keyword",
         secure_cookie=False,
         trace=True,
+        resend_api_key="",
+        resend_from_email="",
     )
 
 

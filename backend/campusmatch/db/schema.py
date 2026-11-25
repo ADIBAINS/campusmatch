@@ -204,14 +204,24 @@ sessions = table(
 )
 auth_accounts = table(
     "auth_accounts",
-    C("username", String(32), primary_key=True),
+    C("account_id", String(32), primary_key=True),
+    C("username", String(32), unique=True),
+    C("email", String(254), unique=True),
+    time("email_verified_at"),
     fk("owner", "sessions.id", nullable=False, unique=True),
     C("password_hash", String(128), nullable=False),
 )
 auth_sessions = table(
     "auth_sessions",
     pk(),
-    C("username", String(32), ForeignKey("auth_accounts.username", ondelete="CASCADE"), nullable=False),
+    C("account_id", String(32), ForeignKey("auth_accounts.account_id", ondelete="CASCADE"), nullable=False),
+    time("expires_at", nullable=False),
+)
+auth_tokens = table(
+    "auth_tokens",
+    C("token_hash", String(64), primary_key=True),
+    C("account_id", String(32), ForeignKey("auth_accounts.account_id", ondelete="CASCADE"), nullable=False),
+    C("purpose", String(32), nullable=False),
     time("expires_at", nullable=False),
 )
 auth_attempts = table(
@@ -222,7 +232,7 @@ auth_attempts = table(
 )
 telegram_links = table(
     "telegram_links",
-    C("username", String(32), ForeignKey("auth_accounts.username", ondelete="CASCADE"), primary_key=True),
+    C("account_id", String(32), ForeignKey("auth_accounts.account_id", ondelete="CASCADE"), primary_key=True),
     C("code_hash", String(64), nullable=False, unique=True),
     time("expires_at", nullable=False),
 )
@@ -232,6 +242,15 @@ profiles = table(
     C("preferences", JSON, nullable=False),
     time("consented_at", nullable=False),
     C("digest_enabled", Boolean, nullable=False, server_default=false()),
+    C("digest_email", Boolean, nullable=False, server_default=false()),
+)
+email_digest_deliveries = table(
+    "email_digest_deliveries",
+    fk("owner", "profiles.owner", primary_key=True),
+    C("day", Date, primary_key=True),
+    C("mode", String(12), primary_key=True),
+    C("status", String(12), nullable=False),
+    time("sent_at"),
 )
 digests = table(
     "digests",
@@ -321,7 +340,7 @@ Index(
 Index("ix_skill_lookup", skills.c.skill, skills.c.job_id)
 Index("ix_owner_feedback", feedback.c.owner, feedback.c.state, feedback.c.job_id)
 Index("ix_owner_conversations", conversations.c.owner)
-Index("ix_auth_session_username", auth_sessions.c.username)
+Index("ix_auth_session_account_id", auth_sessions.c.account_id)
 Index("ix_turn_version", turns.c.conversation_id, turns.c.version)
 Index("ix_task_claim", tasks.c.state, tasks.c.next_attempt, tasks.c.lease_until)
 Index("ix_channel_update_owner", channel_updates.c.owner_id, channel_updates.c.id)

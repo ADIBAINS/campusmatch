@@ -47,7 +47,7 @@ def session_id(settings, request):
 def account_owner(identifier, now):
     return (
         select(auth_accounts.c.owner)
-        .join(auth_sessions, auth_sessions.c.username == auth_accounts.c.username)
+        .join(auth_sessions, auth_sessions.c.account_id == auth_accounts.c.account_id)
         .where(auth_sessions.c.id == identifier, auth_sessions.c.expires_at > now)
         .scalar_subquery()
     )

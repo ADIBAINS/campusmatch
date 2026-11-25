@@ -7,6 +7,7 @@ from sqlalchemy import and_, insert, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from campusmatch.api.email import email_provider_from_settings
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import (
     channel_updates,
@@ -26,7 +27,7 @@ from campusmatch.search.encoder import (
     local_encoder,
     passage,
 )
-from campusmatch.search.daily_digest import generate
+from campusmatch.search.daily_digest import generate, send_email_digests
 from campusmatch.settings import DIMENSIONS
 
 LEASE_SECONDS = 120
@@ -262,6 +263,7 @@ def work(engine, settings, once=False):
     next_nightly_poll = 0
     digest_day = None
     started_at = epoch()
+    email_provider = email_provider_from_settings(settings)
     while True:
         now = epoch()
         write_heartbeat(engine, settings, started_at, now)
@@ -275,6 +277,7 @@ def work(engine, settings, once=False):
             next_nightly_poll = now + 900
         if digest_day != now // 86400:
             count = generate(engine, settings)
+            send_email_digests(engine, settings, email_provider)
             digest_day = now // 86400
             logger.info("daily_digest", extra={"result_count": count})
         encoder = (
