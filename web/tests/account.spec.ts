@@ -53,7 +53,7 @@ test("legacy account preferences and saved roles reopen on another browser", asy
     await secondDevice.getByRole("button", { name: "Delete account", exact: true }).click();
     await secondDevice.getByLabel("Type DELETE to confirm").fill("DELETE");
     await secondDevice.getByRole("button", { name: "Delete my account", exact: true }).click();
-    await expect(secondDevice).toHaveURL(/\/signin\/$/);
+    await expect(secondDevice).toHaveURL(/\/signin\/?$/);
   } finally {
     await secondDevice.close();
   }
