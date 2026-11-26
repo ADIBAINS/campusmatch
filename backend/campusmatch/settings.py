@@ -49,6 +49,7 @@ class Settings:
     ashby_boards: tuple = tuple(
         filter(None, (x.strip() for x in env("ASHBY_BOARDS", "").split(",")))
     )
+    source_refresh_hours: int = int(env("SOURCE_REFRESH_HOURS", "6"))
     source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
     boards: tuple = tuple(
         filter(None, (x.strip() for x in env("GREENHOUSE_BOARDS", "").split(",")))
@@ -111,6 +112,8 @@ class Settings:
             raise ValueError("FUSION_WEIGHT must be between zero and one")
         if not 16 <= self.verification_threshold <= 100:
             raise ValueError("VERIFICATION_THRESHOLD must be between 16 and 100")
+        if not 1 <= self.source_refresh_hours <= 24:
+            raise ValueError("SOURCE_REFRESH_HOURS must be between 1 and 24.")
         if self.old_posting_warning_days < 1:
             raise ValueError("OLD_POSTING_WARNING_DAYS must be positive")
 

@@ -233,15 +233,15 @@ TECH = re.compile(
 )
 REMOTE = {
     "IN": re.compile(
-        r"\b(?:remote\s*[:·–(-]?\s*(?:(?:within|from|in)\s+)?India\b|India\s*[-,·(]\s*remote\b|work remotely (?:within|from anywhere in) India\b)",
+        r"\b(?:remote\s*[:·–—(/-]?\s*(?:(?:within|from|in)\s+)?India\b|India\s*[-,/·(]\s*remote\b|work remotely (?:within|from anywhere in) India\b)",
         FLAGS,
     ),
     "US": re.compile(
-        r"\b(?:remote\s*[:·–(-]?\s*(?:(?:within|from|in)\s+)?(?:US|USA|United States)\b|(?:US|USA|United States)\s*[-,·(]\s*remote\b)",
+        r"\b(?:remote\s*[:·–—(/-]?\s*(?:(?:within|from|in)\s+)?(?:US|USA|United States)\b|(?:US|USA|United States)\s*[-,/·(]\s*remote\b)",
         FLAGS,
     ),
     "WORLD": re.compile(
-        r"\b(?:remote\s*[:·–(-]?\s*(?:worldwide|globally)\b|worldwide remote\b|work remotely from anywhere in the world\b)",
+        r"\b(?:remote\s*[:·–—(/-]?\s*(?:worldwide|globally)\b|worldwide remote\b|work remotely from anywhere in the world\b)",
         FLAGS,
     ),
 }
@@ -277,7 +277,7 @@ OFFSHORE_OFFICES = {
 }
 INDIA_OFFICES = {
     **CITY_ALIASES, **{city.casefold(): city for city in (*INDIA_CITIES, "India")},
-    "bangalore urban": "Bengaluru", "gurgaon district": "Gurugram",
+    "gurgaon district": "Gurugram",
 }
 
 
@@ -310,70 +310,70 @@ def normalize_job(board, item, provider="greenhouse"):
     }
     source_fields = item.get("source_fields", item)
     workplace_type = str(board_fields.get("workplace_type") or "").casefold()
-    if workplace_type == "remote":
-        scope = raw_location.strip().casefold()
-        remote_country = {
-            "india": "IN",
-            "remote: india": "IN",
-            "us": "US",
-            "usa": "US",
-            "united states": "US",
-            "remote: us": "US",
-            "remote: usa": "US",
-            "remote: united states": "US",
-            "worldwide": "WORLD",
-            "remote: worldwide": "WORLD",
-        }.get(scope)
-        if remote_country is None:
-            remote_country = next(
-                (
-                    country
-                    for country, regex in REMOTE.items()
-                    if regex.search(raw_location)
-                ),
-                None,
-            )
-        if remote_country:
-            places.append(("remote", remote_country))
-    for country, regex in REMOTE.items():
-        board_match = regex.search(raw_location)
-        text_match = regex.search(body)
-        if board_match or text_match:
-            places.append(("remote", country))
-            if text_match:
-                quotes.setdefault("location", []).append(text_match[0])
-    for match in OFFICE.finditer(body):
-        places.append(("office", CITY_ALIASES[match["city"].casefold()]))
-        quotes.setdefault("location", []).append(match[0])
-    if (
-        raw_location
-        and "remote" not in raw_location.casefold()
-        and workplace_type != "remote"
-    ):
-        for item_location in re.split(r"\s*(?:/|;|\|)\s*", raw_location):
-            primary = item_location.split(",")[0].strip().casefold()
-            if primary in INDIA_OFFICES or re.search(r",\s*India$", item_location, FLAGS):
-                city = INDIA_OFFICES.get(primary, item_location.split(",")[0].strip())
+    alternate_locations = item.get("additional_locations") or []
+    if not isinstance(alternate_locations, list) or any(not isinstance(place, str) for place in alternate_locations):
+        raise ValueError("Invalid additional posting locations")
+    listed_locations = [
+        location.strip() for field in (raw_location, *alternate_locations)
+        for location in (
+            [field] if re.search(r"\bremote\b", field, FLAGS)
+            else re.split(r"\s*(?:/|;|\|)\s*", field)
+        )
+        if location.strip()
+    ]
+    board_remote = set()
+    generic_remote = {"remote", "work from home", "wfh"}
+    remote_names = {"india": "IN", "us": "US", "usa": "US", "united states": "US", "worldwide": "WORLD"}
+    for location in listed_locations:
+        for country, regex in REMOTE.items():
+            if regex.search(location):
+                board_remote.add(country)
+        if workplace_type == "remote":
+            if country := remote_names.get(location.casefold()):
+                board_remote.add(country)
+        elif location.casefold() not in generic_remote and "remote" not in location.casefold():
+            office = re.sub(r"^India\s*[-–—:]\s*", "", location, flags=FLAGS)
+            primary = office.split(",")[0].strip().casefold()
+            if primary in INDIA_OFFICES or re.search(r",\s*India$", location, FLAGS):
+                city = INDIA_OFFICES.get(primary, location.split(",")[0].strip())
                 places.append(("office", city))
                 if primary not in INDIA_OFFICES:
                     places.append(("office", "India"))
             elif primary in OFFSHORE_OFFICES:
                 places.append(("office", OFFSHORE_OFFICES[primary]))
 
+    if (
+        board_fields.get("country") == "IN"
+        and workplace_type != "remote"
+        and not any(
+            location.casefold() in generic_remote or "remote" in location.casefold()
+            for location in listed_locations
+        )
+        and (listed_locations or workplace_type in {"on-site", "onsite", "hybrid"})
+    ):
+        places.append(("office", "India"))
+
+    for match in OFFICE.finditer(body):
+        places.append(("office", CITY_ALIASES[match["city"].casefold()]))
+        quotes.setdefault("location", []).append(match[0])
     if any(mode == "office" and place in INDIA_CITIES for mode, place in places):
         places = [place for place in places if place != ("office", "India")]
 
-    # A structured remote region takes precedence over geography mentioned in prose.
-    explicit_scope = re.search(r"\bremote\s*[:·–—-]\s*\w", raw_location, FLAGS)
-    if workplace_type == "remote" and raw_location:
-        places = [place for place in places if place[0] != "remote"]
-        if remote_country:
-            places.append(("remote", remote_country))
-    elif explicit_scope:
-        places = [
-            (mode, place) for mode, place in places
-            if mode != "remote" or REMOTE[place].search(raw_location)
-        ]
+    # A named board region outranks prose. A generic remote label leaves the region unknown
+    # unless the employer explicitly names it in the description.
+    named_board_region = bool(board_remote) or any(
+        (
+            workplace_type == "remote" and location.casefold() not in generic_remote
+        ) or re.search(r"\bremote\s*[:·–—(/-]\s*\w", location, FLAGS)
+        for location in listed_locations
+    )
+    body_remote = set()
+    for country, regex in REMOTE.items():
+        text_match = regex.search(body)
+        if text_match and (not named_board_region or country in board_remote):
+            body_remote.add(country)
+            quotes.setdefault("location", []).append(text_match[0])
+    places.extend(("remote", country) for country in (board_remote | body_remote))
     technical_status = "technical" if COMPUTING.search(title) else "uncertain"
     relocation = MOVE.search(body)
     if relocation and not NO_MOVE.search(body) and any(
@@ -506,7 +506,7 @@ def board_lock(engine, board, provider_name="greenhouse"):
 
 
 def run_sync(
-    engine, settings, board, *, provider=None, now=None, nightly=False,
+    engine, settings, board, *, provider=None, now=None, scheduled=False,
     provider_name="greenhouse",
 ):
     from campusmatch.ingest.ashby import Ashby
@@ -556,14 +556,14 @@ def run_sync(
                 .limit(1)
             )
             if (
-                nightly
+                scheduled
                 and current
                 and current["last_complete_at"] is not None
-                and current["last_complete_at"] // 86400 == start // 86400
+                and start < current["last_complete_at"] + settings.source_refresh_hours * 3600
                 and outdated_revision is None
             ):
                 return None
-            if nightly and current:
+            if scheduled and current:
                 previous = connection.execute(
                     select(sync_runs.c.outcome, sync_runs.c.finished_at)
                     .where(sync_runs.c.source_id == source)

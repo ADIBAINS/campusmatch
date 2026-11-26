@@ -257,7 +257,7 @@ def refresh_boards(engine, settings):
     for provider, boards in public_boards(settings):
         for board in dict.fromkeys(boards):
             try:
-                run_sync(engine, settings, board, nightly=True, provider_name=provider)
+                run_sync(engine, settings, board, scheduled=True, provider_name=provider)
             except (SourceReadError, SyncBusy):
                 continue
 
@@ -271,7 +271,7 @@ def work(engine, settings, once=False):
         TelegramBot(engine, settings, telegram, TelegramTransport(telegram.token))
         if telegram.mode in {"polling", "webhook"} else None
     )
-    next_nightly_poll = 0
+    next_source_poll = 0
     digest_day = None
     started_at = epoch()
     email_provider = email_provider_from_settings(settings)
@@ -284,14 +284,14 @@ def work(engine, settings, once=False):
                 refresh.result()
                 refresh = None
             if (
-                refresh is None and now >= next_nightly_poll
+                refresh is None and now >= next_source_poll
                 and settings.data_mode == "live" and source_network_enabled()
             ):
                 if once:
                     refresh_boards(engine, settings)
                 else:
                     refresh = executor.submit(refresh_boards, engine, settings)
-                next_nightly_poll = now + 900
+                next_source_poll = now + 900
             if refresh is None and digest_day != now // 86400:
                 count = generate(engine, settings)
                 send_email_digests(engine, settings, email_provider)

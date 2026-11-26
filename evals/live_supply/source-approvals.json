@@ -17,6 +17,7 @@
   "allowed_providers": [
     "greenhouse",
     "lever",
+    "ashby",
     "csv"
   ],
   "allowed_statuses": [
@@ -172,6 +173,48 @@
       ],
       "takedown_contact": "https://www.acceldata.io/contact",
       "status": "approved"
+    },
+    {
+      "employer_id": "cynlr",
+      "employer_name": "CynLr",
+      "provider": "ashby",
+      "board_id": "cynlr",
+      "official_career_url": "https://www.cynlr.com/careers/in/internship/freshers",
+      "india_relevance": "Published Bengaluru robotics and deep-tech fresher and internship page.",
+      "terms_url": "https://developers.ashbyhq.com/docs/public-job-posting-api",
+      "reviewer": "",
+      "reviewed_at": "",
+      "approved_uses": [],
+      "takedown_contact": "talent@cynlr.com",
+      "status": "pending"
+    },
+    {
+      "employer_id": "sarvam",
+      "employer_name": "Sarvam AI",
+      "provider": "ashby",
+      "board_id": "sarvam",
+      "official_career_url": "https://www.sarvam.ai/careers",
+      "india_relevance": "Employer careers page lists engineering teams in Bengaluru and Chennai.",
+      "terms_url": "https://developers.ashbyhq.com/docs/public-job-posting-api",
+      "reviewer": "",
+      "reviewed_at": "",
+      "approved_uses": [],
+      "takedown_contact": "",
+      "status": "pending"
+    },
+    {
+      "employer_id": "ema",
+      "employer_name": "Ema",
+      "provider": "ashby",
+      "board_id": "ema",
+      "official_career_url": "https://jobs.ashbyhq.com/ema",
+      "india_relevance": "Employer-hosted Ashby posting documented an India-remote AI/data internship. Current availability is unverified.",
+      "terms_url": "https://developers.ashbyhq.com/docs/public-job-posting-api",
+      "reviewer": "",
+      "reviewed_at": "",
+      "approved_uses": [],
+      "takedown_contact": "",
+      "status": "pending"
     }
   ]
 }

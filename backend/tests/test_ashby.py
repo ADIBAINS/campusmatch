@@ -92,7 +92,7 @@ def test_import_reparse_probe_and_close_from_complete_snapshots(database, settin
                 provider=adapter,
                 provider_name="ashby",
                 now=7,
-                nightly=True,
+                scheduled=True,
             )
             is None
         )
@@ -121,7 +121,7 @@ def test_failed_scheduled_board_read_backs_off(database, settings):
                 provider=adapter,
                 provider_name="ashby",
                 now=20,
-                nightly=True,
+                scheduled=True,
             )
         assert (
             run_sync(
@@ -131,7 +131,7 @@ def test_failed_scheduled_board_read_backs_off(database, settings):
                 provider=adapter,
                 provider_name="ashby",
                 now=21,
-                nightly=True,
+                scheduled=True,
             )
             is None
         )
@@ -143,7 +143,7 @@ def test_failed_scheduled_board_read_backs_off(database, settings):
                 provider=adapter,
                 provider_name="ashby",
                 now=20 + FAILED_SYNC_RETRY_SECONDS,
-                nightly=True,
+                scheduled=True,
             )
         assert len(requests) == 2
 

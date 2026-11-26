@@ -21,9 +21,12 @@ CITY_ALIASES = {
     "delhi ncr": "Delhi NCR",
     "ncr": "Delhi NCR",
     "bangalore": "Bengaluru",
+    "blr": "Bengaluru",
+    "bangalore urban": "Bengaluru",
+    "bengaluru urban": "Bengaluru",
     **{
         city.casefold(): city
-        for city in (*NCR, "Bengaluru", "Hyderabad", "Pune", "Mumbai")
+        for city in INDIA_CITIES
     },
 }
 SKILL_ALIASES = {

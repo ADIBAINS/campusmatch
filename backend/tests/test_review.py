@@ -70,6 +70,9 @@ def test_coverage_counts_eligibility_independently_of_query_matching(seeded, set
         }])
     assert report["data_mode"] == "fixture"
     assert report["india_eligible"] == 6
+    assert report["source_refresh_hours"] == settings.source_refresh_hours
+    assert report["source_freshness"][0]["source"] == "fixture-v1"
+    assert report["source_freshness"][0]["last_success_age_seconds"] == 0
     assert report["delhi_ncr_office"] == 4
     assert report["intents"][0]["eligible_with_india_default"] == 6
     assert report["intents"][0]["keyword_matches_with_india_default"] == 0

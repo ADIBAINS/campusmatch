@@ -149,7 +149,7 @@ The scheduled worker and `make digest` run the same search path for opted-in pro
 ### Live sync
 
 - Persist snapshot completeness. Fetch every required page before marking a snapshot complete (if the endpoint paginates).
-- Schedule nightly full imports and provide a manual sync command. Serialize syncs per board.
+- Schedule full imports using each board’s last successful snapshot and provide a manual sync command. Serialize syncs per board.
 - Upsert identities, increment revisions only on content change, and enqueue embedding tasks in the same transaction.
 - Explicit closure suppresses the posting immediately. Disappearance closes it only after two consecutive complete successful snapshots for that board. A failed or partial fetch cannot contribute a miss. Handle reopening.
 - Staleness cutoff is configurable and starts at 48 hours. Outdated embeddings are excluded while current lexical fields stay searchable.

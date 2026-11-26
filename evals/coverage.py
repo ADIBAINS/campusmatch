@@ -8,16 +8,17 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from campusmatch.db.core import make_engine
-from campusmatch.db.schema import eligibility
-from campusmatch.search.contracts import CITY_ALIASES, Criteria
-from campusmatch.search.repository import eligible, eligible_count, j, r, revision_match
+from campusmatch.db.core import epoch, make_engine
+from campusmatch.db.schema import eligibility, sources, sync_runs
+from campusmatch.ingest.board_config import public_boards
+from campusmatch.search.contracts import INDIA_CITIES, NCR, Criteria
+from campusmatch.search.repository import eligible, eligible_count, j, placement_allowed, r, revision_match
 from campusmatch.settings import Settings
 from evals.p2 import GOLD
 
 INDIA_LOCATIONS = [
     {"mode": "office", "city": city}
-    for city in sorted(set(CITY_ALIASES.values()))
+    for city in ("Delhi NCR", "India", *(city for city in INDIA_CITIES if city not in NCR))
 ] + [{"mode": "remote", "country": "IN"}]
 
 
@@ -46,6 +47,39 @@ def measure_coverage(connection, settings, intents):
         func.count().filter(~india_jobs.c.has_graduation_rule).label("unspecified_graduation"),
     )).mappings().one()
 
+    technical_india = (
+        eligible(settings, None, Criteria(career_stage="all"))
+        .where(placement_allowed("india_onsite") | placement_allowed("india_remote") | placement_allowed("worldwide"))
+        .with_only_columns(j.source_id)
+        .subquery()
+    )
+    technical_by_source = dict(connection.execute(
+        select(technical_india.c.source_id, func.count()).group_by(technical_india.c.source_id)
+    ).all())
+    last_outcome = (
+        select(sync_runs.c.outcome).where(sync_runs.c.source_id == sources.c.id)
+        .order_by(sync_runs.c.started_at.desc(), sync_runs.c.finished_at.desc())
+        .limit(1).scalar_subquery()
+    )
+    now = epoch(settings.search_time())
+    refresh_seconds = settings.source_refresh_hours * 3600
+    configured = {(provider, board) for provider, boards in public_boards(settings) for board in boards}
+    freshness = []
+    for source in connection.execute(
+        select(
+            sources.c.id, sources.c.provider, sources.c.board, sources.c.last_complete_at,
+            last_outcome.label("last_run"),
+        )
+        .where(sources.c.mode == settings.data_mode, sources.c.enabled.is_(True))
+        .order_by(sources.c.id)
+    ):
+        age = None if source.last_complete_at is None else max(0, now - source.last_complete_at)
+        scheduled = (source.provider, source.board) in configured
+        freshness.append({
+            "source": source.id, "last_success_age_seconds": age, "last_run": source.last_run,
+            "refresh_due": (age is None or age >= refresh_seconds) if scheduled else None,
+        })
+
     by_intent = []
     for intent in intents:
         original = Criteria.model_validate(intent["criteria"])
@@ -63,8 +97,12 @@ def measure_coverage(connection, settings, intents):
         "data_mode": settings.data_mode,
         "search_as_of": settings.search_time().isoformat(),
         "freshness_hours": settings.freshness_hours,
+        "source_refresh_hours": settings.source_refresh_hours,
+        "source_freshness": freshness,
+        "technical_early_career_india_by_source": technical_by_source,
+        "technical_early_career_india": sum(technical_by_source.values()),
         "coverage_definition": (
-            "Enabled, open, fresh internships. India requires an indexed supported office city "
+            "Enabled, open, fresh internships. India requires an indexed India office location "
             "or explicitly India-compatible or worldwide remote. Unknown locations are excluded."
         ),
         "eligible_internships": count(Criteria()),

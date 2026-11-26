@@ -50,7 +50,7 @@ def normalize_ashby(board, posting):
             and address.get("addressCountry") == "India"
         ):
             match_location = f"{primary}, India"
-        match_location = " | ".join(filter(None, (match_location, *secondary)))
+
     compensation = posting.get("compensation") or {}
     item = normalize_job(
         board,
@@ -59,6 +59,7 @@ def normalize_ashby(board, posting):
             "title": posting["title"],
             "company_name": board,
             "location": {"name": match_location},
+            "additional_locations": secondary,
             "content": posting.get("descriptionHtml"),
             "plain_content": posting.get("descriptionPlain"),
             "absolute_url": f"https://{HOST}/{board}/{external}",

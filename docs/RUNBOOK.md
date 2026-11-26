@@ -33,7 +33,7 @@ Check migration version, source counts and one known evidence span in the restor
 
 Inspect the worker JSON logs and `sync_runs` by board and trace ID. Failed and partial snapshots do not advance missed-posting counters or the completion timestamp. Confirm the token is in `GREENHOUSE_BOARDS`, `LEVER_BOARDS` or `ASHBY_BOARDS` and set `DATA_MODE=live`, `CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1` and `CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0`. Run `make sync BOARD=your_board` for Greenhouse or pass `PROVIDER=lever` or `PROVIDER=ashby`. Check the aggregate counts and last-verified age. To disable a board, set its `sources.enabled` flag to false through the operator database connection. Historical cards remain available as unverified.
 
-Check `tasks.state`, attempts and lease expiry for stalled embedding work. After fixing the encoder or cache, run `make replay JOB=gh:your_board:123 REASON='model cache repaired'`. Only quarantined tasks are requeued. A worker that dies after a claim leaves a lease that becomes reclaimable. Nightly imports use the UTC calendar day and poll every 15 minutes. An interrupted run is recorded as abandoned at the next attempt.
+Check `tasks.state`, attempts and lease expiry for stalled embedding work. After fixing the encoder or cache, run `make replay JOB=gh:your_board:123 REASON='model cache repaired'`. Only quarantined tasks are requeued. A worker that dies after a claim leaves a lease that becomes reclaimable. The worker polls every 15 minutes and schedules a board after `SOURCE_REFRESH_HOURS` from its last completed snapshot. An interrupted run is recorded as abandoned at the next attempt.
 
 ## Model or dependency outage
 

@@ -16,6 +16,7 @@ def normalize_lever(board, posting):
     external = posting["id"]
     categories = posting.get("categories") or {}
     location = categories.get("location") or ""
+    all_locations = categories.get("allLocations") or posting.get("allLocations") or []
     sections = [
         posting.get("description"), posting.get("salaryDescription"),
         *(
@@ -29,6 +30,7 @@ def normalize_lever(board, posting):
         "title": posting["text"],
         "company_name": posting.get("companyName"),
         "location": {"name": location},
+        "additional_locations": all_locations,
         "content": "\n".join(filter(None, sections)),
         "absolute_url": posting["hostedUrl"],
         "source_fields": posting,
@@ -38,7 +40,7 @@ def normalize_lever(board, posting):
                 "workplace_type": posting.get("workplaceType"),
                 "location": location or None,
                 "country": posting.get("country"),
-                "all_locations": posting.get("allLocations"),
+                "all_locations": all_locations or None,
                 "commitment": categories.get("commitment"),
                 "team": categories.get("team"),
                 "department": categories.get("department"),

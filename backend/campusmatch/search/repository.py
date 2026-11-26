@@ -112,7 +112,7 @@ def eligibility_conditions(settings, owner, criteria):
         choices = []
         for location in criteria.locations:
             if location.mode == "office":
-                places = NCR if location.city == "Delhi NCR" else (location.city,)
+                places = (*NCR, "Delhi NCR") if location.city == "Delhi NCR" else (location.city,)
                 choices.append(
                     and_(
                         locations.c.mode == "office",
