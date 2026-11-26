@@ -70,9 +70,10 @@ export const viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" data-theme="system" suppressHydrationWarning>
+  return <html lang="en" data-theme="system" suppressHydrationWarning
+    className={`${instrument.variable} ${instrumentExt.variable} ${newsreader.variable} ${newsreaderExt.variable}`}>
     <head><Script src="/theme-init.js" strategy="beforeInteractive"/></head>
-    <body className={`${instrument.variable} ${instrumentExt.variable} ${newsreader.variable} ${newsreaderExt.variable}`}>
+    <body>
       <PageTitle/>
       {children}
     </body>

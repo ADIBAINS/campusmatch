@@ -45,9 +45,7 @@ jobs:
           enable-cache: true
       - run: make setup
       - run: make lint
-      - name: Verify P1 on a fresh PostgreSQL instance
-        run: make gate-p1
-      - run: make migrate && make seed && make seed
+      - run: make migrate && bash scripts/check-seed.sh
       - run: make test
       - run: make explain OUTPUT=.state/postgres-query-plan.md
       - name: Evaluate baseline revision

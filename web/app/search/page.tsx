@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Bookmark, GitCompareArrows, Info, ListFilter, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, Bell, GitCompareArrows, Info, MessageSquare, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { AppShell } from "../app-shell";
 import { Compare, Dialog, Evidence, Filters, JobCard } from "../components";
-import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type ServiceDiagnostics, type Turn, emptyCriteria, compareFields, criteriaChips, careerStages } from "../types";
+import { api, ApiError, type Card, type Conversation, type Criteria, type EligibilityExplanation, type Mode, type SearchSuggestion, type ServiceDiagnostics, type Turn, emptyCriteria, compareFields, criteriaChips, careerStages, placements } from "../types";
 
 const examples = [
   ["Backend internships in Delhi NCR", "I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL."],
@@ -14,20 +14,31 @@ const examples = [
 const sessionKey = "campusmatch-conversation";
 const webBuildRevision = process.env.NEXT_PUBLIC_BUILD_REVISION ?? "unknown";
 type Pending = { id: string; message: string; criteria?: Criteria };
-type SearchPage = { cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[]; next_cursor: string | null };
-type SearchMode = "filters" | "compare" | "hide" | null;
+type SearchPage = { cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[] };
+type SearchMode = "filters" | "compare" | "hide" | "alerts" | null;
+const pageSize = 20;
+const searchableStages = [
+  ["all", "All roles"],
+  ["internship", "Internships"],
+  ["graduate", "New graduates"],
+  ["junior", "Junior roles"],
+] as const;
 
 function removeFilter(criteria: Criteria, label: string): Criteria {
   const updated = { ...criteria, locations: [...criteria.locations], preferred_skills: [...criteria.preferred_skills], required_skills: [...criteria.required_skills] };
   if (label === criteria.role) updated.role = null;
   else if (label === criteria.query) updated.query = "";
-  else if (criteria.graduation_year && label === `Class of ${criteria.graduation_year}`) updated.graduation_year = null;
-  else if (criteria.career_stage && label === careerStages[criteria.career_stage]) updated.career_stage = "internship";
+  else if (criteria.graduation_year && label === `Class of ${criteria.graduation_year}`) {
+    updated.graduation_year = null;
+    updated.explicit_eligibility = false;
+  } else if (criteria.career_stage && label === careerStages[criteria.career_stage]) updated.career_stage = "internship";
   else if (label === "Confirmed paid" || label === "Unpaid") updated.pay_policy = "any";
   else if (label === "Explicit eligibility") updated.explicit_eligibility = false;
-  else if (criteria.placement && label === (criteria.placement === "india_onsite" ? "On-site in India" : criteria.placement === "india_remote" ? "Remote in India" : criteria.placement === "worldwide" ? "Remote worldwide" : criteria.placement === "relocation" ? "Visa or relocation support" : "India, worldwide remote and relocation")) updated.placement = null;
-  else if (criteria.minimum_pay && label === `${criteria.minimum_pay.currency} ${criteria.minimum_pay.amount.toLocaleString("en-IN")} / ${criteria.minimum_pay.period} minimum`) updated.minimum_pay = null;
-  else if (label.startsWith("Prefer ")) updated.preferred_skills = updated.preferred_skills.filter((skill) => label !== `Prefer ${skill}`);
+  else if (criteria.placement && label === placements[criteria.placement]) updated.placement = null;
+  else if (criteria.minimum_pay && label === `${criteria.minimum_pay.currency} ${criteria.minimum_pay.amount.toLocaleString("en-IN")} / ${criteria.minimum_pay.period} minimum`) {
+    updated.minimum_pay = null;
+    if (updated.pay_policy === "min_amount") updated.pay_policy = "any";
+  } else if (label.startsWith("Prefer ")) updated.preferred_skills = updated.preferred_skills.filter((skill) => label !== `Prefer ${skill}`);
   else if (label.startsWith("Require ")) updated.required_skills = updated.required_skills.filter((skill) => label !== `Require ${skill}`);
   else updated.locations = updated.locations.filter((item) =>
     item.mode === "office" ? item.city !== label :
@@ -70,9 +81,12 @@ export default function SearchPage() {
   const [trace, setTrace] = useState<unknown>(null);
   const [keyword, setKeyword] = useState("");
   const [feedbackPending, setFeedbackPending] = useState<string | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [paginationCapped, setPaginationCapped] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [refining, setRefining] = useState(false);
+  const [savingAlert, setSavingAlert] = useState(false);
+  const keywordRef = useRef<HTMLInputElement>(null);
+  const refineRef = useRef<HTMLTextAreaElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
   const [lastHidden, setLastHidden] = useState<Card | null>(null);
   const inFlight = useRef(false);
   const cardsRef = useRef<Card[]>([]);
@@ -107,6 +121,7 @@ export default function SearchPage() {
       localStorage.setItem(sessionKey, state.id);
       setConversation(state);
       const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
+      setRefining(state.turns.some((turn) => !filterTurn(turn.message)));
       const [decisions, current, account, health] = await Promise.all([
         api<{ cards: Card[] }>("/me/jobs"),
         api<SearchPage>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
@@ -119,15 +134,14 @@ export default function SearchPage() {
       setServiceDiagnostics(health.data);
       setDiagnosticsUnavailable(health.unavailable);
       setSignedIn(!!(account.account_id || account.username));
-      const displayed = lastSearch?.cards;
+      // Revalidate prior results against the current corpus while keeping their chat order.
       const byId = new Map(current.cards.map((card) => [card.id, card]));
-      setCards(displayed ? displayed.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
+      setCards(lastSearch ? lastSearch.cards.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
       setSuggestions(lastSearch?.suggestions?.length ? lastSearch.suggestions : current.suggestions ?? []);
       setSaved(decisions.cards);
       setWarnings(current.warnings);
       setKeyword(state.filter_chips.query);
-      setNextCursor(current.next_cursor);
-      setPaginationCapped(false);
+      setVisibleCount(pageSize);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not load search.");
     } finally { setBooting(false); }
@@ -148,9 +162,17 @@ export default function SearchPage() {
 
   const criteria = conversation?.filter_chips ?? emptyCriteria;
   const active = criteriaChips(criteria);
+  const stage = criteria.career_stage ?? "internship";
+  const remoteOnly = !criteria.placement && criteria.locations.length === 1 &&
+    criteria.locations[0].mode === "remote" && criteria.locations[0].country === "IN";
+  const paidOnly = criteria.pay_policy === "confirmed_paid" || !!criteria.minimum_pay;
+  const browseDefaults: Criteria = mode?.data_mode === "live"
+    ? { ...emptyCriteria, career_stage: "all", placement: "accessible" }
+    : emptyCriteria;
   const disabled = booting || !!pending || !conversation;
-  const display = cards.filter((card) => card.feedback !== "hidden");
-  const selectedCard = evidence?.id === selectedId ? evidence : display.find((card) => card.id === selectedId) ?? null;
+  const visibleCards = cards.filter((card) => card.feedback !== "hidden");
+  const display = visibleCards.slice(0, visibleCount);
+  const selectedCard = evidence?.id === selectedId ? evidence : cards.find((card) => card.id === selectedId) ?? null;
 
   useEffect(() => {
     if (!selectedId) return;
@@ -215,7 +237,7 @@ export default function SearchPage() {
   async function submit(item: Pending) {
     if (!conversation || inFlight.current) return;
     inFlight.current = true;
-    setPending(item); setError(""); setNotice(""); setRetry(null); setTrace(null); setNextCursor(null); setPaginationCapped(false);
+    setPending(item); setError(""); setNotice(""); setRetry(null); setTrace(null);
     try {
       const response = await api<Turn>(`/conversations/${conversation.id}/turns`, "POST", {
         client_request_id: item.id, expected_version: conversation.state_version, message: item.message, criteria: item.criteria,
@@ -229,9 +251,8 @@ export default function SearchPage() {
         setSuggestions(response.suggestions ?? []);
         setCards(response.cards);
         setKeyword(response.filter_chips.query);
-        void api<SearchPage>("/search", "POST", { criteria: response.filter_chips, limit: 50 })
-          .then((page) => setNextCursor(page.next_cursor))
-          .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not prepare more results."));
+        setVisibleCount(pageSize);
+        resultsRef.current?.scrollTo({ top: 0 });
       } else if (response.operation === "get_job_details") {
         const selected = response.cards[0];
         if (selected) selectCard(selected);
@@ -254,7 +275,7 @@ export default function SearchPage() {
   async function newSearch() {
     if (inFlight.current) return;
     localStorage.removeItem(sessionKey);
-    setCompare([]); setNotice(""); setRetry(null); setSelectedId(null); setEvidence(null);
+    setCompare([]); setNotice(""); setRetry(null); setMessage(""); setSelectedId(null); setEvidence(null); setExplanation(undefined);
     const url = new URL(window.location.href);
     url.searchParams.delete("job");
     window.history.replaceState(window.history.state, "", url);
@@ -267,28 +288,26 @@ export default function SearchPage() {
       await api(`/me/jobs/${encodeURIComponent(card.id)}/feedback`, "PUT", { state, reason: selectedReason || null });
       setSaved((current) => state === "clear" ? current.filter((item) => item.id !== card.id) :
         [...current.filter((item) => item.id !== card.id), { ...card, feedback: state }]);
-      setCards((current) => state === "hidden" ? current.filter((item) => item.id !== card.id) :
+      setCards((current) =>
         current.map((item) => item.id === card.id ? { ...item, feedback: state === "clear" ? null : state } : item));
       const name = card.career_stage && card.career_stage !== "internship" ? "Role" : "Internship";
       setNotice(state === "hidden" ? `${name} hidden from future searches.` : state === "saved" ? `${name} saved.` : "Decision cleared.");
+      if (state === "hidden" && card.id === selectedId) closeDetail();
       setLastHidden(state === "hidden" ? card : null);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not update this role."); }
     finally { setFeedbackPending(null); }
   }
 
-  async function loadMore() {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
+  async function saveAlertCriteria() {
+    setSavingAlert(true);
     setError("");
     try {
-      const page = await api<SearchPage>("/search", "POST", { criteria, limit: 50, cursor: nextCursor });
-      setCards((current) => [...current, ...page.cards.filter((card) => !current.some((item) => item.id === card.id))]);
-      const offset = page.next_cursor ? Number(page.next_cursor.split(".")[0]) : 0;
-      setPaginationCapped(offset >= 100);
-      setNextCursor(offset >= 100 ? null : page.next_cursor);
-      setWarnings(page.warnings);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not load more roles."); }
-    finally { setLoadingMore(false); }
+      await api("/me/profile", "PUT", { consent: true, preferences: criteria });
+      window.location.assign("/alerts/");
+    } catch (failure) {
+      setDialog(null);
+      setError(failure instanceof Error ? failure.message : "Could not save alert preferences.");
+    } finally { setSavingAlert(false); }
   }
 
   async function openCompare() {
@@ -307,36 +326,69 @@ export default function SearchPage() {
   const rejectedEarlier = earlierCards.filter((card) => !cards.some((current) => current.id === card.id)
     && !saved.some((decision) => decision.id === card.id && decision.feedback === "hidden")).slice(0, 3);
 
-  return <AppShell workspace active="search">
-    <main className={`search-workspace${selectedId ? " has-selection" : ""}`}>
-      <section className="results-pane" aria-label="Search results" aria-busy={booting || !!pending}>
+  return <AppShell workspace active="search" signedIn={mode ? signedIn : undefined}>
+    <main className={`search-workspace${selectedId ? " has-selection" : ""}${refining ? " has-refine" : ""}`}>
+      <header className="board-head">
+        <div className="board-intro">
+          <div>
+            <h1>Find your next engineering role</h1>
+            <p>Internships and early-career roles for students in India.</p>
+          </div>
+          <button className="secondary board-alerts" type="button" disabled={disabled} onClick={() => setDialog("alerts")}>
+            <Bell size={16}/> Get alerts
+          </button>
+        </div>
         <div className="search-pane-head">
           <form className="keyword-search" onSubmit={(event) => {
             event.preventDefault();
-            if (!disabled) send(keyword ? `Keyword search: ${keyword}` : "Clear keywords", { ...criteria, query: keyword });
+            const query = keyword.trim();
+            if (!disabled) send(query ? `Keyword search: ${query}` : "Clear keywords", { ...criteria, query });
           }}>
             <label className="sr-only" htmlFor="keyword">Direct keyword search</label>
             <Search size={18} aria-hidden="true"/>
-            <input id="keyword" value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={200} placeholder="Search by keyword"/>
+            <input id="keyword" ref={keywordRef} value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={200} placeholder="Role or skill"/>
             <button type="submit" className="primary" disabled={disabled} aria-label="Run keyword search">Search</button>
           </form>
-          <button className="secondary filter-button" type="button" onClick={() => setDialog("filters")} disabled={disabled} aria-haspopup="dialog">
+          <button className="secondary filter-button" type="button" onClick={() => setDialog("filters")} disabled={disabled} aria-label="Filters" aria-haspopup="dialog">
             <SlidersHorizontal size={17}/> Filters
           </button>
-          <button className="icon-button" type="button" onClick={() => void newSearch()} disabled={booting || !!pending} aria-label="New search" title="New search">
+          <button className="icon-button" type="button" onClick={() => void newSearch()} disabled={disabled} aria-label="New search" title="New search">
             <Plus size={19}/>
           </button>
         </div>
+        <div className="board-shortcuts">
+          {mode?.data_mode === "live" && <div className="stage-filters" role="group" aria-label="Career stage">
+            {searchableStages.map(([value, label]) => <button key={value} type="button" aria-pressed={stage === value}
+              disabled={disabled} onClick={() => stage !== value && send("Apply search filters", { ...criteria, career_stage: value })}>{label}</button>)}
+          </div>}
+          <div className="quick-filters" role="group" aria-label="Quick filters">
+            <button type="button" aria-pressed={remoteOnly} disabled={disabled} onClick={() =>
+              send("Apply search filters", { ...criteria, placement: null, locations: remoteOnly ? [] : [{ mode: "remote", country: "IN" }] })}>
+              Remote from India
+            </button>
+            <button type="button" aria-pressed={paidOnly} disabled={disabled} onClick={() =>
+              send("Apply search filters", { ...criteria, pay_policy: paidOnly ? "any" : "confirmed_paid", minimum_pay: null })}>
+              Paid only
+            </button>
+          </div>
+        </div>
         {active.length > 0 && <div className="active-filters" aria-label="Active filters">
-          <span><ListFilter size={15}/> Filters</span>
           {active.map((item, index) => <button key={`${item}-${index}`} type="button" onClick={() => send(`Remove filter: ${item}`, removeFilter(criteria, String(item)))}
             disabled={disabled} aria-label={`Remove ${item} filter`}>{item}<X size={13}/></button>)}
-          <button type="button" className="clear-filters" onClick={() => send("Apply search filters", emptyCriteria)} disabled={disabled}>Clear all</button>
+          <button type="button" className="clear-filters" onClick={() => send("Apply search filters", browseDefaults)} disabled={disabled}>Clear all</button>
         </div>}
-        {!signedIn && <p className="guest-retention">Guest data is kept for 7 days. <a href="/signup/">Create an account to keep it.</a></p>}
+      </header>
+      <section ref={resultsRef} className="results-pane" aria-label="Search results" aria-busy={booting || !!pending}>
         <div className="result-list-head">
-          <div><h1>{mode?.data_mode === "live" ? (hasSearch ? "Matching roles" : "Early-career roles") : hasSearch ? "Matching internships" : "Internships"}</h1>
-            <p>{booting ? "Loading roles" : `${display.length} ${display.length === 1 ? "role" : "roles"}`}</p></div>
+          <div>
+            <h2>{hasSearch ? "Matches" : "Open roles"}</h2>
+            <p>{booting ? "Loading roles" : `Showing ${display.length.toLocaleString("en-IN")}`}</p>
+          </div>
+          <button className="secondary refine-toggle" type="button" aria-expanded={refining} aria-controls="refine-search"
+            disabled={booting} onClick={() => {
+              setRefining(!refining);
+              if (!refining) requestAnimationFrame(() => refineRef.current?.focus());
+            }}><MessageSquare size={16}/> Refine in chat</button>
         </div>
         {error && <div className="inline-error" role="alert">{error}
           {retry && <button className="text-button" type="button" onClick={() => void submit(retry)}>Retry request</button>}
@@ -347,10 +399,9 @@ export default function SearchPage() {
           {lastHidden && <button className="text-button" type="button" onClick={() => { void feedback(lastHidden, "clear"); setLastHidden(null); }}>Undo</button>}
         </p>}
         {warnings.map((warning) => <p key={warning} className="source-warning" role="status"><Info size={16}/>{warning}</p>)}
-        {mode?.agent_mode === "openai" && <p className="privacy-note">AI interprets refine requests. Request text is sent to the configured model provider.</p>}
         {!booting && !display.length && !error && <div className="empty-results">
           <Search size={22}/><h2>{hasSearch ? "No roles match" : "No roles available"}</h2>
-          <p>Change a filter or try a broader keyword.</p>
+          <button type="button" className="text-button" onClick={() => keywordRef.current?.focus()}>Try a broader keyword</button>
         </div>}
         {booting && <div className="role-skeletons" aria-hidden="true">{[1, 2, 3, 4].map((row) => <div key={row}><i/><i/><i/></div>)}</div>}
         {suggestions.length > 0 && !booting && <section className="suggestion-list" aria-label="Try one filter change">
@@ -373,10 +424,8 @@ export default function SearchPage() {
             onCompare={() => setCompare((current) => current.some((item) => item.id === card.id) ? current.filter((item) => item.id !== card.id) : [...current.slice(-2), card])}
           />)}
         </div>
-        {nextCursor && <button className="load-more" type="button" onClick={() => void loadMore()} disabled={loadingMore}>
-          {loadingMore ? "Loading roles…" : "Load more"}
-        </button>}
-        {paginationCapped && <p className="pagination-cap" role="status">Reached the current 100-result search limit. Refine your search to narrow the results.</p>}
+        {visibleCards.length > visibleCount && <button className="load-more" type="button" disabled={disabled}
+          onClick={() => setVisibleCount((count) => count + pageSize)}>Load more</button>}
         {compare.length > 0 && <div className="compare-bar" role="region" aria-label="Role comparison">
           <span>{compare.length} {compare.length === 1 ? "role" : "roles"} selected</span>
           <button type="button" className="text-button" onClick={() => setCompare([])}>Clear</button>
@@ -384,15 +433,22 @@ export default function SearchPage() {
             <GitCompareArrows size={16}/> Compare{compare.length >= 2 ? ` ${compare.length}` : ""}
           </button>
         </div>}
-        {mode?.data_mode === "live" && <p className="programmes-link"><a href="/programmes/">Hiring programmes</a></p>}
+        <footer className="board-footer">
+          {!signedIn && <p className="guest-retention">Guest data is kept for 7 days. <a href="/signup/">Create an account to keep it.</a></p>}
+          <nav aria-label="Information">
+            {mode?.data_mode === "live" && <a href="/programmes/">Hiring programmes</a>}
+            <a href="/privacy/">Privacy</a><a href="/terms/">Terms</a>
+          </nav>
+        </footer>
         {mode?.data_mode === "fixture" && mode.agent_mode === "fixture" && mode.trace && last && <details className="tool-trace" key={last.trace_id} onToggle={(event) => {
           if (event.currentTarget.open && !trace) api(`/conversations/${conversation?.id}/traces/${last.trace_id}`).then(setTrace)
             .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load tool trace."));
         }}><summary>Tool trace</summary>{trace ? <pre>{JSON.stringify(trace, null, 2)}</pre> : <p role="status">Loading trace…</p>}</details>}
       </section>
-      <section className="refine-pane" aria-label="Refine search">
+      <section className="refine-pane" id="refine-search" aria-label="Refine search" hidden={!refining}>
         <div className="refine-pane-head"><div><h2>Refine in a sentence</h2>
-          {mode?.agent_mode === "fixture" && <p>Scripted requests follow the examples below.</p>}</div>
+          {mode?.agent_mode === "fixture" && <p>Scripted requests follow the examples below.</p>}
+          {mode?.agent_mode === "openai" && <p>Request text is sent to the configured model provider.</p>}</div>
         </div>
         {turnCount > 0 && <p className="latest-response" role="status">{conversation?.turns.at(-1)?.response.text}</p>}
         <details className="refine-history" open={turnCount === 0}>
@@ -429,7 +485,7 @@ export default function SearchPage() {
         {pending && <p className="refine-pending" role="status">Checking your request…</p>}
         <form className="refine-composer" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(message); }}>
           <label className="sr-only" htmlFor="refine-message">Refine your role search</label>
-          <textarea id="refine-message" value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={2000}
+          <textarea id="refine-message" ref={refineRef} value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={2000}
             placeholder="Describe what to change…" onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled) send(message); }
             }}/>
@@ -439,7 +495,10 @@ export default function SearchPage() {
       <section className={`detail-pane${selectedId ? " is-open" : ""}`} aria-label="Role details">
         {selectedCard ? <Evidence key={selectedCard.id} card={selectedCard} explanation={explanation} close={closeDetail} loading={detailLoading}
           saved={selectedCard.feedback === "saved"} onSave={() => void feedback(selectedCard, selectedCard.feedback === "saved" ? "clear" : "saved")}/> :
-          <div className="detail-placeholder"><h2>Select a role</h2><p>Employer evidence and eligibility details will appear here.</p></div>}
+          selectedId && <div className="detail-placeholder">
+            <h2>{detailLoading || booting ? "Loading role" : "Role unavailable"}</h2>
+            <button type="button" className="secondary" onClick={closeDetail}>Back to results</button>
+          </div>}
       </section>
     </main>
     {dialog === "filters" && <Filters live={mode?.data_mode === "live"} criteria={criteria} close={() => setDialog(null)}
@@ -448,6 +507,15 @@ export default function SearchPage() {
         try { await api("/me/profile", "PUT", { consent: true, preferences: updated }); setDialog(null); setNotice("Preferences saved for new searches."); }
         catch (failure) { setDialog(null); setError(failure instanceof Error ? failure.message : "Could not save preferences."); }
       }}/>}
+    {dialog === "alerts" && <Dialog title="Get alerts for this search" close={() => { if (!savingAlert) setDialog(null); }}>
+      <p>Save these filters as your preferences for future searches and daily alerts.</p>
+      <div className="dialog-actions">
+        <button className="secondary" type="button" disabled={savingAlert} onClick={() => setDialog(null)}>Cancel</button>
+        <button className="primary" type="button" disabled={savingAlert} onClick={() => void saveAlertCriteria()}>
+          {savingAlert ? "Saving…" : "Save and open alerts"}
+        </button>
+      </div>
+    </Dialog>}
     {dialog === "compare" && <Compare cards={compare} fields={fields} close={() => setDialog(null)}/>}
     {dialog === "hide" && hide && <Dialog title={hide.career_stage && hide.career_stage !== "internship" ? "Hide role" : "Hide internship"} close={() => setDialog(null)}>
       <p>{hide.title} — {hide.company}</p>

@@ -5,10 +5,10 @@ The final acceptance gate starts with a disposable PostgreSQL database and a cle
 ## Reproduce local acceptance
 
 ```bash
-make gate-p6
+make verify
 ```
 
-Cache the pinned PostgreSQL image, locked Python and npm packages, and Playwright Chromium first. Set `CAMPUSMATCH_CHROMIUM` to use an installed Chromium executable. The gate checks the full deterministic suite, including failure injection, seed idempotence, fixture evaluation, the demo replay and browser smoke tests. The optional public source check needs an allowlisted board and the zero-spend networking settings described in the README.
+Cache the pinned PostgreSQL image, locked Python and npm packages, and Playwright Chromium first. Set `CAMPUSMATCH_CHROMIUM` to use an installed Chromium executable. The gate checks the full deterministic suite, including failure injection, seed idempotence, fixture evaluation, the demo replay and browser smoke tests. The optional public source check needs an allowlisted board and the zero-spend networking settings documented in `.env.example`.
 
 ## Verified outcomes
 
@@ -23,5 +23,5 @@ Cache the pinned PostgreSQL image, locked Python and npm packages, and Playwrigh
 
 - Collect observations from at least five campus students. The pilot gate reports `PENDING` until real submissions are available. [Pilot kit](pilot.md)
 - Additional development judgments and independent human grounding judgments remain pending. The fixture suite already checks the canonical source spans and rejects invalid claim references. [Review instructions](pilot.md#relevance-and-grounding-review)
-- A native live-provider smoke test needs a server-side key, model ID and positive spending ceiling. The native request envelope, refusal to execute a second tool, and timeout recovery were exercised with recorded or mocked responses. [Provider setup](../README.md#p3-chat-demo-and-daily-inbox)
+- A native live-provider smoke test needs a server-side key, model ID and positive spending ceiling. The native request envelope, refusal to execute a second tool, and timeout recovery were exercised with recorded or mocked responses. [Provider setup](../.env.example)
 - The CI workflow passed local verification. A hosted GitHub Actions run and public deployment are unverified. [Release runbook](RUNBOOK.md)

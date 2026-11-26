@@ -13,10 +13,11 @@ const navigation = [
   { href: "/history/", label: "History", icon: History },
 ];
 
-export function AppShell({ children, workspace = false, active }: {
+export function AppShell({ children, workspace = false, active, signedIn }: {
   children: ReactNode;
   workspace?: boolean;
   active?: string;
+  signedIn?: boolean;
 }) {
   const pathname = usePathname();
   const current = active ?? (pathname === "/settings/" ? "settings" : navigation.find((item) => item.href === pathname)?.label.toLowerCase() ?? "search");
@@ -45,18 +46,18 @@ export function AppShell({ children, workspace = false, active }: {
   const accountItem = { href: "/settings/", label: "Account", icon: UserRound };
 
   return <div className={`app-shell${workspace ? " app-shell-workspace" : ""}`}>
-    <aside className="app-sidebar" aria-label="CampusMatch navigation">
-      <Link className="app-wordmark" href="/search/" aria-label="CampusMatch search">
-        <Compass size={20} strokeWidth={1.75}/><span>CampusMatch</span>
-      </Link>
-      <nav className="app-nav app-nav-primary" aria-label="Primary">
-        {navigation.slice(0, 3).map(link)}
-        <div className="app-nav-history">{link(navigation[3])}</div>
-      </nav>
-      <nav className="app-nav app-nav-secondary" aria-label="Account">
-        {link({ href: "/settings/", label: "Settings", icon: Settings })}
-      </nav>
-    </aside>
+    <header className="app-topbar">
+      <div className="app-topbar-inner">
+        <Link className="app-wordmark" href="/" aria-label="CampusMatch home">
+          <Compass size={22} strokeWidth={1.75}/><span>CampusMatch</span>
+        </Link>
+        <nav className="app-top-nav" aria-label="Primary">
+          {navigation.map(link)}
+        </nav>
+        {signedIn === false ? <Link href="/signin/" className="secondary app-signin">Sign in</Link> :
+          link({ href: "/settings/", label: "Settings", icon: Settings })}
+      </div>
+    </header>
     <div className="app-content">
       {mode?.data_mode === "fixture" && <div className="fixture-banner" role="note">
         <strong>Fixture demo</strong><span>These listings are fictional.</span>

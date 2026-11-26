@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Bookmark, Check, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
+import { ArrowUpRight, Bookmark, Check, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
 import { api, type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, timestamp, verified, emptyCriteria } from "./types";
 
 function boardValue(value: unknown) {
@@ -61,8 +61,7 @@ export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, c
           <span><MapPin size={14}/>{locations || "Location not stated"}</span>
           <span>{card.unknowns.includes("pay") ? "Pay not stated" : card.pay}</span>
           <span>{card.unknowns.includes("eligibility") ? "Eligibility not stated" : card.eligibility}</span>
-          {card.board_fields.filter((field) => field.field === "workplace_type" || field.field === "location")
-            .map((field) => <span key={field.field}>{field.label}: {boardValue(field.value)}</span>)}
+
         </div>
         <p className={`job-verification${card.status !== "open" ? " is-warning" : ""}`}>
           {card.status !== "open" ? card.status === "closed" ? "Closed" : "Verification overdue" :
@@ -145,7 +144,7 @@ export function Evidence({ card, close, explanation, loading = false, saved = fa
       <button className="icon-button detail-close" type="button" onClick={close} aria-label="Close role details"><X size={19}/></button>
     </header>
     <div className="detail-actions">
-      {current.url && <a className="primary" href={current.url} target="_blank" rel="noopener noreferrer">Apply</a>}
+      {current.url && <a className="primary" href={current.url} target="_blank" rel="noopener noreferrer">Apply <ArrowUpRight size={15}/></a>}
       {onSave && <button className="secondary" type="button" aria-pressed={saved} onClick={onSave}>
         <Bookmark size={16} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}
       </button>}

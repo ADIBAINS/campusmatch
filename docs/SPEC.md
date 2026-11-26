@@ -1,77 +1,8 @@
-# CampusMatch v2 | Build spec for a coding agent
+# CampusMatch product and search contracts
 
-Chat-first internship search for Indian engineering students: describe a search, correct a requirement, inspect the employer's evidence, save or hide a result. A reviewer can inspect a redacted tool trace, reproduce a ranking and rerun the evaluation.
+Engineering internships and early-career roles for students in India. Browse and filter employer listings, refine a search in chat, and inspect the evidence behind the matches.
 
-This revises the v1 "Codex implementation brief". The wording is agent-neutral, so any coding agent can execute it.
-
-## 0. What changed from v1, and why
-
-I ran v1's six-turn oracle in code before changing anything. All expected sets reproduce (turn 1: A, D, E; turn 2: A, B, E; turn 4: A, E; turn 5: A; turn 6: empty), so the oracle is kept. The problems are elsewhere.
-
-| # | Problem in v1 | Fix in v2 |
-|---|---|---|
-| 1 | Scope is well over the stated budget. Six weeks at 8-10 h/week is 48-60 h, but by my estimate M0-M5 plus a pilot plus scale benchmarks is 75-95 h. | Phase map with hour estimates (section 3). The first release is P1-P3. |
-| 2 | Semantic search arrives in M3, after the "first release". The agent ships before retrieval exists. | Hybrid retrieval is P2, before the agent. |
-| 3 | Next.js, TypeScript and Playwright suites for a Python, LLM and search project. Frontend work is the lowest-signal part. | One static page served by the API and one browser smoke test. |
-| 4 | Six fixture rows cannot evaluate ranking, and a single Greenhouse board yields few internships. | A real corpus of 2,000+ postings from several public sources, with synthetic data labeled. |
-| 5 | The oracle has a blind spot. No fixture has an explicit graduation conflict, a stale posting or a non-internship, so deleting those filters leaves every v1 expected set unchanged. I confirmed this by running the oracle with the graduation-conflict rule removed; the freshness and type filters are untested for the same reason. | Add rows G, H, I. They change none of the expected sets. |
-| 6 | Digest delivery and ghost-job scoring are excluded, although proactive matching and filtering fake listings are core to this product category. | A minimal daily digest in P3 and a transparent, rule-based verification score in P4. |
-| 7 | Cookie and CSRF hardening, rate limits and concurrency design all sit in the first release. | Idempotency and versioned commits stay in P3. Hardening moves to P5. |
-| 8 | Provider lock-in to one LLM vendor. | A provider-neutral adapter with one real implementation. |
-| 9 | The labelling workload (40 intents, 20 scenarios, four rankers) is never sized. | An explicit label budget and pooled judging (P2). |
-| 10 | Nothing says which parts a human must write and be able to explain. | Section 2. |
-| 11 | The pilot assumes one specific campus. | The pilot uses students from your own campus. |
-
-Kept from v1 because it is good: the fixture-driven oracle, the patch-union preference contract, server-owned identity, turn idempotency, evidence-linked facts, provenance-separated reporting and the two-consecutive-miss closure rule.
-
-## 1. Mission and execution rules
-
-Implement CampusMatch in the repository the user selects. Deliver a working internship search engine with real tool calling, grounded answers and reproducible evaluations. A mocked transcript, a scaffold or a list of future tasks does not meet acceptance.
-
-- Inspect the checkout first: existing instructions, dependencies, tests and uncommitted work. Preserve unrelated changes.
-- Follow the phases in order and run each gate before starting the next.
-- At a session boundary, record the last passing phase, commands run, outstanding failures and the next task in a short Progress section of the README. Resume from verified repository state.
-- Ship P1-P3 as the first release. P4-P6 are public upgrades.
-- Prioritize correct direct search, hybrid retrieval, real tool calling, grounded answers and reproducible evals over breadth.
-
-## 2. Ownership: what the human writes and can explain
-
-The target role screens for tables and queries, tool use with structured outputs, and learning tools from their docs. Interviewers will probe exactly these, so the human author writes and can explain, without notes:
-
-1. The schema and the SQL eligibility function, including the saved `EXPLAIN (ANALYZE, BUFFERS)` plan.
-2. The retrieval pipeline (RRF, rerank) and the metric code (nDCG, recall, bootstrap).
-3. The agent loop: tool schemas, patch merge rules and the grounding validator.
-4. The held-out relevance labels.
-
-A coding agent may draft everything else (static page, Docker, CI, source adapters, test scaffolding), but the human reviews every diff in the four areas above.
-
-## 3. Phase map
-
-Hour figures are my rough estimates, assuming an AI coding assistant handles boilerplate. At 8-10 h per week, P1-P3 takes about 5-6 weeks and all six phases about 8-12 weeks. Finishing in six weeks needs roughly 12-16 h per week.
-
-| Phase | Covers (v1) | Estimate | Gate |
-|---|---|---|---|
-| P1 Data foundation and direct search | M0 + M1 | 12-16 h | Fixture and eligibility tests pass on real Postgres. |
-| P2 Corpus and hybrid retrieval | M3 + part of M4 | 15-20 h | Comparison report shows keyword, vector, hybrid on held-out judgments. |
-| P3 Agent, chat surface, digest | M2 | 15-20 h | Browser smoke test and agent must-pass cases pass. **Apply after this gate.** |
-| P4 Changing-index correctness, feedback, verification | M4 + part of M3 | 12-15 h | Import, closure and reranker direction tests pass. |
-| P5 Reliability, CI evals, deploy, scale experiments | M5 + M6 | 12-15 h | Failure injection, CI eval gate and benchmark report. |
-| P6 Pilot and write-up | M5 pilot | 8-10 h | README complete, with pilot results labeled by provenance. |
-
-## 4. Stack and layout
-
-Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic, PostgreSQL 16 with pgvector, pytest, Docker Compose, GitHub Actions. Preserve equivalent tooling in an existing repo. Pin dependency, container and model revisions. The worker reuses the API image and claims durable Postgres tasks with leases. The UI is a single static page served by the API, with no frontend framework required.
-
-```
-backend/campusmatch/{api,agent,search,ingest,db}
-web/            # static chat page
-evals/          # corpora, judgments, runners, reports
-Makefile
-```
-
-Freeze the clock in tests. Keep fixture rows and live sources separate, and label provenance (`fixture`, `live`, `synthetic`) in the data.
-
-## P1 | Data foundation and direct search
+## Data and eligibility
 
 ### Fixtures
 
@@ -108,8 +39,6 @@ Define `pay_policy` as an enum: `any`, `confirmed_paid` (paid, amount may be unk
 
 ### Schema
 
-Create each table in the phase that first uses it. P1 needs everything except embeddings, tasks, digests and eval_runs.
-
 | Relations | Required representation and invariants |
 |---|---|
 | sources, sync_runs | Provider and board identity, fixture/live mode, completeness, last successful full verification, consecutive misses per posting, timestamps and run outcome. Scope each run to its source. |
@@ -131,11 +60,7 @@ Write one SQL function or reusable query builder used by every search branch. It
 
 Add indexes for source identity, active status, locations, owner/feedback and weighted text search. Index canonical aliases for Go/Golang and exact punctuation-sensitive skills. Use a role taxonomy plus keyword ranking so the API internship is discoverable through "backend". Return deterministic ties by stable ID. Save `EXPLAIN (ANALYZE, BUFFERS)` output from an actual run, with corpus size and query parameters.
 
-### Gate P1
-
-From a fresh checkout the database starts, migrations build the schema, fixtures seed twice with identical counts, and fixture integrity tests pass. P1 exposes only `POST /v1/search` (typed criteria) and the health routes. Integration tests on real PostgreSQL drive each turn's cumulative typed criteria through that route and reproduce every eligibility set above, including unknown pay, remote-US, the stale row, the explicit conflict, the full-time role, a hidden result (set by inserting a feedback row) and closure. The chat phrasing itself is tested in P3. Add ablation tests that switch off the graduation-conflict, freshness and type filters one at a time and assert that G, H and I then leak. Report pending behavior tests separately from passing ones.
-
-## P2 | Corpus and hybrid retrieval
+## Retrieval
 
 ### Corpus
 
@@ -145,7 +70,7 @@ Six fixture rows cannot rank anything. Build a real corpus:
 - Targets: 2,000+ active postings overall and 300+ internship or early-career ones. Report the observed counts per source honestly; many boards have few Indian internships.
 - If real internships fall short, add synthetic postings generated from templates, with `provenance=synthetic`. Report synthetic and real results separately and never mix them in judged data without a label.
 - Normalize HTML to canonical text before computing evidence offsets.
-- P2 uses a simple full import: upsert identities, increment revisions only on content change. Snapshot completeness, closure and leases come in P4.
+- Import complete snapshots, upsert identities, and increment revisions on content changes. See Freshness and feedback for closure and lease behavior.
 
 ### Embeddings
 
@@ -167,11 +92,7 @@ Embed title, responsibilities and normalized skills with one pinned real model. 
 - Provide a blinded annotation CLI that hides ranker identity and exports judgments.
 - Metrics: nDCG@5, recall@10 against judged relevant jobs (disclose pool limits), MRR, bootstrap confidence intervals on held-out, per-query wins and regressions, elapsed time. Ties break by stable ID.
 
-### Gate P2
-
-Tests prove that high similarity cannot admit a closed, out-of-region, stale or otherwise ineligible job. `make eval` produces a comparison report for keyword, vector and hybrid with the exact configuration, even if hybrid does not win.
-
-## P3 | Agent, chat surface and digest
+## Search, chat and alerts
 
 ### Provider and modes
 
@@ -196,8 +117,6 @@ Implement `search_jobs(query, patch)`, `get_job_details(turn_id, position)` and 
 
 ### API under /v1
 
-`POST /search` and the health routes already exist from P1. Add the rest here.
-
 | Route | Outcome |
 |---|---|
 | POST /sessions | Issue a bounded anonymous session in an HttpOnly cookie. |
@@ -219,17 +138,13 @@ Retry and concurrency (core, not deferred):
 
 ### Chat surface
 
-One responsive static page: chat, editable filter chips, cards with employer link, short evidence and last-verified time, save/hide, a comparison view and keyboard navigation. Show pending, empty, error, closed and unknown states. Cookie sessions persist across refresh. A sanitized tool trace sits behind a demo-only disclosure. Sensitive factual fields (compensation, location, graduation rules) come from templates. Any generated factual reason must cite evidence from the current retrieved revision.
+The responsive job board opens directly to search and filters. Chat refinement opens on demand. Roles show a source link, employer excerpts, last-checked time, save and hide controls, and comparison. Show pending, empty, error, closed and unknown states. Cookie sessions persist across refresh. A sanitized tool trace sits behind a demo-only disclosure. Sensitive factual fields (compensation, location, graduation rules) come from templates. Any generated factual reason must cite evidence from the current retrieved revision.
 
 ### Digest
 
-A `make digest` command and a `digests` table. For each opted-in profile, run the same search path and select the top 3-5 matches, with reasons rendered from evidence templates. Show them on an inbox page. Send nothing when there are no matches. Delivery over email or a chat app is an optional extension. A scheduled digest job arrives in P4.
+The scheduled worker and `make digest` run the same search path for opted-in profiles. The Alerts page shows matches with evidence-based reasons. Email delivery requires separate opt-in and a verified email address. Empty digests send no email.
 
-### Gate P3 (apply after this)
-
-One Playwright smoke test goes from chat to evidence and a follow-up after refresh. Integration tests cover retry, two concurrent turns, owner isolation, unsupported factual claims and model outage. All agent must-pass cases pass. The README has the first eval table and a demo link or screen recording.
-
-## P4 | Changing-index correctness, feedback and verification
+## Freshness and feedback
 
 ### Live sync
 
@@ -248,25 +163,6 @@ A transparent, rule-based `verification_status` of `verified`, `unverified` or `
 
 An explicit-preference reranker. A "hide" always excludes that job. Reason-based personalization applies only for a user-confirmed reason, and tests check direction ("too senior" favors more junior alternatives). One casual save must never become a hard requirement. Diversify the top results (maximal marginal relevance) so five results are not near-copies.
 
-### Gate P4
-
-Recorded provider fixtures cover successful import, identical import, edit, two missed snapshots, partial read, timeout, worker crash, late completion and reopening. Reranker direction tests pass. A verification calibration report is saved. Run a live sync if a network and board are available, and report the board and actual job count separately from fixture results.
-
-## P5 | Reliability, CI evals, deploy and scale experiments
-
-- **Operations:** Dockerfiles, Compose, environment example, migrations as a release step, CI, redacted structured logs keyed by trace ID, per-session rate limits, CSRF protection and secure cookies on hosted HTTPS, dependency health checks, and a runbook for restore, failed imports, model timeouts and rollback. One-host deployment config; a local rehearsal suffices if no hosting account is chosen.
-- **CI eval gate:** offline deterministic tests on every pull request. Fail if any agent must-pass case fails or if held-out nDCG@5 drops more than a configured margin from main. Real-model evals are an explicit opt-in command with a budget limit.
-- **Failure injection:** make each external dependency unavailable in turn and verify the release still answers through direct search or reports its limitation.
-- **Scale benchmark:** 10k and 100k clearly labeled synthetic postings. Compare exact pgvector retrieval to HNSW at several search settings and filter selectivities. Record index size, build time, recall@10 against exact results and p95 latency. If a selective filter returns too few jobs, compare more scan effort against exact search over the smaller eligible set.
-- **Experiments, each with promotion criteria:** a cross-encoder over the top 20 hybrid candidates (choose the default by held-out quality and latency, and publish at least one failure analysis even if nothing improves); feedback-based reranking behind a flag.
-- **Deferred:** learned rankers, online A/B tests (until enough real feedback exists) and résumé tailoring.
-
-## P6 | Pilot and write-up
-
-Pilot with five or more students from your own campus: find an internship worth opening, change a preference, inspect the evidence and explain one rejection. Record task completion, time to first useful result, and whether each failure came from source coverage, retrieval, conversation state or bad evidence. The coding agent delivers the pilot materials; real participants and human relevance labels require real people. Portfolio claims use observed results only.
-
-README contents: architecture diagram, API examples, one real query plan, evaluation commands, the measured comparison table, a three-minute demo script, deployment and rollback instructions, failure cases with what you would change, and a short section mapping each component to the skills the target role lists.
-
 ## Evaluation suites
 
 Keep authored fixture expectations, synthetic labels, human grades and live feedback distinguishable in the data and in reports. For each run store commit, prompt hash, model revision, corpus version and hash, ranker configuration, seed, timestamp and mode, and export JSON and Markdown plus failed cases.
@@ -282,24 +178,6 @@ Keep authored fixture expectations, synthetic labels, human grades and live feed
 | Efficiency | Direct search and chat p50/p95, token usage, concurrency, corpus size, hardware | Publish conditions and results. Set targets after the baseline. |
 
 An optional model judge must first be compared with independently human-reviewed examples, with disagreement cases reported. Add a second human reviewer on a sample when one is available.
-
-## Developer interface
-
-| Command | Outcome |
-|---|---|
-| make setup / up / migrate / seed | Bootstrap config, start services, apply migrations, idempotently load the demo corpus. Document order and prerequisites. |
-| make test / make test-e2e | Python checks, Postgres integration tests, browser smoke test. Nonzero on failure. |
-| make eval / make eval-live | Offline reports. Separately, budgeted real-model evals when configured. |
-| make eval-label | Blinded annotation CLI. |
-| make sync BOARD=... / make replay JOB=... | Run configured ingestion. Requeue a failed task with a recorded reason. |
-| make digest | Generate digests for opted-in profiles. |
-| make demo / make benchmark | Replay the frozen demo in an isolated fixture namespace. Run reproducible synthetic scale tests. |
-
-Document DATABASE_URL, session secret, fixture or live data mode, agent mode, provider key and model ID, embedding revision and cache, board allowlist, timeouts, spending ceiling and freshness window. Keep secrets server-side. Fixture mode must work after normal dependency installation with no paid service, and a missing external dependency yields a clear setup message.
-
-## Final acceptance and delivery
-
-From a clean database run the documented onboarding commands, migrations, double seed, the full deterministic suite and the browser smoke test. Run the real encoder, source and model checks independently where the environment allows. The final report lists what shipped, exact commands and outcomes, active dataset and model modes, unverified external checks, and the next concrete item requiring human input. Expose the local URL, or a verified live URL.
 
 ### References
 

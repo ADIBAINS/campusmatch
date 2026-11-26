@@ -19,8 +19,8 @@
   --danger: #A1262D;
   --danger-bg: #FBE9E9;
 
-  --font-ui: var(--font-instrument), var(--font-instrument-ext), ui-sans-serif, sans-serif;
-  --font-quote: var(--font-newsreader), var(--font-newsreader-ext), ui-serif, serif;
+  --font-ui: var(--font-instrument, ui-sans-serif), var(--font-instrument-ext, ui-sans-serif), sans-serif;
+  --font-quote: var(--font-newsreader, ui-serif), var(--font-newsreader-ext, ui-serif), serif;
 
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;

@@ -52,7 +52,7 @@ eval:
 eval-live:
 	$(RUN) python -m evals.run live $(EVAL_ARGS)
 
-.PHONY: lint eval-baseline eval-ci gate-p5 gate-p6 pilot-report coverage
+.PHONY: lint eval-baseline eval-ci verify pilot-report coverage
 lint:
 	$(UV) run --frozen ruff check --select E9,F63,F7,F82 backend evals
 	@for script in scripts/*.sh; do bash -n "$$script" || exit; done
@@ -64,11 +64,8 @@ eval-ci:
 	$(MAKE) eval EVAL_ARGS='--ranker keyword --ranker vector --ranker hybrid --output .state/ci-eval'
 	$(RUN) python -m evals.ci_gate "$(CI_EVAL_BASELINE)" .state/ci-eval/offline.json --margin "$(CI_NDCG_MARGIN)"
 
-gate-p5:
-	bash scripts/gate-p5.sh
-
-gate-p6:
-	bash scripts/gate-p6.sh
+verify:
+	bash scripts/verify.sh
 
 pilot-report:
 	$(RUN) python -m evals.pilot $(if $(PILOT_OBSERVATIONS),--observations "$(PILOT_OBSERVATIONS)")
@@ -110,19 +107,7 @@ embed:
 fixture-close:
 	$(CLI) close-fixture-e
 
-.PHONY: gate-p1 gate-p2 gate-p3 gate-p4 corpus models eval-label digest build-static verify-links verification-sample verification-report
-gate-p1:
-	bash scripts/gate-p1.sh
-
-gate-p2:
-	bash scripts/gate-p2.sh
-
-gate-p3:
-	bash scripts/gate-p3.sh
-
-gate-p4:
-	bash scripts/gate-p4.sh
-
+.PHONY: corpus models eval-label digest build-static verify-links verification-sample verification-report
 verify-links:
 	$(CLI) verify-links $(LINK_ARGS)
 
