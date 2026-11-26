@@ -64,3 +64,41 @@ def test_lever_remote_combines_country_and_workplace_type():
     }
     assert normalize_lever("example", posting | {"categories": {"location": "India"}})["locations"] == [("remote", "IN")]
     assert normalize_lever("example", posting | {"categories": {"location": "Bengaluru"}})["locations"] == []
+
+
+def test_global_remote_search_separates_workplace_and_applicant_geography(database, settings):
+    now = epoch(settings.search_time())
+    examples = [
+        ("us", "Senior Software Engineer", "United States", "Remote"),
+        ("world", "Senior Product Designer", "Worldwide", "Remote"),
+        ("unknown", "Senior Operations Lead", "Remote", "Remote"),
+        ("hybrid", "Software Engineer Intern", "Bengaluru", "Hybrid"),
+    ]
+    with database.begin() as connection:
+        connection.execute(insert(sources).values(
+            id="employer", board="employer", provider="lever", mode="fixture",
+            enabled=True, created_at=now, last_complete_at=now,
+        ))
+        for key, title, place, workplace in examples:
+            item = normalize_lever("employer", {
+                "id": key, "text": title, "workplaceType": workplace,
+                "categories": {"location": place},
+                "description": "<p>Remote in India is discussed as an option.</p>" if key == "hybrid" else "",
+                "hostedUrl": f"https://jobs.lever.co/employer/{key}",
+            })
+            upsert_job(connection, "employer", item, now, enqueue=False)
+
+    with browser(create_app(settings, database)) as client:
+        def search(**filters):
+            response = client.post("/v1/search", json={"criteria": {
+                "placement": "remote", "career_stage": "any", **filters,
+            }})
+            assert response.status_code == 200
+            return {card["id"].rsplit(":", 1)[-1]: card for card in response.json()["cards"]}
+
+        all_remote = search()
+        assert set(all_remote) == {"us", "world", "unknown"}
+        assert "location" in all_remote["unknown"]["unknowns"]
+        assert set(search(locations=[{"mode": "remote", "country": "IN"}])) == {"world"}
+        assert set(search(locations=[{"mode": "remote", "country": "US"}])) == {"us", "world"}
+        assert set(search(locations=[{"mode": "remote", "country": "WORLD"}])) == {"world"}

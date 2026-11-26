@@ -22,6 +22,7 @@ const searchableStages = [
   ["internship", "Internships"],
   ["graduate", "New graduates"],
   ["junior", "Junior roles"],
+  ["any", "All experience levels"],
 ] as const;
 
 function removeFilter(criteria: Criteria, label: string): Criteria {
@@ -163,7 +164,10 @@ export default function SearchPage() {
   const criteria = conversation?.filter_chips ?? emptyCriteria;
   const active = criteriaChips(criteria);
   const stage = criteria.career_stage ?? "internship";
-  const remoteOnly = !criteria.placement && criteria.locations.length === 1 &&
+  const globalRemote = criteria.placement === "remote";
+  const worldwideOnly = globalRemote && criteria.locations.length === 1 &&
+    criteria.locations[0].mode === "remote" && criteria.locations[0].country === "WORLD";
+  const remoteOnly = (!criteria.placement || globalRemote) && criteria.locations.length === 1 &&
     criteria.locations[0].mode === "remote" && criteria.locations[0].country === "IN";
   const paidOnly = criteria.pay_policy === "confirmed_paid" || !!criteria.minimum_pay;
   const browseDefaults: Criteria = mode?.data_mode === "live"
@@ -331,8 +335,8 @@ export default function SearchPage() {
       <header className="board-head">
         <div className="board-intro">
           <div>
-            <h1>Find your next engineering role</h1>
-            <p>Internships and early-career roles for students in India.</p>
+            <h1>{globalRemote ? "Find your next remote job" : "Find your next engineering role"}</h1>
+            <p>{globalRemote ? "Remote jobs across experience levels. Check where each employer hires." : "Internships, early-career roles, and remote jobs."}</p>
           </div>
           <button className="secondary board-alerts" type="button" disabled={disabled} onClick={() => setDialog("alerts")}>
             <Bell size={16}/> Get alerts
@@ -357,13 +361,23 @@ export default function SearchPage() {
           </button>
         </div>
         <div className="board-shortcuts">
-          {mode?.data_mode === "live" && <div className="stage-filters" role="group" aria-label="Career stage">
+          {(mode?.data_mode === "live" || globalRemote) && <div className="stage-filters" role="group" aria-label="Career stage">
             {searchableStages.map(([value, label]) => <button key={value} type="button" aria-pressed={stage === value}
               disabled={disabled} onClick={() => stage !== value && send("Apply search filters", { ...criteria, career_stage: value })}>{label}</button>)}
           </div>}
           <div className="quick-filters" role="group" aria-label="Quick filters">
+            <button type="button" aria-pressed={globalRemote} disabled={disabled} onClick={() =>
+              send("Apply search filters", globalRemote
+                ? { ...criteria, career_stage: browseDefaults.career_stage ?? "internship", placement: browseDefaults.placement ?? null, locations: [] }
+                : { ...criteria, career_stage: "any", placement: "remote", locations: [] })}>
+              Global remote jobs
+            </button>
+            {globalRemote && <button type="button" aria-pressed={worldwideOnly} disabled={disabled} onClick={() =>
+              send("Apply search filters", { ...criteria, locations: worldwideOnly ? [] : [{ mode: "remote", country: "WORLD" }] })}>
+              Worldwide only
+            </button>}
             <button type="button" aria-pressed={remoteOnly} disabled={disabled} onClick={() =>
-              send("Apply search filters", { ...criteria, placement: null, locations: remoteOnly ? [] : [{ mode: "remote", country: "IN" }] })}>
+              send("Apply search filters", { ...criteria, placement: globalRemote ? "remote" : null, locations: remoteOnly ? [] : [{ mode: "remote", country: "IN" }] })}>
               Remote from India
             </button>
             <button type="button" aria-pressed={paidOnly} disabled={disabled} onClick={() =>
@@ -501,7 +515,7 @@ export default function SearchPage() {
           </div>}
       </section>
     </main>
-    {dialog === "filters" && <Filters live={mode?.data_mode === "live"} criteria={criteria} close={() => setDialog(null)}
+    {dialog === "filters" && <Filters live={mode?.data_mode === "live" || globalRemote} criteria={criteria} close={() => setDialog(null)}
       apply={(updated) => { setDialog(null); send("Apply search filters", updated); }}
       remember={async (updated) => {
         try { await api("/me/profile", "PUT", { consent: true, preferences: updated }); setDialog(null); setNotice("Preferences saved for new searches."); }

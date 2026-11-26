@@ -1,7 +1,8 @@
 export type Place = { mode: "office"; city: string } | { mode: "remote"; country: string };
 export type MinimumPay = { amount: number; currency: "INR" | "USD" | "EUR" | "GBP"; period: "month" | "year" | "hour" | "week" };
-export const careerStages = { internship: "Internships", graduate: "New graduates", junior: "Full-time · up to 3 years", all: "All early-career roles" } as const;
+export const careerStages = { internship: "Internships", graduate: "New graduates", junior: "Full-time · up to 3 years", all: "All early-career roles", any: "All experience levels" } as const;
 export const placements = {
+  remote: "Remote jobs",
   accessible: "India, worldwide remote and relocation",
   india_onsite: "On-site in India",
   india_remote: "Remote in India",

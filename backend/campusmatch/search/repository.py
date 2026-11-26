@@ -65,6 +65,8 @@ def internship_only():
 
 
 def career_allowed(criteria):
+    if criteria.career_stage == "any":
+        return True
     if criteria.career_stage == "internship":
         return internship_only()
     graduate = (r.job_type != "internship") & (r.seniority == "graduate")
@@ -81,6 +83,18 @@ def placement_allowed(placement):
         return exists(select(1).select_from(locations).where(
             revision_match(locations), locations.c.mode == mode, locations.c.place.in_(places),
         ))
+
+    if placement == "remote":
+        # Remote work and applicant geography are separate claims. A board can
+        # establish the first without establishing any country or worldwide scope.
+        indexed_remote = exists(select(1).select_from(locations).where(
+            revision_match(locations), locations.c.mode == "remote",
+        ))
+        workplace = func.coalesce(func.lower(r.board_fields["workplace_type"].as_string()), "")
+        board_location = func.lower(func.trim(r.board_fields["location"].as_string()))
+        return workplace.not_in(("hybrid", "onsite", "on-site")) & or_(
+            indexed_remote, workplace == "remote", board_location.in_(("remote", "work from home")),
+        )
 
     alternatives = {
         "india_onsite": place("office", (*INDIA_CITIES, "India", "Delhi NCR")),

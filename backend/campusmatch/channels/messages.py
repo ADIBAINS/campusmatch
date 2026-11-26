@@ -76,11 +76,11 @@ def filter_entries(state):
         "query": ("Keywords", lambda value: value),
         "role": ("Role", str),
         "career_stage": ("Career stage", lambda value: {
-            "all": "All early-career roles", "graduate": "New graduates", "junior": "Junior roles",
+            "all": "All early-career roles", "any": "All experience levels", "graduate": "New graduates", "junior": "Junior roles",
         }.get(value, "Internships")),
         "placement": ("Placement", lambda value: {
             "accessible": "India, worldwide remote or relocation", "india_onsite": "On-site in India",
-            "india_remote": "Remote in India", "worldwide": "Remote worldwide", "relocation": "Relocation support",
+            "india_remote": "Remote in India", "remote": "Remote jobs", "worldwide": "Remote worldwide", "relocation": "Relocation support",
         }[value]),
         "locations": (
             "Location",

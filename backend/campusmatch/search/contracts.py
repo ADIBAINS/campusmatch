@@ -116,8 +116,8 @@ class Criteria(Input):
         ]
         | None
     ) = None
-    career_stage: Literal["internship", "graduate", "junior", "all"] = "internship"
-    placement: Literal["accessible", "india_onsite", "india_remote", "worldwide", "relocation"] | None = None
+    career_stage: Literal["internship", "graduate", "junior", "all", "any"] = "internship"
+    placement: Literal["accessible", "india_onsite", "india_remote", "worldwide", "relocation", "remote"] | None = None
     graduation_year: int | None = Field(default=None, ge=2000, le=2100)
     locations: list[Location] = Field(default_factory=list, max_length=20)
     pay_policy: Literal["any", "confirmed_paid", "min_amount", "unpaid"] = "any"

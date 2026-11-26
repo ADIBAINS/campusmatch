@@ -49,6 +49,7 @@ class Settings:
     ashby_boards: tuple = tuple(
         filter(None, (x.strip() for x in env("ASHBY_BOARDS", "").split(",")))
     )
+    source_catalog: str = env("SOURCE_CATALOG", "")
     source_refresh_hours: int = int(env("SOURCE_REFRESH_HOURS", "6"))
     source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
     boards: tuple = tuple(
@@ -99,6 +100,14 @@ class Settings:
             )
         if self.database_url.startswith("sqlite") and self.data_mode == "live":
             raise ValueError("Live mode requires PostgreSQL with pgvector")
+        if self.source_catalog and self.data_mode == "live":
+            from campusmatch.ingest.board_config import load_approved_boards
+
+            approved = load_approved_boards(self.source_catalog)
+            for provider, attribute in (
+                ("greenhouse", "boards"), ("lever", "lever_boards"), ("ashby", "ashby_boards"),
+            ):
+                object.__setattr__(self, attribute, approved[provider])
         if self.ranker not in {
             "auto",
             "keyword",

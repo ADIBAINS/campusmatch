@@ -234,3 +234,18 @@ test("larger boards reveal more results without reordering the visible roles", a
   await expect(roles.first()).toHaveAttribute("aria-label", "Synthetic internship 1");
   await expect(roles.last()).toHaveAttribute("aria-label", "Synthetic internship 25");
 });
+
+
+test("global remote browse preserves country restrictions and offers worldwide-only search", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Global remote jobs" }).click();
+  await expect(page.getByRole("heading", { name: "Find your next remote job" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Search results" }).getByText(/US only/).first()).toBeVisible();
+  const turn = page.waitForResponse((response) =>
+    response.url().endsWith("/turns") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Worldwide only" }).click();
+  expect((await turn).request().postDataJSON().criteria).toMatchObject({
+    career_stage: "any", placement: "remote", locations: [{ mode: "remote", country: "WORLD" }],
+  });
+  await expect(page.getByRole("button", { name: "Worldwide only" })).toHaveAttribute("aria-pressed", "true");
+});

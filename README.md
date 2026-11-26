@@ -1,6 +1,6 @@
 # CampusMatch
 
-CampusMatch helps engineering students in India find internships and early-career roles. Browse employer listings, filter by graduation year, pay and location, and open a role to see the employer text behind those facts. Refine a search in chat, compare roles or save them for later.
+CampusMatch helps students in India find internships and early-career roles, and offers a separate browse mode for global remote jobs at every experience level. Browse employer listings, filter by graduation year, pay and location, and open a role to see the employer text behind those facts. Refine a search in chat, compare roles or save them for later.
 
 [Open CampusMatch](https://campusmatch-mu.vercel.app)
 
@@ -28,7 +28,7 @@ For the full local check, install Docker, cache the PostgreSQL/pgvector image an
 
 ## Production
 
-Next.js frontend, FastAPI backend, PostgreSQL 16 with pgvector. The worker syncs allowlisted Greenhouse, Lever and Ashby boards. Search and in-app alerts can run without a model provider. OpenAI, email delivery and Telegram use separate server-side settings in [`.env.example`](.env.example).
+Next.js frontend, FastAPI backend, PostgreSQL 16 with pgvector. The worker syncs approved Greenhouse, Lever and Ashby boards from configured allowlists or a reviewed source catalog. Search and in-app alerts can run without a model provider. OpenAI, email delivery and Telegram use separate server-side settings in [`.env.example`](.env.example).
 
 [Deployment and rollback](docs/RUNBOOK.md) · [Search architecture](docs/architecture.md) · [Public source plan](docs/SOURCES.md) · [Telegram](docs/telegram.md) · [Email setup](docs/RESEND_SETUP.md)
 

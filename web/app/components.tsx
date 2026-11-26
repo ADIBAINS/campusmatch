@@ -272,7 +272,7 @@ export function Filters({ criteria, apply, remember, close, profileOnly = false,
         <fieldset className="filter-group"><legend>Role</legend>
           <label>Keywords<input name="query" defaultValue={criteria.query} placeholder="API, Python, observability…" maxLength={200}/></label>
           <label>Role family<select name="role" defaultValue={criteria.role ?? ""}>
-            <option value="">Any engineering role</option>{["backend", "frontend", "data", "mobile", "security", "fullstack", "other"].map((role) => <option key={role}>{role}</option>)}
+            <option value="">Any role</option>{["backend", "frontend", "data", "mobile", "security", "fullstack", "other"].map((role) => <option key={role}>{role}</option>)}
           </select></label>
           {live && <label>Career stage<select name="career_stage" defaultValue={criteria.career_stage ?? "internship"}>
             {Object.entries(careerStages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
