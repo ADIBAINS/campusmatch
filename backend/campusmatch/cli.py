@@ -1,4 +1,5 @@
 from argparse import ArgumentParser
+import csv
 import json
 from pathlib import Path
 import sys
@@ -10,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from campusmatch.db.core import epoch, make_engine
 from campusmatch.db.schema import jobs
+from campusmatch.ingest.board_config import BOARD_SETTINGS, discover_sources
 from campusmatch.ingest.corpus import corpus_counts, fetch_corpus, import_csv
 from campusmatch.ingest.diagnostics import service_diagnostics
 from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
@@ -99,8 +101,11 @@ def main():
         sub.add_parser(name)
     run = sub.add_parser("sync")
     run.add_argument("board")
-    run.add_argument("--provider", choices=["greenhouse", "lever", "ashby"], default="greenhouse")
+    run.add_argument("--provider", choices=BOARD_SETTINGS, default="greenhouse")
     run.add_argument("--output", type=Path)
+    discovery = sub.add_parser("discover-sources")
+    discovery.add_argument("csv", type=Path)
+    discovery.add_argument("--catalog", type=Path, default=ROOT / "evals/live_supply/source-approvals.json")
     retry = sub.add_parser("replay")
     retry.add_argument("job")
     retry.add_argument("--reason", required=True)
@@ -124,6 +129,12 @@ def main():
     corpus.add_argument("--fetch", action="store_true")
     corpus.add_argument("--synthetic-count", type=int)
     args = parser.parse_args()
+    if args.command == "discover-sources":
+        try:
+            print(json.dumps(discover_sources(args.csv, args.catalog), indent=2))
+        except (OSError, ValueError, TypeError, KeyError, csv.Error) as error:
+            sys.exit(f"Could not read source discovery inputs ({type(error).__name__}).")
+        return
     settings = Settings()
     configure_logging()
     if args.command == "fetch-cross-encoder":

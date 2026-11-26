@@ -14,15 +14,14 @@ const examples = [
 const sessionKey = "campusmatch-conversation";
 const webBuildRevision = process.env.NEXT_PUBLIC_BUILD_REVISION ?? "unknown";
 type Pending = { id: string; message: string; criteria?: Criteria };
-type SearchPage = { cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[] };
+type SearchPage = { cards: Card[]; warnings: string[]; suggestions?: SearchSuggestion[]; next_cursor?: string | null };
 type SearchMode = "filters" | "compare" | "hide" | "alerts" | null;
 const pageSize = 20;
 const searchableStages = [
-  ["all", "All roles"],
+  ["any", "All experience levels"],
   ["internship", "Internships"],
   ["graduate", "New graduates"],
   ["junior", "Junior roles"],
-  ["any", "All experience levels"],
 ] as const;
 
 function removeFilter(criteria: Criteria, label: string): Criteria {
@@ -32,7 +31,7 @@ function removeFilter(criteria: Criteria, label: string): Criteria {
   else if (criteria.graduation_year && label === `Class of ${criteria.graduation_year}`) {
     updated.graduation_year = null;
     updated.explicit_eligibility = false;
-  } else if (criteria.career_stage && label === careerStages[criteria.career_stage]) updated.career_stage = "internship";
+  } else if (criteria.career_stage && label === careerStages[criteria.career_stage]) updated.career_stage = "any";
   else if (label === "Confirmed paid" || label === "Unpaid") updated.pay_policy = "any";
   else if (label === "Explicit eligibility") updated.explicit_eligibility = false;
   else if (criteria.placement && label === placements[criteria.placement]) updated.placement = null;
@@ -89,6 +88,8 @@ export default function SearchPage() {
   const refineRef = useRef<HTMLTextAreaElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
   const [lastHidden, setLastHidden] = useState<Card | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const inFlight = useRef(false);
   const cardsRef = useRef<Card[]>([]);
   useEffect(() => { cardsRef.current = cards; }, [cards]);
@@ -116,16 +117,16 @@ export default function SearchPage() {
         }
       }
       if (!state) {
-        const route = info.data_mode === "live" ? "/conversations?early_career=true" : "/conversations";
-        state = { ...await api<Omit<Conversation, "turns">>(route, "POST"), turns: [] };
+        state = { ...await api<Omit<Conversation, "turns">>("/conversations", "POST"), turns: [] };
       }
       localStorage.setItem(sessionKey, state.id);
       setConversation(state);
-      const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs")?.response;
+      const lastSearch = [...state.turns].reverse().find((turn) => turn.response.operation === "search_jobs");
+      const browse = info.data_mode === "live" && (!lastSearch || filterTurn(lastSearch.message));
       setRefining(state.turns.some((turn) => !filterTurn(turn.message)));
       const [decisions, current, account, health] = await Promise.all([
         api<{ cards: Card[] }>("/me/jobs"),
-        api<SearchPage>("/search", "POST", { criteria: state.filter_chips, limit: 50 }),
+        api<SearchPage>(browse ? "/search?browse=true" : "/search", "POST", { criteria: state.filter_chips, limit: browse ? pageSize : 50 }),
         api<{ account_id?: string | null; username: string | null }>("/account"),
         api<ServiceDiagnostics>("/health/ready").then(
           (data) => ({ data, unavailable: false }),
@@ -137,8 +138,9 @@ export default function SearchPage() {
       setSignedIn(!!(account.account_id || account.username));
       // Revalidate prior results against the current corpus while keeping their chat order.
       const byId = new Map(current.cards.map((card) => [card.id, card]));
-      setCards(lastSearch ? lastSearch.cards.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
-      setSuggestions(lastSearch?.suggestions?.length ? lastSearch.suggestions : current.suggestions ?? []);
+      setCards(lastSearch && !browse ? lastSearch.response.cards.flatMap((card) => byId.get(card.id) ?? []) : current.cards);
+      setNextCursor(browse ? current.next_cursor ?? null : null);
+      setSuggestions(!browse && lastSearch?.response.suggestions?.length ? lastSearch.response.suggestions : current.suggestions ?? []);
       setSaved(decisions.cards);
       setWarnings(current.warnings);
       setKeyword(state.filter_chips.query);
@@ -171,9 +173,9 @@ export default function SearchPage() {
     criteria.locations[0].mode === "remote" && criteria.locations[0].country === "IN";
   const paidOnly = criteria.pay_policy === "confirmed_paid" || !!criteria.minimum_pay;
   const browseDefaults: Criteria = mode?.data_mode === "live"
-    ? { ...emptyCriteria, career_stage: "all", placement: "accessible" }
+    ? { ...emptyCriteria, career_stage: "any" }
     : emptyCriteria;
-  const disabled = booting || !!pending || !conversation;
+  const disabled = booting || !!pending || loadingMore || !conversation;
   const visibleCards = cards.filter((card) => card.feedback !== "hidden");
   const display = visibleCards.slice(0, visibleCount);
   const selectedCard = evidence?.id === selectedId ? evidence : cards.find((card) => card.id === selectedId) ?? null;
@@ -252,10 +254,20 @@ export default function SearchPage() {
       } : current);
       setWarnings(response.warnings);
       if (response.operation === "search_jobs") {
+        setNextCursor(null);
         setSuggestions(response.suggestions ?? []);
         setCards(response.cards);
         setKeyword(response.filter_chips.query);
         setVisibleCount(pageSize);
+        if (mode?.data_mode === "live" && filterTurn(item.message)) {
+          const page = await api<SearchPage>("/search?browse=true", "POST", {
+            criteria: response.filter_chips, limit: pageSize,
+          });
+          setCards(page.cards);
+          setWarnings(page.warnings);
+          setSuggestions(page.suggestions ?? []);
+          setNextCursor(page.next_cursor ?? null);
+        }
         resultsRef.current?.scrollTo({ top: 0 });
       } else if (response.operation === "get_job_details") {
         const selected = response.cards[0];
@@ -274,6 +286,33 @@ export default function SearchPage() {
     if (!value.trim() || !conversation || inFlight.current) return;
     setMessage("");
     void submit({ id: crypto.randomUUID(), message: value.trim(), criteria: updated });
+  }
+
+  async function loadMore() {
+    if (visibleCards.length > visibleCount) {
+      setVisibleCount((count) => count + pageSize);
+      return;
+    }
+    if (!nextCursor || inFlight.current) return;
+    inFlight.current = true;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const page = await api<SearchPage>("/search?browse=true", "POST", {
+        criteria, cursor: nextCursor, limit: pageSize,
+      });
+      setCards((current) => {
+        const seen = new Set(current.map(({ id }) => id));
+        return [...current, ...page.cards.filter(({ id }) => !seen.has(id))];
+      });
+      setNextCursor(page.next_cursor ?? null);
+      setVisibleCount((count) => count + pageSize);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not load more jobs.");
+    } finally {
+      inFlight.current = false;
+      setLoadingMore(false);
+    }
   }
 
   async function newSearch() {
@@ -335,8 +374,8 @@ export default function SearchPage() {
       <header className="board-head">
         <div className="board-intro">
           <div>
-            <h1>{globalRemote ? "Find your next remote job" : "Find your next engineering role"}</h1>
-            <p>{globalRemote ? "Remote jobs across experience levels. Check where each employer hires." : "Internships, early-career roles, and remote jobs."}</p>
+            <h1>{globalRemote ? "Find your next remote job" : "Find your next tech job"}</h1>
+            <p>{globalRemote ? "Check where each employer hires." : "Browse remote, hybrid, and on-site roles around the world."}</p>
           </div>
           <button className="secondary board-alerts" type="button" disabled={disabled} onClick={() => setDialog("alerts")}>
             <Bell size={16}/> Get alerts
@@ -372,6 +411,12 @@ export default function SearchPage() {
                 : { ...criteria, career_stage: "any", placement: "remote", locations: [] })}>
               Global remote jobs
             </button>
+            {mode?.data_mode === "live" && (["hybrid", "onsite"] as const).map((placement) =>
+              <button key={placement} type="button" aria-pressed={criteria.placement === placement} disabled={disabled}
+                onClick={() => send("Apply search filters", { ...criteria, locations: [],
+                  placement: criteria.placement === placement ? null : placement })}>
+                {placements[placement]}
+              </button>)}
             {globalRemote && <button type="button" aria-pressed={worldwideOnly} disabled={disabled} onClick={() =>
               send("Apply search filters", { ...criteria, locations: worldwideOnly ? [] : [{ mode: "remote", country: "WORLD" }] })}>
               Worldwide only
@@ -438,8 +483,8 @@ export default function SearchPage() {
             onCompare={() => setCompare((current) => current.some((item) => item.id === card.id) ? current.filter((item) => item.id !== card.id) : [...current.slice(-2), card])}
           />)}
         </div>
-        {visibleCards.length > visibleCount && <button className="load-more" type="button" disabled={disabled}
-          onClick={() => setVisibleCount((count) => count + pageSize)}>Load more</button>}
+        {(visibleCards.length > visibleCount || nextCursor) && <button className="load-more" type="button" disabled={disabled}
+          onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>}
         {compare.length > 0 && <div className="compare-bar" role="region" aria-label="Role comparison">
           <span>{compare.length} {compare.length === 1 ? "role" : "roles"} selected</span>
           <button type="button" className="text-button" onClick={() => setCompare([])}>Clear</button>

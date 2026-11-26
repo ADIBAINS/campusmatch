@@ -84,16 +84,27 @@ def placement_allowed(placement):
             revision_match(locations), locations.c.mode == mode, locations.c.place.in_(places),
         ))
 
+    workplace = func.coalesce(func.lower(r.board_fields["workplace_type"].as_string()), "")
+    if placement == "hybrid":
+        return workplace == "hybrid"
+    if placement == "onsite":
+        return workplace.in_(("onsite", "on-site"))
     if placement == "remote":
         # Remote work and applicant geography are separate claims. A board can
         # establish the first without establishing any country or worldwide scope.
         indexed_remote = exists(select(1).select_from(locations).where(
             revision_match(locations), locations.c.mode == "remote",
         ))
-        workplace = func.coalesce(func.lower(r.board_fields["workplace_type"].as_string()), "")
         board_location = func.lower(func.trim(r.board_fields["location"].as_string()))
+        single_remote_location = and_(
+            ~board_location.contains(";"), ~board_location.contains("hybrid"),
+            ~board_location.contains("onsite"), ~board_location.contains("on-site"),
+            or_(board_location.like("remote,%"), board_location.like("remote - %"),
+                board_location.like("remote (%"), board_location.like("remote: %")),
+        )
         return workplace.not_in(("hybrid", "onsite", "on-site")) & or_(
             indexed_remote, workplace == "remote", board_location.in_(("remote", "work from home")),
+            single_remote_location,
         )
 
     alternatives = {

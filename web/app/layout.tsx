@@ -32,7 +32,7 @@ const newsreaderExt = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: { default: "CampusMatch — Search roles", template: "%s — CampusMatch" },
-  description: "Find engineering internships and check the employer evidence behind each match.",
+  description: "Browse global tech jobs across experience levels and see where employers hire for remote roles.",
   applicationName: "CampusMatch",
   other: {
     "campusmatch-build-revision": process.env.NEXT_PUBLIC_BUILD_REVISION ?? "unknown",

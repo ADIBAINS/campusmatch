@@ -258,11 +258,11 @@ class TelegramBot:
         )
 
     def default_criteria(self):
-        return conversation_defaults(early_career=self.settings.data_mode == "live")
+        return conversation_defaults(global_jobs=self.settings.data_mode == "live")
 
     def start_conversation(self, connection, identity):
         current = start_conversation(
-            connection, identity["owner_id"], early_career=self.settings.data_mode == "live",
+            connection, identity["owner_id"], global_jobs=self.settings.data_mode == "live",
         )
         values = {"conversation_id": current["id"], "version": 0}
         connection.execute(

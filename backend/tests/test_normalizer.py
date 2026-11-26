@@ -213,7 +213,7 @@ def test_lever_secondary_locations_and_explicit_remote_scope():
     payload = lever_posting()
     payload["categories"].update(location="New York", allLocations=["New York", "BLR", "Chennai"])
     job = normalize_lever(BOARD, payload)
-    assert job["locations"] == [("office", "Bengaluru"), ("office", "Chennai")]
+    assert job["locations"] == [("office", "Bengaluru"), ("office", "Chennai"), ("office", "New York")]
     assert job["board_fields"]["all_locations"] == ["New York", "BLR", "Chennai"]
     assert "location" not in job["evidence"]
 
@@ -224,7 +224,7 @@ def test_lever_secondary_locations_and_explicit_remote_scope():
 
     payload["categories"].update(location="Remote - UK", allLocations=["Remote - UK"])
     scoped = normalize_lever(BOARD, payload)
-    assert scoped["locations"] == []
+    assert scoped["locations"] == [("remote", "GB")]
     assert "location" not in scoped["evidence"]
 
     payload["workplaceType"] = "unspecified"
@@ -235,7 +235,7 @@ def test_lever_secondary_locations_and_explicit_remote_scope():
     payload["country"] = "IN"
     payload["categories"].update(location="Mysuru", allLocations=[])
     payload["description"] = "<p>Build API services.</p>"
-    assert normalize_lever(BOARD, payload)["locations"] == [("office", "India")]
+    assert normalize_lever(BOARD, payload)["locations"] == [("office", "India"), ("office", "Mysuru")]
 
 
 def test_search_matches_employer_board_labeled_delhi_ncr(database, settings):

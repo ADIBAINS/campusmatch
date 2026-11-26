@@ -233,11 +233,11 @@ TECH = re.compile(
 )
 REMOTE = {
     "IN": re.compile(
-        r"\b(?:remote\s*[:·–—(/-]?\s*(?:(?:within|from|in)\s+)?India\b|India\s*[-,/·(]\s*remote\b|work remotely (?:within|from anywhere in) India\b)",
+        r"\b(?:remote\s*[:,·–—(/-]?\s*(?:(?:within|from|in)\s+)?India\b|India\s*[-,/·(]\s*remote\b|work remotely (?:within|from anywhere in) India\b)",
         FLAGS,
     ),
     "US": re.compile(
-        r"\b(?:remote\s*[:·–—(/-]?\s*(?:(?:within|from|in)\s+)?(?:US|USA|United States)\b|(?:US|USA|United States)\s*[-,/·(]\s*remote\b)",
+        r"\b(?:remote\s*[:,·–—(/-]?\s*(?:(?:within|from|in)\s+)?(?:US|USA|United States)\b|(?:US|USA|United States)\s*[-,/·(]\s*remote\b)",
         FLAGS,
     ),
     "WORLD": re.compile(
@@ -278,6 +278,16 @@ NO_MOVE = re.compile(
 OFFSHORE_OFFICES = {
     city.casefold(): city for city in ("Tokyo", "Osaka", "Kyoto", "Fukuoka", "London", "Berlin", "Singapore", "Dubai")
 }
+REMOTE_LOCATION = re.compile(r"^remote(?:\s*[:,·–—(/-]\s*.+)?$", FLAGS)
+REMOTE_COUNTRIES = {
+    "india": "IN", "us": "US", "usa": "US", "united states": "US", "worldwide": "WORLD",
+    "canada": "CA", "uk": "GB", "united kingdom": "GB", "australia": "AU", "new zealand": "NZ",
+    "germany": "DE", "france": "FR", "spain": "ES", "portugal": "PT", "italy": "IT",
+    "poland": "PL", "netherlands": "NL", "ireland": "IE", "sweden": "SE", "denmark": "DK",
+    "brazil": "BR", "mexico": "MX", "argentina": "AR", "colombia": "CO", "chile": "CL",
+    "singapore": "SG", "japan": "JP", "philippines": "PH", "indonesia": "ID", "israel": "IL",
+    "south africa": "ZA", "kenya": "KE", "nigeria": "NG", "united arab emirates": "AE",
+}
 INDIA_OFFICES = {
     **CITY_ALIASES, **{city.casefold(): city for city in (*INDIA_CITIES, "India")},
     "gurgaon district": "Gurugram",
@@ -298,7 +308,7 @@ def normalize_job(board, item, provider="greenhouse"):
     link = safe_url(item["absolute_url"])
     if not title or not link:
         raise ValueError("Posting lacks a safe canonical URL or title")
-    company = company_display_name(provider, board, item.get("company_name"))
+    company = company_display_name(provider, board, item.get("company_name") or board)
     quotes = {}
     places = []
     board_fields = item.get("board_fields") or {
@@ -312,27 +322,33 @@ def normalize_job(board, item, provider="greenhouse"):
         if value is not None
     }
     source_fields = item.get("source_fields", item)
-    workplace_type = str(board_fields.get("workplace_type") or "").casefold()
     alternate_locations = item.get("additional_locations") or []
     if not isinstance(alternate_locations, list) or any(not isinstance(place, str) for place in alternate_locations):
         raise ValueError("Invalid additional posting locations")
     listed_locations = [
         location.strip() for field in (raw_location, *alternate_locations)
+        for chunk in field.split(";")
         for location in (
-            [field] if re.search(r"\bremote\b", field, FLAGS)
-            else re.split(r"\s*(?:/|;|\|)\s*", field)
+            [chunk] if re.search(r"\bremote\b", chunk, FLAGS)
+            else re.split(r"\s*(?:/|\|)\s*", chunk)
         )
         if location.strip()
     ]
+    workplace_type = str(board_fields.get("workplace_type") or "").casefold()
+    if provider == "greenhouse" and not workplace_type and listed_locations and all(
+        REMOTE_LOCATION.fullmatch(place) and not re.search(r"\b(?:hybrid|on[- ]?site)\b", place, FLAGS)
+        for place in listed_locations
+    ):
+        workplace_type = "remote"
     board_remote = set()
     generic_remote = {"remote", "work from home", "wfh"}
-    remote_names = {"india": "IN", "us": "US", "usa": "US", "united states": "US", "worldwide": "WORLD"}
     for location in listed_locations:
         for country, regex in REMOTE.items():
             if regex.search(location):
                 board_remote.add(country)
         if workplace_type == "remote":
-            if country := remote_names.get(location.casefold()):
+            region = re.sub(r"^remote\s*[:,·–—(/-]\s*", "", location, flags=FLAGS).rstrip(")").strip()
+            if country := REMOTE_COUNTRIES.get(region.casefold()):
                 board_remote.add(country)
         elif location.casefold() not in generic_remote and "remote" not in location.casefold():
             office = re.sub(r"^India\s*[-–—:]\s*", "", location, flags=FLAGS)
@@ -344,6 +360,8 @@ def normalize_job(board, item, provider="greenhouse"):
                     places.append(("office", "India"))
             elif primary in OFFSHORE_OFFICES:
                 places.append(("office", OFFSHORE_OFFICES[primary]))
+            elif workplace_type in {"onsite", "on-site", "hybrid"}:
+                places.append(("office", location.split(",")[0].strip()))
 
     if (
         board_fields.get("country") == "IN"
@@ -513,11 +531,12 @@ def run_sync(
     provider_name="greenhouse",
 ):
     from campusmatch.ingest.ashby import Ashby
-    from campusmatch.ingest.lever import Lever
+    from campusmatch.ingest.lever import Lever, LeverEU
 
     adapter, prefix, allowed, env_name = {
         "greenhouse": (Greenhouse, "gh", settings.boards, "GREENHOUSE_BOARDS"),
         "lever": (Lever, "lever", settings.lever_boards, "LEVER_BOARDS"),
+        "lever_eu": (LeverEU, "lever_eu", settings.lever_eu_boards, "LEVER_EU_BOARDS"),
         "ashby": (Ashby, "ashby", settings.ashby_boards, "ASHBY_BOARDS"),
     }[provider_name]
     if board not in allowed or not TOKEN.fullmatch(board):

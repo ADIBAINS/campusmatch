@@ -9,7 +9,8 @@ from sqlalchemy import func, select
 from campusmatch.db.schema import evidence, revisions
 from campusmatch.ingest.corpus import corpus_counts, import_csv
 from campusmatch.ingest.greenhouse import SourceReadError
-from campusmatch.ingest.lever import Lever
+from campusmatch.ingest.lever import Lever, LeverEU
+from campusmatch.ingest.reparse import normalize_source
 from campusmatch.search.contracts import Criteria
 from campusmatch.search.service import search
 from evals.fixture_vectors import KEY
@@ -78,13 +79,14 @@ def test_gold_splits_pool_union_and_group_bootstrap():
     assert bootstrap_mean({"same-intent": [0, 1]}, seed=7) == [0.5, 0.5]
 
 
-def test_lever_paginates_allowlisted_postings_and_normalizes_html(settings, monkeypatch):
+@pytest.mark.parametrize("adapter,region,provider", [(Lever, "", "lever"), (LeverEU, ".eu", "lever_eu")])
+def test_lever_paginates_allowlisted_postings_and_normalizes_html(settings, monkeypatch, adapter, region, provider):
     monkeypatch.setattr("campusmatch.ingest.lever.PAGE_SIZE", 1)
-    config = replace(settings, lever_boards=("campus",))
+    config = replace(settings, **{adapter.board_setting: ("campus",)})
     offsets = []
 
     def respond(request):
-        assert request.url.host == "api.lever.co"
+        assert request.url.host == f"api{region}.lever.co"
         assert request.url.path == "/v0/postings/campus"
         offset = int(request.url.params["skip"])
         offsets.append(offset)
@@ -94,16 +96,18 @@ def test_lever_paginates_allowlisted_postings_and_normalizes_html(settings, monk
             "categories": {"commitment": "Intern", "location": "Delhi, India"},
             "description": "<p>This internship is paid.</p>",
             "lists": [{"text": "Requirements", "content": "<li>SQL skills</li>"}],
-            "hostedUrl": "https://jobs.lever.co/campus/one",
+            "hostedUrl": f"https://jobs{region}.lever.co/campus/one",
         }]
         return httpx2.Response(200, json=jobs if offset == 0 else [])
 
     with httpx2.Client(transport=httpx2.MockTransport(respond)) as client:
-        lever = Lever(config, client)
-        with pytest.raises(SourceReadError, match="outside LEVER_BOARDS"):
+        lever = adapter(config, client)
+        with pytest.raises(SourceReadError, match=f"outside {adapter.board_setting.upper()}"):
             lever.fetch("other")
         job, = lever.fetch("campus").jobs
     assert offsets == [0, 1]
+    assert job["id"] == f"{provider}:campus:one"
+    assert normalize_source(provider, "campus", job["source_fields"]) == job
     assert job["job_type"] == "internship"
     assert job["source_reference"]["id"] == "one"
     assert "<" not in job["text"]

@@ -260,6 +260,7 @@ export function Filters({ criteria, apply, remember, close, profileOnly = false,
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const locations: Criteria["locations"] = split(data.get("cities")).map((city) => ({ mode: "office", city }));
     for (const country of data.getAll("remote")) locations.push({ mode: "remote", country: String(country) });
+    for (const country of split(data.get("remote-countries"))) locations.push({ mode: "remote", country: country.toUpperCase() });
     const amount = Number(data.get("minimum"));
     const result: Criteria = {
       ...criteria,
@@ -294,13 +295,16 @@ export function Filters({ criteria, apply, remember, close, profileOnly = false,
             {[["IN", "India"], ["US", "US"], ["WORLD", "Worldwide"]].map(([country, label]) =>
               <label className="checkbox" key={country}><input type="checkbox" name="remote" value={country} defaultChecked={countries.includes(country)}/>{label}</label>)}
           </fieldset>
-          {live && <label>Work opportunity<select name="placement" defaultValue={criteria.placement ?? ""}>
+          {live && <label>Other remote countries<input name="remote-countries"
+            defaultValue={countries.filter((code) => !["IN", "US", "WORLD"].includes(code)).join(", ")}
+            placeholder="CA, GB, DE" pattern="[A-Za-z]{2}( *, *[A-Za-z]{2})*"/></label>}
+          {live && <label>Work arrangement<select name="placement" defaultValue={criteria.placement ?? ""}>
+            <option value="">Any work arrangement</option>
             {Object.entries(placements).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            <option value="">Any location</option>
           </select></label>}
         </fieldset>
         <fieldset className="filter-group"><legend>Eligibility</legend>
-          <label>Graduation year<input name="year" type="number" min={2000} max={2100} inputMode="numeric" defaultValue={criteria.graduation_year ?? ""} placeholder="2028"/></label>
+          <label>Graduation year<input name="year" type="number" min={2000} max={2100} inputMode="numeric" defaultValue={criteria.graduation_year ?? ""} placeholder={live ? undefined : "2028"}/></label>
           <label className="checkbox"><input name="explicit" type="checkbox" defaultChecked={criteria.explicit_eligibility}/> Require explicit employer acceptance</label>
         </fieldset>
         <fieldset className="filter-group"><legend>Pay</legend>
@@ -319,7 +323,7 @@ export function Filters({ criteria, apply, remember, close, profileOnly = false,
         </fieldset>
       </div>
       <div className="filter-footer">
-        {!profileOnly && <button className="text-button" type="button" onClick={() => apply(emptyCriteria)}>Clear all</button>}
+        {!profileOnly && <button className="text-button" type="button" onClick={() => apply(live ? { ...emptyCriteria, career_stage: "any" } : emptyCriteria)}>Clear all</button>}
         {!profileOnly && <button className="primary" type="submit" value="apply"><Check size={16}/> Apply</button>}
         <button className={profileOnly ? "primary" : "secondary"} type="submit" value="remember"><Bookmark size={16}/> Save preferences</button>
       </div>

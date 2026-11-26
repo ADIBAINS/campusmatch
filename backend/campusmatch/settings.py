@@ -58,6 +58,9 @@ class Settings:
     lever_boards: tuple = tuple(
         filter(None, (x.strip() for x in env("LEVER_BOARDS", "").split(",")))
     )
+    lever_eu_boards: tuple = tuple(
+        filter(None, (x.strip() for x in env("LEVER_EU_BOARDS", "").split(",")))
+    )
     trace: bool = env("DEMO_TRACE", "true") == "true"
     ranker: str = env("RANKER", "auto")
     embedding_mode: str = env("EMBEDDING_MODE", "off")
@@ -101,12 +104,10 @@ class Settings:
         if self.database_url.startswith("sqlite") and self.data_mode == "live":
             raise ValueError("Live mode requires PostgreSQL with pgvector")
         if self.source_catalog and self.data_mode == "live":
-            from campusmatch.ingest.board_config import load_approved_boards
+            from campusmatch.ingest.board_config import BOARD_SETTINGS, load_approved_boards
 
             approved = load_approved_boards(self.source_catalog)
-            for provider, attribute in (
-                ("greenhouse", "boards"), ("lever", "lever_boards"), ("ashby", "ashby_boards"),
-            ):
+            for provider, attribute in BOARD_SETTINGS.items():
                 object.__setattr__(self, attribute, approved[provider])
         if self.ranker not in {
             "auto",

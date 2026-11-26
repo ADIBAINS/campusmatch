@@ -81,6 +81,7 @@ def filter_entries(state):
         "placement": ("Placement", lambda value: {
             "accessible": "India, worldwide remote or relocation", "india_onsite": "On-site in India",
             "india_remote": "Remote in India", "remote": "Remote jobs", "worldwide": "Remote worldwide", "relocation": "Relocation support",
+            "hybrid": "Hybrid jobs", "onsite": "On-site jobs",
         }[value]),
         "locations": (
             "Location",

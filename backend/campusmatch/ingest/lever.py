@@ -9,10 +9,11 @@ from campusmatch.ingest.greenhouse import (
 )
 
 BASE = "https://api.lever.co/v0/postings"
+EU_BASE = "https://api.eu.lever.co/v0/postings"
 PAGE_SIZE = 100
 
 
-def normalize_lever(board, posting):
+def normalize_lever(board, posting, provider="lever"):
     external = posting["id"]
     categories = posting.get("categories") or {}
     location = categories.get("location") or ""
@@ -28,7 +29,7 @@ def normalize_lever(board, posting):
     item = normalize_job(board, {
         "id": external,
         "title": posting["text"],
-        "company_name": posting.get("companyName"),
+        "company_name": posting.get("companyName") or board,
         "location": {"name": location},
         "additional_locations": all_locations,
         "content": "\n".join(filter(None, sections)),
@@ -49,25 +50,30 @@ def normalize_lever(board, posting):
             }.items()
             if value is not None
         },
-    }, provider="lever")
+    }, provider=provider)
     if INTERN.search(categories.get("commitment") or ""):
         item.update(job_type="internship", seniority="intern")
-    item["id"] = f"lever:{board}:{external}"
+    item["id"] = f"{provider}:{board}:{external}"
+    base = EU_BASE if provider == "lever_eu" else BASE
     item["source_reference"] = {
         "url": item["url"], "board": board, "id": external,
-        "endpoint": f"{BASE}/{board}/{external}",
+        "endpoint": f"{base}/{board}/{external}",
     }
     return item
 
 
 class Lever:
+    base = BASE
+    provider = "lever"
+    board_setting = "lever_boards"
+
     def __init__(self, settings, client):
         self.settings = settings
         self.client = client
 
     def fetch(self, board):
-        if board not in self.settings.lever_boards or not TOKEN.fullmatch(board):
-            raise SourceReadError("Board is outside LEVER_BOARDS")
+        if board not in getattr(self.settings, self.board_setting) or not TOKEN.fullmatch(board):
+            raise SourceReadError(f"Board is outside {self.board_setting.upper()}")
         deadline = monotonic() + self.settings.source_timeout
         postings = {}
         try:
@@ -76,7 +82,7 @@ class Lever:
                 if remaining <= 0:
                     raise SourceReadError("Lever snapshot timed out")
                 response = self.client.get(
-                    f"{BASE}/{board}",
+                    f"{self.base}/{board}",
                     params={"mode": "json", "skip": page_number * PAGE_SIZE, "limit": PAGE_SIZE},
                     timeout=httpx2.Timeout(remaining),
                 )
@@ -90,9 +96,15 @@ class Lever:
                         raise ValueError("Invalid source posting ID")
                     if external in postings:
                         raise ValueError("Duplicate posting across API pages")
-                    postings[external] = normalize_lever(board, item)
+                    postings[external] = normalize_lever(board, item, self.provider)
                 if len(page) < PAGE_SIZE:
                     return Snapshot(board, list(postings.values()))
         except (httpx2.HTTPError, KeyError, TypeError, ValueError, AttributeError) as error:
             raise SourceReadError(f"Lever read failed ({type(error).__name__})") from error
         raise SourceReadError("Lever exceeded the page limit")
+
+
+class LeverEU(Lever):
+    base = EU_BASE
+    provider = "lever_eu"
+    board_setting = "lever_eu_boards"

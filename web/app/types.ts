@@ -3,6 +3,8 @@ export type MinimumPay = { amount: number; currency: "INR" | "USD" | "EUR" | "GB
 export const careerStages = { internship: "Internships", graduate: "New graduates", junior: "Full-time · up to 3 years", all: "All early-career roles", any: "All experience levels" } as const;
 export const placements = {
   remote: "Remote jobs",
+  hybrid: "Hybrid jobs",
+  onsite: "On-site jobs",
   accessible: "India, worldwide remote and relocation",
   india_onsite: "On-site in India",
   india_remote: "Remote in India",

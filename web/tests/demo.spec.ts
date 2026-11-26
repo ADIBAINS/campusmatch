@@ -196,7 +196,7 @@ test("open role details detect a changed revision", async ({ page }) => {
 
 test("home opens the board, applies quick filters and saves its criteria for alerts", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Find your next engineering role" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find your next tech job" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Refine search" })).toBeHidden();
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("instrument");
   const remote = page.getByRole("button", { name: "Remote from India" });

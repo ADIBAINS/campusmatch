@@ -102,3 +102,41 @@ def test_global_remote_search_separates_workplace_and_applicant_geography(databa
         assert set(search(locations=[{"mode": "remote", "country": "IN"}])) == {"world"}
         assert set(search(locations=[{"mode": "remote", "country": "US"}])) == {"us", "world"}
         assert set(search(locations=[{"mode": "remote", "country": "WORLD"}])) == {"world"}
+        assert set(search(placement="hybrid")) == {"hybrid"}
+        assert not search(placement="onsite")
+
+
+def test_browse_pages_past_ranked_search_limit(database, settings):
+    now = epoch(settings.search_time())
+    with database.begin() as connection:
+        connection.execute(insert(sources).values(
+            id="browse", board="browse", provider="greenhouse", mode="fixture",
+            enabled=True, created_at=now, last_complete_at=now,
+        ))
+        for index in range(60):
+            raw = {
+                "id": index, "title": "Senior Platform Engineer",
+                "location": {"name": "Remote, Canada; Remote, United Kingdom"},
+                "content": "Build infrastructure.",
+                "absolute_url": f"https://careers.example.org/{index}",
+            }
+            job = normalize_job("browse", raw)
+            assert job["locations"] == [("remote", "CA"), ("remote", "GB")]
+            upsert_job(connection, "browse", job, now, enqueue=False)
+    criteria = {
+        "career_stage": "any", "placement": "remote",
+        "locations": [{"mode": "remote", "country": "CA"}],
+    }
+    with browser(create_app(settings, database)) as client:
+        ids = []
+        cursor = None
+        for _ in range(4):
+            response = client.post("/v1/search?browse=true", json={
+                "criteria": criteria, "limit": 17, "cursor": cursor,
+            })
+            assert response.status_code == 200, response.text
+            page = response.json()
+            ids.extend(item["id"] for item in page["cards"])
+            cursor = page["next_cursor"]
+        assert cursor is None
+        assert len(ids) == len(set(ids)) == 60

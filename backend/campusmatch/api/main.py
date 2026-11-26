@@ -29,7 +29,7 @@ from campusmatch.api.session import (
 )
 from campusmatch.channels.telegram import TelegramConfig
 from campusmatch.channels.webhook import install_webhook
-from campusmatch.db.core import make_engine, write_transaction
+from campusmatch.db.core import epoch, make_engine, write_transaction
 from campusmatch.db.schema import feedback, profiles, turns
 from campusmatch.ingest.diagnostics import service_diagnostics
 from campusmatch.ingest.store import digest
@@ -38,7 +38,7 @@ from campusmatch.search.contracts import Criteria, Input, SearchRequest
 from campusmatch.search.daily_digest import inbox
 from campusmatch.search.diagnostics import explain_eligibility, search_suggestions
 from campusmatch.search.encoder import local_encoder
-from campusmatch.search.repository import job_details
+from campusmatch.search.repository import card, eligible, job_details, keyword_query
 from campusmatch.search.service import search
 from campusmatch.settings import ROOT, Settings
 
@@ -184,6 +184,7 @@ def create_app(
         with engine.begin() as connection:
             return start_conversation(
                 connection, session, early_career=early_career and settings.data_mode == "live",
+                global_jobs=settings.data_mode == "live",
             )
 
     @app.get("/v1/conversations/{conversation_id}")
@@ -236,22 +237,19 @@ def create_app(
         return data
 
     @app.post("/v1/search")
-    def direct(payload: SearchRequest, request: Request):
+    def direct(payload: SearchRequest, request: Request, browse: bool = False):
         session = owner(request, write=True, required=False)
         offset = 0
-        identity = digest(
-            [
-                session,
-                settings.data_mode,
-                settings.ranker,
-                payload.criteria.request_identity(),
-            ]
-        )
+        criteria = payload.criteria
+        identity_fields = [session, settings.data_mode, settings.ranker, criteria.request_identity()]
+        if browse:
+            identity_fields.append("browse")
+        identity = digest(identity_fields)
         if payload.cursor:
             value, _, tag = payload.cursor.partition(".")
             if (
                 not value.isdecimal()
-                or not 0 < int(value) < 100
+                or not 0 < int(value) <= (2_000_000_000 if browse else 99)
                 or not tag.isascii()
                 or not compare_digest(
                     tag, signature(settings, f"{identity}:{value}")[:24]
@@ -260,19 +258,36 @@ def create_app(
                 raise HTTPException(422, "Invalid search cursor")
             offset = int(value)
         with engine.connect() as connection:
-            cards, _, warnings = search(connection, settings, session, payload.criteria)
+            if browse:
+                query = keyword_query(eligible(settings, session, criteria), criteria, connection.dialect.name)
+                rows = connection.execute(query.offset(offset).limit(payload.limit + 1)).mappings().all()
+                now = epoch(settings.search_time())
+                cards = [
+                    card(connection, row, session, criteria.graduation_year, now,
+                         settings.freshness_hours, settings.verification_threshold,
+                         old_posting_warning_days=settings.old_posting_warning_days)
+                    for row in rows[:payload.limit]
+                ]
+                has_more = len(rows) > payload.limit
+                warnings = []
+                result_count = len(rows)
+            else:
+                found, _, warnings = search(connection, settings, session, criteria)
+                cards = found[offset:offset + payload.limit]
+                has_more = offset + payload.limit < len(found)
+                result_count = len(found)
             suggestions = (
-                search_suggestions(connection, settings, session, payload.criteria, len(cards))
+                search_suggestions(connection, settings, session, criteria, result_count)
                 if offset == 0 else []
             )
         end = offset + payload.limit
         cursor = (
             f"{end}.{signature(settings, f'{identity}:{end}')[:24]}"
-            if end < len(cards)
+            if has_more
             else None
         )
         return {
-            "cards": cards[offset:end],
+            "cards": cards,
             "applied_filters": payload.criteria.model_dump(),
             "warnings": warnings,
             "next_cursor": cursor,

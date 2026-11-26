@@ -19,7 +19,7 @@ from campusmatch.db.schema import (
     tasks,
     worker_heartbeats,
 )
-from campusmatch.ingest.board_config import public_boards
+from campusmatch.ingest.board_config import BOARD_SETTINGS, public_boards
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync, source_network_enabled
 from campusmatch.ingest.store import MODEL_KEY
 from campusmatch.ingest.version import NORMALIZER_VERSION
@@ -253,13 +253,23 @@ def embed_once(engine, encoder, now=None):
     return True
 
 
+def refresh_provider(engine, settings, provider, boards):
+    for board in dict.fromkeys(boards):
+        try:
+            run_sync(engine, settings, board, scheduled=True, provider_name=provider)
+        except (SourceReadError, SyncBusy):
+            continue
+
+
 def refresh_boards(engine, settings):
-    for provider, boards in public_boards(settings):
-        for board in dict.fromkeys(boards):
-            try:
-                run_sync(engine, settings, board, scheduled=True, provider_name=provider)
-            except (SourceReadError, SyncBusy):
-                continue
+    # One request stream per provider keeps a slow host from blocking other feeds.
+    with ThreadPoolExecutor(max_workers=len(BOARD_SETTINGS), thread_name_prefix="ats") as executor:
+        pending = [
+            executor.submit(refresh_provider, engine, settings, provider, boards)
+            for provider, boards in public_boards(settings) if boards
+        ]
+        for task in pending:
+            task.result()
 
 
 def work(engine, settings, once=False):

@@ -22,8 +22,8 @@ def probe_target(posting):
     if posting.provider == "greenhouse" and re.fullmatch(r"[0-9]+", posting.external_id):
         hosts = {"boards.greenhouse.io", "job-boards.greenhouse.io"}
         path = f"/{posting.board}/jobs/{posting.external_id}"
-    elif posting.provider == "lever" and TOKEN.fullmatch(posting.external_id):
-        hosts = {"jobs.lever.co"}
+    elif posting.provider in {"lever", "lever_eu"} and TOKEN.fullmatch(posting.external_id):
+        hosts = {"jobs.eu.lever.co" if posting.provider == "lever_eu" else "jobs.lever.co"}
         path = f"/{posting.board}/{posting.external_id}"
     elif posting.provider == "ashby" and TOKEN.fullmatch(posting.external_id):
         hosts = {"jobs.ashbyhq.com"}

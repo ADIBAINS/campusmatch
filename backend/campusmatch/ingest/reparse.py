@@ -3,6 +3,7 @@ from collections import Counter
 from sqlalchemy import and_, select
 
 from campusmatch.db.schema import eligibility, jobs, locations, revisions, skills, sources
+from campusmatch.ingest.board_config import BOARD_SETTINGS
 from campusmatch.ingest.store import revision_hash, upsert_job
 from campusmatch.ingest.version import NORMALIZER_VERSION
 
@@ -14,10 +15,10 @@ def normalize_source(provider, board, source_fields):
         from campusmatch.ingest.greenhouse import normalize_job
 
         return normalize_job(board, source_fields)
-    if provider == "lever":
+    if provider in {"lever", "lever_eu"}:
         from campusmatch.ingest.lever import normalize_lever
 
-        return normalize_lever(board, source_fields)
+        return normalize_lever(board, source_fields, provider)
     if provider == "ashby":
         from campusmatch.ingest.ashby import normalize_ashby
 
@@ -189,7 +190,7 @@ def reparse_current(engine, *, apply=False, now):
                 }
             )
             continue
-        if row["provider"] not in {"greenhouse", "lever", "ashby"}:
+        if row["provider"] not in BOARD_SETTINGS:
             skipped["unsupported_provider"] += 1
             items.append(
                 {
