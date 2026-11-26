@@ -97,6 +97,7 @@ def test_source_snapshots_are_scoped_idempotent_and_complete(seeded, settings):
         == 1
     )
     assert sync("full", 1)["postings"] == 2 and state()["current_revision"] == 1
+    assert state()["last_seen"] == now + 1
     assert sync("edit", 2)["postings"] == 2 and state()["current_revision"] == 2
     assert (
         sync("missing", 3)["postings"] == 1

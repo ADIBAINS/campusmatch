@@ -69,7 +69,7 @@ def fetch_corpus(engine, settings):
         raise ValueError("Set CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 and CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 for public downloads.")
     boards_by_provider = public_boards(settings)
     if not any(boards for _, boards in boards_by_provider):
-        raise ValueError("Configure an approved source catalog or ATS board allowlist before fetching.")
+        raise ValueError("Configure an employer board catalog or ATS board list before fetching.")
     errors = []
     for provider, boards in boards_by_provider:
         for board in dict.fromkeys(boards):

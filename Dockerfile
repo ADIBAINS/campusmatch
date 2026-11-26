@@ -8,7 +8,6 @@ RUN uv sync --frozen --no-dev
 COPY backend ./backend
 COPY alembic.ini ./
 COPY evals/fixtures ./evals/fixtures
-COPY evals/live_supply/source-approvals.json ./evals/live_supply/
 RUN mkdir -p /app/.state && chown -R 10001:10001 /app/.state
 USER 10001:10001
 EXPOSE 8000

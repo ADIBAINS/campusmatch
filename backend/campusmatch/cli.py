@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from campusmatch.db.core import epoch, make_engine
 from campusmatch.db.schema import jobs
-from campusmatch.ingest.board_config import BOARD_SETTINGS, discover_sources
+from campusmatch.ingest.board_config import BUNDLED_CATALOG, BOARD_SETTINGS, discover_sources
 from campusmatch.ingest.corpus import corpus_counts, fetch_corpus, import_csv
 from campusmatch.ingest.diagnostics import service_diagnostics
 from campusmatch.ingest.fixtures import FIXTURE_SOURCE, close_fixture_e, seed
@@ -105,7 +105,8 @@ def main():
     run.add_argument("--output", type=Path)
     discovery = sub.add_parser("discover-sources")
     discovery.add_argument("csv", type=Path)
-    discovery.add_argument("--catalog", type=Path, default=ROOT / "evals/live_supply/source-approvals.json")
+    discovery.add_argument("--catalog", type=Path, default=BUNDLED_CATALOG)
+    discovery.add_argument("--apply", action="store_true")
     retry = sub.add_parser("replay")
     retry.add_argument("job")
     retry.add_argument("--reason", required=True)
@@ -131,7 +132,7 @@ def main():
     args = parser.parse_args()
     if args.command == "discover-sources":
         try:
-            print(json.dumps(discover_sources(args.csv, args.catalog), indent=2))
+            print(json.dumps(discover_sources(args.csv, args.catalog, apply=args.apply), indent=2))
         except (OSError, ValueError, TypeError, KeyError, csv.Error) as error:
             sys.exit(f"Could not read source discovery inputs ({type(error).__name__}).")
         return

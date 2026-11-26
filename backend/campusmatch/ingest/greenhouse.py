@@ -17,7 +17,7 @@ from sqlalchemy import and_, insert, select, text, update
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import jobs, revisions, sources, sync_runs
 from campusmatch.ingest.board_config import company_display_name
-from campusmatch.ingest.store import upsert_job
+from campusmatch.ingest.store import upsert_snapshot
 from campusmatch.ingest.version import NORMALIZER_VERSION
 from campusmatch.search.contracts import CITY_ALIASES, INDIA_CITIES, role_family, skill_id
 from campusmatch.search.repository import safe_url
@@ -527,7 +527,7 @@ def board_lock(engine, board, provider_name="greenhouse"):
 
 
 def run_sync(
-    engine, settings, board, *, provider=None, now=None, scheduled=False,
+    engine, settings, board, *, provider=None, client=None, now=None, scheduled=False,
     provider_name="greenhouse",
 ):
     from campusmatch.ingest.ashby import Ashby
@@ -622,7 +622,10 @@ def run_sync(
             )
         try:
             if provider is None:
-                with httpx2.Client(trust_env=False, follow_redirects=False) as client:
+                if client is None:
+                    with httpx2.Client(trust_env=False, follow_redirects=False) as http:
+                        snapshot = adapter(settings, http).fetch(board)
+                else:
                     snapshot = adapter(settings, client).fetch(board)
             else:
                 snapshot = provider.fetch(board)
@@ -630,10 +633,8 @@ def run_sync(
                 raise SourceReadError("Snapshot source identity differs")
             finished = epoch() if now is None else now
             with engine.begin() as connection:
-                seen = []
-                for posting in snapshot.jobs:
-                    upsert_job(connection, source, posting, finished)
-                    seen.append(posting["id"])
+                upsert_snapshot(connection, source, snapshot.jobs, finished)
+                seen = [posting["id"] for posting in snapshot.jobs]
                 connection.execute(
                     update(jobs)
                     .where(

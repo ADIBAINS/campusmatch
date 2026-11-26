@@ -4,6 +4,7 @@ from random import uniform
 from time import sleep
 from uuid import uuid4
 
+import httpx2
 from sqlalchemy import and_, insert, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -254,11 +255,12 @@ def embed_once(engine, encoder, now=None):
 
 
 def refresh_provider(engine, settings, provider, boards):
-    for board in dict.fromkeys(boards):
-        try:
-            run_sync(engine, settings, board, scheduled=True, provider_name=provider)
-        except (SourceReadError, SyncBusy):
-            continue
+    with httpx2.Client(trust_env=False, follow_redirects=False) as client:
+        for board in dict.fromkeys(boards):
+            try:
+                run_sync(engine, settings, board, scheduled=True, provider_name=provider, client=client)
+            except (SourceReadError, SyncBusy):
+                continue
 
 
 def refresh_boards(engine, settings):

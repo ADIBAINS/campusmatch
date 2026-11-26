@@ -3,32 +3,28 @@ from dataclasses import replace
 
 import pytest
 
-from campusmatch.ingest.board_config import discover_sources, public_boards
+from campusmatch.ingest.board_config import discover_sources, load_boards, public_boards
 
 
-def test_live_catalog_replaces_manual_allowlists_and_skips_pending(tmp_path, settings):
+def test_live_catalog_enables_boards_and_honors_disables(tmp_path, settings):
     path = tmp_path / "sources.json"
     record = {
         "provider": "ashby",
         "board_id": "example",
         "official_career_url": "https://careers.example.org/",
-        "approved_uses": ["collection", "public_display"],
-        "approved_by": "fixture reviewer",
-        "reviewed_at": "2026-11-26",
-        "status": "approved",
     }
     path.write_text(json.dumps({"sources": [
         record, record, {"status": "pending", "provider": "ashby", "board_id": "unreviewed"},
-        record | {"board_id": "disabled"}, record | {"board_id": "disabled", "status": "disabled"},
+        record | {"board_id": "disabled"}, record | {"board_id": "DISABLED", "enabled": False},
     ]}))
     live = {
         "data_mode": "live", "database_url": "postgresql+psycopg://unused@localhost/unused",
-        "source_catalog": str(path), "lever_boards": ("from-env",),
+        "source_catalog": str(path), "lever_boards": ("from-env",), "ashby_boards": ("disabled",),
     }
     assert dict(public_boards(replace(settings, **live))) == {
-        "ashby": ("example",), "greenhouse": (), "lever": (), "lever_eu": (),
+        "ashby": ("example", "unreviewed"), "greenhouse": (), "lever": ("from-env",), "lever_eu": (),
     }
-    path.write_text(json.dumps({"sources": [record | {"approved_uses": ["collection"]}]}))
+    path.write_text(json.dumps({"sources": [record | {"board_id": "../invalid"}]}))
     with pytest.raises(ValueError, match="SOURCE_CATALOG"):
         replace(settings, **live)
 
@@ -50,4 +46,7 @@ def test_discovery_stages_only_new_supported_boards(tmp_path):
     assert source["provider"] == "lever_eu"
     assert source["board_id"] == "New-Employer"
     assert source["official_career_url"] == "https://jobs.eu.lever.co/New-Employer"
-    assert source["status"] == "pending" and source["approved_uses"] == []
+    assert not load_boards(catalog)["lever_eu"]
+    assert discover_sources(path, catalog, apply=True) == result
+    assert load_boards(catalog)["lever_eu"] == ("New-Employer",)
+    assert not discover_sources(path, catalog, apply=True)["sources"]

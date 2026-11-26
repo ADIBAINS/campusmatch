@@ -1,7 +1,7 @@
 import hashlib
 import json
 
-from sqlalchemy import func, insert, literal_column, select, update
+from sqlalchemy import and_, func, insert, literal_column, select, update
 
 from campusmatch.search.contracts import SKILL_TOKENS
 from campusmatch.db.schema import (
@@ -31,6 +31,31 @@ def revision_hash(job, normalizer_version=NORMALIZER_VERSION):
         k: v for k, v in job.items() if k not in {"closed", "source_reference"}
     }
     return digest(content | {"normalizer_version": normalizer_version})
+
+
+def upsert_snapshot(connection, source, postings, observed_at):
+    """Touch unchanged jobs in batches while retaining normal revision writes."""
+    current = dict(connection.execute(
+        select(jobs.c.id, revisions.c.hash)
+        .join(revisions, and_(
+            revisions.c.job_id == jobs.c.id,
+            revisions.c.revision == jobs.c.current_revision,
+        ))
+        .where(jobs.c.source_id == source)
+        .order_by(jobs.c.id)
+        .with_for_update(of=jobs)
+    ).tuples().all())
+    unchanged = {True: [], False: []}
+    for posting in postings:
+        if current.get(posting["id"]) == revision_hash(posting):
+            unchanged[not posting.get("closed", False)].append(posting["id"])
+        else:
+            upsert_job(connection, source, posting, observed_at)
+    for active, ids in unchanged.items():
+        for start in range(0, len(ids), 500):
+            connection.execute(update(jobs).where(
+                jobs.c.id.in_(ids[start:start + 500]),
+            ).values(active=active, last_seen=observed_at, misses=0))
 
 
 def upsert_job(

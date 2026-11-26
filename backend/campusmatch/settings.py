@@ -6,6 +6,7 @@ import os
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
+from campusmatch.ingest.board_config import BUNDLED_CATALOG
 
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
@@ -49,7 +50,7 @@ class Settings:
     ashby_boards: tuple = tuple(
         filter(None, (x.strip() for x in env("ASHBY_BOARDS", "").split(",")))
     )
-    source_catalog: str = env("SOURCE_CATALOG", "")
+    source_catalog: str = env("SOURCE_CATALOG", "") or str(BUNDLED_CATALOG)
     source_refresh_hours: int = int(env("SOURCE_REFRESH_HOURS", "6"))
     source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
     boards: tuple = tuple(
@@ -104,11 +105,13 @@ class Settings:
         if self.database_url.startswith("sqlite") and self.data_mode == "live":
             raise ValueError("Live mode requires PostgreSQL with pgvector")
         if self.source_catalog and self.data_mode == "live":
-            from campusmatch.ingest.board_config import BOARD_SETTINGS, load_approved_boards
+            from campusmatch.ingest.board_config import BOARD_SETTINGS, load_boards
 
-            approved = load_approved_boards(self.source_catalog)
+            boards = load_boards(self.source_catalog, {
+                provider: getattr(self, attribute) for provider, attribute in BOARD_SETTINGS.items()
+            })
             for provider, attribute in BOARD_SETTINGS.items():
-                object.__setattr__(self, attribute, approved[provider])
+                object.__setattr__(self, attribute, boards[provider])
         if self.ranker not in {
             "auto",
             "keyword",
