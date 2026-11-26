@@ -1,10 +1,10 @@
 # Telegram channel
 
-Telegram uses the same CampusMatch turn service as the web app. The bot supports private chats, shows up to five results, and lets students open employer evidence and save or hide a posting.
+Telegram uses the same CampusMatch turn service as the web app. The private-chat bot shows up to five search matches with location and known pay. Inline menus open browse filters, saved jobs and daily alerts.
 
 ## Offline simulator
 
-Run `make setup` first. Run `make bot-sim` and type `/start`. The simulator prints outgoing messages and buttons as JSON. Copy the Accept button’s `callback_data` and enter `/tap TOKEN`. Then type a search, for example “I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL.” Send additional text or try more buttons with `/tap TOKEN`. Send EOF to exit. A line containing Telegram Update JSON can also be used as input.
+Run `make setup` first. Run `make bot-sim` and type `/start`. The simulator prints outgoing messages and buttons as JSON. Copy the Accept button’s `callback_data` and enter `/tap TOKEN`. Tap Browse roles for quick filters, or type a search, for example “I graduate in 2028. Find backend internships in Delhi NCR. I know Go and SQL.” Send additional text or try more buttons with `/tap TOKEN`. Send EOF to exit. A line containing Telegram Update JSON can also be used as input.
 
 The simulator seeds a fresh temporary database and uses the scripted fixture agent. It starts with a new chat on each run and requires no token, network, or paid service.
 
@@ -21,10 +21,12 @@ Keep `DATA_MODE=fixture` and `AGENT_MODE=fixture` to try a real Telegram chat wi
 
 ## Commands and privacy
 
-- `/start` explains storage and offers an Accept button. CampusMatch stores the Telegram identity so it can associate the button with the sender. Searches and the saved profile start after acceptance.
+- `/start` explains storage and offers an Accept button for new users. It opens the menu after acceptance. CampusMatch stores the Telegram identity so it can associate the button with the sender. Searches and the saved profile start after acceptance.
+- `/browse` opens Show matches, Remote from India, Delhi NCR and Paid only. The quick filters use the same server search criteria as the website. Remote and Delhi replace the location filter while preserving other criteria.
 - `/new` starts a fresh conversation. `/filters` lists active filters and lets you clear them one at a time.
 - `/profile` displays saved defaults. `/remember` saves the active search filters for future conversations on the web and Telegram.
-- `/saved` shows saved postings. Tap a result number for the employer facts, evidence, and link. Save or Hide changes your decision in place. Why here? reads the stored display position. Back returns to the original list.
+- `/saved` shows saved postings in pages of five. Tap a result number for employer facts, evidence and the application link. Save, hide, remove a bookmark or unhide in place. Why here? reads the stored search position. Back returns to the list.
+- `/alerts` shows the shared daily matches and lets you explicitly save the displayed filters and enable or disable the in-app digest. To receive email, use the web Alerts page. The bot shows matches when opened and currently sends no proactive Telegram notifications.
 - `/link CODE` previews the web account named in a one-time code. Confirm in the bot to share search history, filter defaults, and saved or hidden jobs. Generate the code in the web workspace. It expires in 10 minutes. If both channels made a decision about the same job or saved different defaults, the web copy wins at linking time. Disconnecting from the web workspace preserves the merged account data and clears the bot identity and its queued updates.
 - `/delete_me` asks for confirmation. It removes the CampusMatch owner record, profile, conversations, turns, decisions, digests, Telegram identity, callback tokens and queued or completed updates. For a linked account this also deletes the web credentials and revokes all browser sessions. Messages already in the Telegram app follow Telegram’s own retention.
 - `/help` lists the commands.

@@ -12,7 +12,7 @@ from campusmatch.agent.fixture import FixtureAgent
 from campusmatch.agent.openai import OpenAIAgent
 from campusmatch.api.account_links import attach_telegram, eligible_account
 from campusmatch.api.accounts import delete_owner, save_profile, set_feedback
-from campusmatch.api.conversation import TurnRequest, owned, start_conversation, submit
+from campusmatch.api.conversation import TurnRequest, conversation_defaults, owned, start_conversation, submit
 from campusmatch.db.core import write_transaction
 from campusmatch.db.schema import (
     auth_accounts,
@@ -27,6 +27,7 @@ from campusmatch.db.schema import (
 )
 from campusmatch.ingest.worker import claim, fail, owned_task
 from campusmatch.search.contracts import Criteria
+from campusmatch.search.daily_digest import inbox
 from campusmatch.search.repository import job_details, safe_url
 
 from .messages import (
@@ -50,12 +51,14 @@ CONSENT = (
 )
 HELP = (
     "Describe an internship you want to find.\n\n"
-    "/start — consent and privacy\n"
+    "/start — open the menu or review consent\n"
+    "/browse — find roles with quick filters\n"
     "/new — start a new search\n"
     "/filters — see or clear filters\n"
     "/profile — view your saved filters\n"
     "/remember — use current filters for new searches on both channels\n"
     "/saved — view saved jobs\n"
+    "/alerts — view and manage your daily matches\n"
     "/link — connect using a code from the web account page\n"
     "/delete_me — delete your data"
 )
@@ -139,6 +142,7 @@ class TelegramBot:
         turn_id=None,
         prefix="Matches",
         back="turn",
+        page=0,
     ):
         owner = identity["owner_id"]
         buttons = [
@@ -151,49 +155,135 @@ class TelegramBot:
                 turn_id=turn_id,
                 position=position,
                 back=back,
+                page=page,
             )
             for position, card in enumerate(cards[:MAX_RESULTS], 1)
         ]
         return results_text(cards, prefix), [buttons] if buttons else []
 
-    def saved(self, connection, identity):
+    def menu(self, connection, owner):
+        return [
+            [
+                self.button(connection, owner, "Browse roles", "browse"),
+                self.button(connection, owner, "Filters", "filters"),
+            ],
+            [
+                self.button(connection, owner, "Saved jobs", "saved_page", page=0),
+                self.button(connection, owner, "Daily alerts", "alerts"),
+            ],
+        ]
+
+    def browse(self, connection, owner):
+        return [
+            [
+                self.button(connection, owner, "Show matches", "quick_search", preset="current"),
+                self.button(connection, owner, "Remote from India", "quick_search", preset="remote"),
+            ],
+            [
+                self.button(connection, owner, "Paid only", "quick_search", preset="paid"),
+                self.button(connection, owner, "Delhi NCR", "quick_search", preset="delhi"),
+            ],
+            [
+                self.button(connection, owner, "New search", "new_search"),
+                self.button(connection, owner, "Menu", "menu"),
+            ],
+        ]
+
+    def filters(self, connection, identity):
         owner = identity["owner_id"]
-        ids = connection.scalars(
+        state = self.current_state(connection, identity)
+        buttons = [
+            [self.button(connection, owner, f"Clear {label.lower()}", "clear", field=key)]
+            for key, label, _ in filter_entries(state)
+        ]
+        if identity["conversation_id"]:
+            buttons.append([self.button(connection, owner, "Save as defaults", "remember")])
+        buttons.append([self.button(connection, owner, "Browse roles", "browse")])
+        return filter_text(state), buttons
+
+    def saved(self, connection, identity, page=0):
+        owner = identity["owner_id"]
+        saved_ids = (
             select(feedback.c.job_id)
             .where(feedback.c.owner == owner, feedback.c.state == "saved")
             .order_by(feedback.c.created_at.desc(), feedback.c.job_id)
-            .limit(MAX_RESULTS)
+            .limit(MAX_RESULTS + 1)
         )
-        cards = [job_details(connection, self.settings, owner, job) for job in ids]
-        cards = [card for card in cards if card]
-        return self.listing(
-            connection,
-            identity,
-            cards,
-            prefix="Saved jobs" if cards else "No saved jobs yet.",
-            back="saved",
+        ids = connection.scalars(saved_ids.offset(page * MAX_RESULTS)).all()
+        if not ids and page:
+            page = 0
+            ids = connection.scalars(saved_ids).all()
+        cards = [job_details(connection, self.settings, owner, job) for job in ids[:MAX_RESULTS]]
+        message, buttons = self.listing(
+            connection, identity, [card for card in cards if card],
+            prefix=f"Saved jobs · page {page + 1}" if cards else "No saved jobs yet.",
+            back="saved", page=page,
+        )
+        pages = []
+        if page:
+            pages.append(self.button(connection, owner, "Previous page", "saved_page", page=page - 1))
+        if len(ids) > MAX_RESULTS:
+            pages.append(self.button(connection, owner, "Next page", "saved_page", page=page + 1))
+        if pages:
+            buttons.append(pages)
+        buttons.append([self.button(connection, owner, "Menu", "menu")])
+        return message, buttons
+
+    def alerts(self, connection, identity):
+        owner = identity["owner_id"]
+        enabled = connection.scalar(select(profiles.c.digest_enabled).where(profiles.c.owner == owner))
+        digest = inbox(connection, self.settings, owner)
+        cards = [item["card"] for item in digest["matches"]]
+        heading = (
+            f"Daily matches · {digest['day']}" if cards
+            else "Daily alerts are on. No matches in the inbox yet." if enabled
+            else "Daily alerts are off."
+        )
+        state = self.current_state(connection, identity)
+        message, buttons = self.listing(connection, identity, cards, prefix=heading, back="alerts")
+        actions = [
+            self.button(
+                connection, owner,
+                "Use current filters" if enabled else "Turn on with these filters",
+                "alert_update", enabled=True, criteria=state,
+            )
+        ]
+        if enabled:
+            actions.append(self.button(connection, owner, "Turn off", "alert_update", enabled=False))
+        buttons.extend([actions, [self.button(connection, owner, "Menu", "menu")]])
+        return (
+            message + "\n\nDaily matches appear here and on the web Alerts page. "
+            "Turning on or updating alerts saves the selected search as your defaults."
+            + "\n\nCurrent search\n" + filter_text(state), buttons,
         )
 
+    def default_criteria(self):
+        return conversation_defaults(early_career=self.settings.data_mode == "live")
+
     def start_conversation(self, connection, identity):
-        current = start_conversation(connection, identity["owner_id"])
+        current = start_conversation(
+            connection, identity["owner_id"], early_career=self.settings.data_mode == "live",
+        )
         values = {"conversation_id": current["id"], "version": 0}
         connection.execute(
             update(channel_identities)
-            .where(
-                channel_identities.c.owner_id == identity["owner_id"],
-            )
+            .where(channel_identities.c.owner_id == identity["owner_id"])
             .values(**values)
         )
         return dict(identity) | values
 
     def current_state(self, connection, identity):
-        return (
-            owned(connection, identity["owner_id"], identity["conversation_id"])[
-                "state"
-            ]
-            if identity["conversation_id"]
-            else Criteria().model_dump()
-        )
+        owner = identity["owner_id"]
+        if identity["conversation_id"]:
+            return owned(connection, owner, identity["conversation_id"])["state"]
+        saved = connection.scalar(select(profiles.c.preferences).where(profiles.c.owner == owner))
+        return Criteria.model_validate(saved).model_dump() if saved else self.default_criteria().model_dump()
+
+    def remember(self, connection, identity):
+        if not identity["conversation_id"]:
+            return "Start a search before saving its filters."
+        save_profile(connection, identity["owner_id"], Criteria.model_validate(self.current_state(connection, identity)))
+        return "Saved. New searches will start with these filters."
 
     def source_turn(self, connection, owner, turn_id):
         if not turn_id:
@@ -211,15 +301,18 @@ class TelegramBot:
     def detail(self, connection, identity, card, action, *, prefix=""):
         owner = identity["owner_id"]
         data = {key: action[key] for key in ("job_id", "turn_id", "position", "back")}
+        data["page"] = action.get("page", 0)
         actions = [
-            self.button(connection, owner, "Save", "save", **data),
-            self.button(connection, owner, "Hide", "hide", **data),
+            self.button(connection, owner, "Remove bookmark", "undo_feedback", **data)
+            if card["feedback"] == "saved" else self.button(connection, owner, "Save", "save", **data),
+            self.button(connection, owner, "Unhide", "undo_feedback", **data)
+            if card["feedback"] == "hidden" else self.button(connection, owner, "Hide", "hide", **data),
         ]
         if action["turn_id"]:
             actions.append(self.button(connection, owner, "Why here?", "why", **data))
         links = []
         if url := safe_url(card["url"]):
-            links.append({"text": "Open", "url": url})
+            links.append({"text": "Employer posting", "url": url})
         links.append(self.button(connection, owner, "Back", "back", **data))
         return detail_text(card, self.settings.search_time(), prefix=prefix), [
             actions,
@@ -243,7 +336,7 @@ class TelegramBot:
             return None
         if kind == "accept" and not identity["consent_at"]:
             now = int(self.clock())
-            save_profile(connection, owner, Criteria())
+            save_profile(connection, owner, self.default_criteria())
             connection.execute(
                 update(channel_identities)
                 .where(
@@ -254,12 +347,49 @@ class TelegramBot:
             self.reply(
                 connection,
                 row,
-                "Accepted. Describe the internship you want to find.",
-                edit=True,
+                "Accepted. Browse roles or describe what you want to find.",
+                self.menu(connection, owner), edit=True,
             )
             return None
         if kind == "accept" or identity["consent_at"] is None:
             self.reply(connection, row, "", notice="Use /start to check your consent.")
+            return None
+        if kind == "quick_search":
+            state = self.current_state(connection, identity)
+            preset = action["preset"]
+            if preset == "remote":
+                state.update(placement=None, locations=[{"mode": "remote", "country": "IN"}])
+            elif preset == "delhi":
+                state.update(placement=None, locations=[{"mode": "office", "city": "Delhi NCR"}])
+            elif preset == "paid" and not state["minimum_pay"]:
+                state["pay_policy"] = "confirmed_paid"
+            label = {"current": "Show matches", "remote": "Remote from India", "delhi": "Delhi NCR", "paid": "Paid only"}[preset]
+            return {"message": label, "criteria": state}
+        if kind == "alert_update":
+            if action["enabled"]:
+                save_profile(connection, owner, Criteria.model_validate(action["criteria"]))
+            connection.execute(
+                update(profiles).where(profiles.c.owner == owner).values(digest_enabled=action["enabled"])
+            )
+            message, buttons = self.alerts(connection, identity)
+            self.reply(connection, row, message, buttons, edit=True)
+            return None
+        if kind in {"menu", "browse", "new_search", "saved_page", "filters", "alerts", "remember"}:
+            if kind == "new_search":
+                self.start_conversation(connection, identity)
+            if kind == "menu":
+                message, buttons = "CampusMatch\nDescribe a role, or choose where to start.", self.menu(connection, owner)
+            elif kind in {"browse", "new_search"}:
+                message, buttons = "Pick a filter or describe a role. Quick filters update your active search.", self.browse(connection, owner)
+            elif kind == "saved_page":
+                message, buttons = self.saved(connection, identity, action["page"])
+            elif kind == "filters":
+                message, buttons = self.filters(connection, identity)
+            elif kind == "alerts":
+                message, buttons = self.alerts(connection, identity)
+            else:
+                message, buttons = self.remember(connection, identity), self.menu(connection, owner)
+            self.reply(connection, row, message, buttons, edit=True)
             return None
         if kind == "link":
             linked = attach_telegram(connection, owner, action["code_hash"], int(self.clock()))
@@ -273,6 +403,9 @@ class TelegramBot:
         if kind == "clear":
             field = action["field"]
             state = self.current_state(connection, identity)
+            if field in {"career_stage", "placement"}:
+                state[field] = self.default_criteria().model_dump()[field] if field == "career_stage" else None
+                return {"message": f"Clear {field.replace('_', ' ')}", "criteria": state}
             patch = [] if field == "query" else [{"op": "clear", "field": field}]
             if field == "minimum_pay" and state["pay_policy"] == "min_amount":
                 patch.append({"op": "clear", "field": "pay_policy"})
@@ -323,7 +456,9 @@ class TelegramBot:
             }
         if kind == "back":
             if action["back"] == "saved":
-                message, buttons = self.saved(connection, identity)
+                message, buttons = self.saved(connection, identity, action.get("page", 0))
+            elif action["back"] == "alerts":
+                message, buttons = self.alerts(connection, identity)
             elif source:
                 message, buttons = self.listing(
                     connection,
@@ -348,12 +483,12 @@ class TelegramBot:
                 connection, row, "", notice="This listing is no longer available."
             )
             return None
-        if kind in {"save", "hide"}:
-            decision = "saved" if kind == "save" else "hidden"
+        if kind in {"save", "hide", "undo_feedback"}:
+            decision = {"save": "saved", "hide": "hidden", "undo_feedback": "clear"}[kind]
             set_feedback(connection, self.settings, owner, action["job_id"], decision)
-            card["feedback"] = decision
+            card["feedback"] = None if decision == "clear" else decision
         message, buttons = self.detail(connection, identity, card, action)
-        self.reply(connection, row, message, buttons, edit=kind in {"save", "hide"})
+        self.reply(connection, row, message, buttons, edit=True)
         return None
 
     def prepare(self, connection, identity, row):
@@ -384,7 +519,7 @@ class TelegramBot:
                 button = self.button(connection, owner, "Accept", "accept")
                 self.reply(connection, row, CONSENT, [[button]])
             else:
-                self.reply(connection, row, "CampusMatch is ready. " + HELP)
+                self.reply(connection, row, "CampusMatch\nDescribe a role, or choose where to start.", self.menu(connection, owner))
         elif command == "/delete_me":
             confirm = self.button(connection, owner, "Delete my data", "delete")
             cancel = self.button(
@@ -404,7 +539,7 @@ class TelegramBot:
                 [buttons],
             )
         elif command == "/help":
-            self.reply(connection, row, HELP)
+            self.reply(connection, row, HELP, self.menu(connection, owner) if identity["consent_at"] else [])
         elif identity["consent_at"] is None:
             self.reply(connection, row, "Use /start and tap Accept before searching.")
         elif command == "/link":
@@ -416,34 +551,25 @@ class TelegramBot:
                 self.reply(connection, row, f"Share your CampusMatch data with web account {identity}?", [[button]])
             else:
                 self.reply(connection, row, "Use a fresh link code from your CampusMatch web account. Each Telegram chat can link to one account.")
-        elif command == "/new":
-            self.start_conversation(connection, identity)
-            self.reply(
-                connection, row, "New search started. Describe the internship you want."
-            )
+        elif command in {"/new", "/browse"}:
+            if command == "/new":
+                self.start_conversation(connection, identity)
+            message = "New search started." if command == "/new" else "Choose a quick filter or describe a role."
+            self.reply(connection, row, message, self.browse(connection, owner))
         elif command == "/filters":
-            state = self.current_state(connection, identity)
-            buttons = [
-                [
-                    self.button(
-                        connection, owner, f"Clear {label.lower()}", "clear", field=key
-                    )
-                ]
-                for key, label, _ in filter_entries(state)
-            ]
-            self.reply(connection, row, filter_text(state), buttons)
+            message, buttons = self.filters(connection, identity)
+            self.reply(connection, row, message, buttons)
         elif command == "/saved":
             message, buttons = self.saved(connection, identity)
+            self.reply(connection, row, message, buttons)
+        elif command == "/alerts":
+            message, buttons = self.alerts(connection, identity)
             self.reply(connection, row, message, buttons)
         elif command == "/profile":
             saved = connection.scalar(select(profiles.c.preferences).where(profiles.c.owner == owner))
             self.reply(connection, row, filter_text(saved) if saved else "No saved preferences yet.")
         elif command == "/remember":
-            if identity["conversation_id"]:
-                save_profile(connection, owner, Criteria.model_validate(self.current_state(connection, identity)))
-                self.reply(connection, row, "Saved. New searches will start with these filters.")
-            else:
-                self.reply(connection, row, "Start a search before saving its filters.")
+            self.reply(connection, row, self.remember(connection, identity))
         elif command:
             self.reply(connection, row, HELP)
         elif event.get("too_long"):
@@ -535,7 +661,8 @@ class TelegramBot:
                 )
             else:
                 message, buttons = (
-                    "No internships match these filters.\n\n" + filter_text(state),
+                    ("No internships match" if state["career_stage"] == "internship" else "No roles match")
+                    + " these filters.\n\n" + filter_text(state),
                     [],
                 )
             for suggestion in result["suggestions"]:
@@ -553,6 +680,11 @@ class TelegramBot:
                         )
                     ]
                 )
+            buttons.append([
+                self.button(connection, owner, "Filters", "filters"),
+                self.button(connection, owner, "Daily alerts", "alerts"),
+                self.button(connection, owner, "Browse roles", "browse"),
+            ])
         elif result["operation"] == "get_job_details" and cards:
             ref = result["previous_result_reference"]
             action = request.get("detail") or {

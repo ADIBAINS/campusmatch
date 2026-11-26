@@ -44,13 +44,16 @@ def owned(connection, owner, conversation_id, lock=False):
     return row
 
 
+def conversation_defaults(*, early_career=False):
+    return Criteria(career_stage="all", placement="accessible") if early_career else Criteria()
+
+
 def start_conversation(connection, owner, *, early_career=False):
     identifier = str(uuid4())
     profile = connection.scalar(
         select(profiles.c.preferences).where(profiles.c.owner == owner)
     )
-    default = Criteria(career_stage="all", placement="accessible") if early_career else Criteria()
-    state = profile or default.model_dump()
+    state = profile or conversation_defaults(early_career=early_career).model_dump()
     connection.execute(
         insert(conversations).values(
             id=identifier, owner=owner, version=0, state=state, created_at=epoch(),

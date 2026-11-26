@@ -178,9 +178,10 @@ def test_recorded_six_turn_oracle(channel, seeded):
     ] == [("remote", "IN")]
     assert "No internships match" in transport.last["text"]
     assert "Active filters" in transport.last["text"]
-    assert [item["text"] for row in transport.last["buttons"] for item in row] == [
+    assert [item["text"] for row in transport.last["buttons"][:-1] for item in row] == [
         suggestion["label"] for suggestion in response["suggestions"]
     ]
+    assert [item["text"] for item in transport.last["buttons"][-1]] == ["Filters", "Daily alerts", "Browse roles"]
     drain(bot, tap(900099, transport.button(transport.last["buttons"][0][0]["text"])))
     assert committed(seeded, 900099)["response"]["filter_chips"] != final
 
@@ -686,3 +687,59 @@ def test_linked_account_shares_jobs_preferences_and_history(channel, seeded, set
     assert not web.get("/v1/account").json()["telegram"]["linked"]
     assert {card["id"] for card in web.get("/v1/me/jobs").json()["cards"]} == {"A", "B"}
     assert bot.enqueue(message(910013, "/saved")) is None
+
+
+def test_quick_browse_and_daily_alerts_use_the_selected_filters(channel, seeded, settings):
+    from campusmatch.search.daily_digest import generate
+
+    bot, transport, agent = channel
+    accept(bot, transport)
+    drain(bot, tap(920001, transport.button("Browse roles")))
+    drain(bot, tap(920002, transport.button("Remote from India")))
+    assert committed(seeded, 920002)["response"]["filter_chips"]["locations"] == [
+        {"mode": "remote", "city": None, "country": "IN"}
+    ]
+    drain(bot, tap(920003, transport.button("Browse roles")))
+    drain(bot, tap(920004, transport.button("Paid only")))
+    state = committed(seeded, 920004)["response"]["filter_chips"]
+    assert state["pay_policy"] == "confirmed_paid" and state["locations"][0]["country"] == "IN"
+    assert not agent.messages
+
+    drain(bot, tap(920005, transport.button("Daily alerts")))
+    assert "Daily alerts are off." in transport.last["text"]
+    assert "Confirmed paid" in transport.last["text"]
+    drain(bot, tap(920006, transport.button("Turn on with these filters")))
+    assert generate(seeded, settings) == 1
+    drain(bot, message(920007, "/alerts"))
+    assert "Daily matches" in transport.last["text"]
+    drain(bot, tap(920008, transport.button("1")))
+    assert any(button.get("url") for row in transport.last["buttons"] for button in row)
+    drain(bot, tap(920009, transport.button("Back")))
+    drain(bot, tap(920010, transport.button("Turn off")))
+    assert "Daily alerts are off." in transport.last["text"]
+    with seeded.connect() as connection:
+        profile = connection.execute(select(profiles)).mappings().one()
+        assert profile["preferences"] == state
+        assert not profile["digest_enabled"] and not profile["digest_email"]
+
+
+def test_saved_pages_can_remove_a_bookmark_and_return(channel, seeded):
+    from campusmatch.api.accounts import set_feedback
+
+    bot, transport, _ = channel
+    accept(bot, transport)
+    with seeded.begin() as connection:
+        owner = connection.scalar(select(channel_identities.c.owner_id))
+        for job in ("A", "B", "C", "D", "E", "F"):
+            set_feedback(connection, bot.settings, owner, job, "saved")
+    drain(bot, message(930001, "/saved"))
+    assert "page 1" in transport.last["text"]
+    drain(bot, tap(930002, transport.button("Next page")))
+    assert "page 2" in transport.last["text"]
+    drain(bot, tap(930003, transport.button("1")))
+    drain(bot, tap(930004, transport.button("Remove bookmark")))
+    drain(bot, tap(930005, transport.button("Back")))
+    assert "page 1" in transport.last["text"]
+    assert all(button["text"] != "Next page" for row in transport.last["buttons"] for button in row)
+    with seeded.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(feedback)) == 5

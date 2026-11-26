@@ -28,9 +28,9 @@ For the full local check, install Docker, cache the PostgreSQL/pgvector image an
 
 ## Production
 
-Next.js frontend, FastAPI backend, PostgreSQL 16 with pgvector. The worker syncs allowlisted Greenhouse and Lever boards. Search and in-app alerts can run without a model provider. OpenAI, email delivery and Telegram use separate server-side settings in [`.env.example`](.env.example).
+Next.js frontend, FastAPI backend, PostgreSQL 16 with pgvector. The worker syncs allowlisted Greenhouse, Lever and Ashby boards. Search and in-app alerts can run without a model provider. OpenAI, email delivery and Telegram use separate server-side settings in [`.env.example`](.env.example).
 
-[Deployment and rollback](docs/RUNBOOK.md) · [Search architecture](docs/architecture.md) · [Email setup](docs/RESEND_SETUP.md)
+[Deployment and rollback](docs/RUNBOOK.md) · [Search architecture](docs/architecture.md) · [Public source plan](docs/SOURCES.md) · [Telegram](docs/telegram.md) · [Email setup](docs/RESEND_SETUP.md)
 
 ## Maintenance
 

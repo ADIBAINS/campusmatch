@@ -57,6 +57,8 @@ def results_text(cards, heading_text="Matches"):
             heading_text,
             *(
                 f"{i}. {heading(card)}"
+                + (f"\n   {compact(describe_places(card['locations']), 100)}" if card["locations"] else "")
+                + (f" · {compact(card['pay'], 40)}" if "pay" not in card["unknowns"] else "")
                 + (
                     " · graduation rule unknown"
                     if "eligibility" in card["unknowns"]
@@ -73,6 +75,13 @@ def filter_entries(state):
     labels = {
         "query": ("Keywords", lambda value: value),
         "role": ("Role", str),
+        "career_stage": ("Career stage", lambda value: {
+            "all": "All early-career roles", "graduate": "New graduates", "junior": "Junior roles",
+        }.get(value, "Internships")),
+        "placement": ("Placement", lambda value: {
+            "accessible": "India, worldwide remote or relocation", "india_onsite": "On-site in India",
+            "india_remote": "Remote in India", "worldwide": "Remote worldwide", "relocation": "Relocation support",
+        }[value]),
         "locations": (
             "Location",
             lambda value: describe_places(
@@ -105,7 +114,7 @@ def filter_entries(state):
     return [
         (key, label, render(state[key]))
         for key, (label, render) in labels.items()
-        if state[key] != defaults[key]
+        if state.get(key, defaults[key]) != defaults[key]
     ]
 
 
@@ -135,11 +144,14 @@ def detail_text(card, now, *, prefix="", decision=None):
             f"Graduation: {card['eligibility']}",
         )
     )
-    quote = next(
-        (span["quote"] for span in card["evidence"] if span["quote"].strip()), None
-    )
-    if quote:
-        lines.append(f'"{compact(quote, 200)}"')
+    evidence_labels = {"eligibility": "Graduation", "pay": "Pay", "location": "Location"}
+    for field, label in evidence_labels.items():
+        quote = next(
+            (span["quote"] for span in card["evidence"] if span["field"] == field and span["quote"].strip()),
+            None,
+        )
+        if quote:
+            lines.append(f'{label} evidence: "{compact(quote, 200)}"')
     if card["unknowns"]:
         lines.append(
             "Not stated: " + ", ".join(UNKNOWN[field] for field in card["unknowns"])
