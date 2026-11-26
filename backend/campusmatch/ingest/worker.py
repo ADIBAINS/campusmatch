@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import logging
 from random import uniform
 from time import sleep
@@ -18,6 +19,7 @@ from campusmatch.db.schema import (
     tasks,
     worker_heartbeats,
 )
+from campusmatch.ingest.board_config import public_boards
 from campusmatch.ingest.greenhouse import SourceReadError, SyncBusy, run_sync, source_network_enabled
 from campusmatch.ingest.store import MODEL_KEY
 from campusmatch.ingest.version import NORMALIZER_VERSION
@@ -251,6 +253,15 @@ def embed_once(engine, encoder, now=None):
     return True
 
 
+def refresh_boards(engine, settings):
+    for provider, boards in public_boards(settings):
+        for board in dict.fromkeys(boards):
+            try:
+                run_sync(engine, settings, board, nightly=True, provider_name=provider)
+            except (SourceReadError, SyncBusy):
+                continue
+
+
 def work(engine, settings, once=False):
     from campusmatch.channels.bot import TelegramBot
     from campusmatch.channels.telegram import TelegramConfig, TelegramTransport
@@ -264,31 +275,37 @@ def work(engine, settings, once=False):
     digest_day = None
     started_at = epoch()
     email_provider = email_provider_from_settings(settings)
-    while True:
-        now = epoch()
-        write_heartbeat(engine, settings, started_at, now)
-        if settings.data_mode == "live" and source_network_enabled() and now >= next_nightly_poll:
-            for provider, boards in (("greenhouse", settings.boards), ("lever", settings.lever_boards)):
-                for board in dict.fromkeys(boards):
-                    try:
-                        run_sync(engine, settings, board, nightly=True, provider_name=provider)
-                    except (SourceReadError, SyncBusy):
-                        continue
-            next_nightly_poll = now + 900
-        if digest_day != now // 86400:
-            count = generate(engine, settings)
-            send_email_digests(engine, settings, email_provider)
-            digest_day = now // 86400
-            logger.info("daily_digest", extra={"result_count": count})
-        encoder = (
-            local_encoder(settings.model_cache)
-            if settings.embedding_mode == "local"
-            else None
-        )
-        did_work = embed_once(engine, encoder) if encoder else False
-        if bot:
-            did_work = bot.work_once() or did_work
-        if once:
-            return
-        if not did_work:
-            sleep(1 if bot else 5)
+    refresh = None
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="source-refresh") as executor:
+        while True:
+            now = epoch()
+            write_heartbeat(engine, settings, started_at, now)
+            if refresh is not None and refresh.done():
+                refresh.result()
+                refresh = None
+            if (
+                refresh is None and now >= next_nightly_poll
+                and settings.data_mode == "live" and source_network_enabled()
+            ):
+                if once:
+                    refresh_boards(engine, settings)
+                else:
+                    refresh = executor.submit(refresh_boards, engine, settings)
+                next_nightly_poll = now + 900
+            if refresh is None and digest_day != now // 86400:
+                count = generate(engine, settings)
+                send_email_digests(engine, settings, email_provider)
+                digest_day = now // 86400
+                logger.info("daily_digest", extra={"result_count": count})
+            encoder = (
+                local_encoder(settings.model_cache)
+                if settings.embedding_mode == "local"
+                else None
+            )
+            did_work = embed_once(engine, encoder) if encoder else False
+            if bot:
+                did_work = bot.work_once() or did_work
+            if once:
+                return
+            if not did_work:
+                sleep(1 if bot else 5)

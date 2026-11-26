@@ -378,6 +378,7 @@ def card(
                     "department": "Department",
                     "salary_range": "Pay range",
                     "created_at": "Created on employer's board",
+                    "published_at": "Last published on employer's board",
                     "company_name": "Company name",
                 }.get(field, field.replace("_", " ").title()),
                 "value": value,

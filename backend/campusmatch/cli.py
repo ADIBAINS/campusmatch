@@ -99,7 +99,7 @@ def main():
         sub.add_parser(name)
     run = sub.add_parser("sync")
     run.add_argument("board")
-    run.add_argument("--provider", choices=["greenhouse", "lever"], default="greenhouse")
+    run.add_argument("--provider", choices=["greenhouse", "lever", "ashby"], default="greenhouse")
     run.add_argument("--output", type=Path)
     retry = sub.add_parser("replay")
     retry.add_argument("job")

@@ -10,6 +10,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import jobs, link_checks, revisions, sources
+from campusmatch.ingest.board_config import public_boards
 from campusmatch.ingest.greenhouse import TOKEN, source_network_enabled
 from campusmatch.search.verification import DAY
 
@@ -23,6 +24,9 @@ def probe_target(posting):
         path = f"/{posting.board}/jobs/{posting.external_id}"
     elif posting.provider == "lever" and TOKEN.fullmatch(posting.external_id):
         hosts = {"jobs.lever.co"}
+        path = f"/{posting.board}/{posting.external_id}"
+    elif posting.provider == "ashby" and TOKEN.fullmatch(posting.external_id):
+        hosts = {"jobs.ashbyhq.com"}
         path = f"/{posting.board}/{posting.external_id}"
     else:
         return None
@@ -59,8 +63,10 @@ def observe(engine, settings, limit, *, client=None):
             ).where(
                 jobs.c.active.is_(True), sources.c.enabled.is_(True), sources.c.mode == "live",
                 or_(
-                    and_(sources.c.provider == "greenhouse", sources.c.board.in_(settings.boards)),
-                    and_(sources.c.provider == "lever", sources.c.board.in_(settings.lever_boards)),
+                    *(
+                        and_(sources.c.provider == provider, sources.c.board.in_(boards))
+                        for provider, boards in public_boards(settings)
+                    ),
                 ),
                 or_(link_checks.c.checked_at.is_(None), link_checks.c.checked_at <= checked_at - DAY),
             ).order_by(revisions.c.job_type != "internship", jobs.c.id)

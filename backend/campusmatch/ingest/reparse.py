@@ -18,6 +18,10 @@ def normalize_source(provider, board, source_fields):
         from campusmatch.ingest.lever import normalize_lever
 
         return normalize_lever(board, source_fields)
+    if provider == "ashby":
+        from campusmatch.ingest.ashby import normalize_ashby
+
+        return normalize_ashby(board, source_fields)
     raise ValueError("unsupported_provider")
 
 
@@ -185,7 +189,7 @@ def reparse_current(engine, *, apply=False, now):
                 }
             )
             continue
-        if row["provider"] not in {"greenhouse", "lever"}:
+        if row["provider"] not in {"greenhouse", "lever", "ashby"}:
             skipped["unsupported_provider"] += 1
             items.append(
                 {

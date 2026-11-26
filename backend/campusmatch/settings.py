@@ -46,6 +46,9 @@ class Settings:
     freshness_hours: int = int(env("FRESHNESS_HOURS", "48"))
     verification_threshold: int = int(env("VERIFICATION_THRESHOLD", "50"))
     old_posting_warning_days: int = int(env("OLD_POSTING_WARNING_DAYS", "180"))
+    ashby_boards: tuple = tuple(
+        filter(None, (x.strip() for x in env("ASHBY_BOARDS", "").split(",")))
+    )
     source_timeout: float = float(env("SOURCE_TIMEOUT", "15"))
     boards: tuple = tuple(
         filter(None, (x.strip() for x in env("GREENHOUSE_BOARDS", "").split(",")))

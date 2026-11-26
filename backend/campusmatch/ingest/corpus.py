@@ -7,7 +7,8 @@ from sqlalchemy import case, func, insert, select, update
 
 from campusmatch.db.core import epoch
 from campusmatch.db.schema import jobs, revisions, sources
-from campusmatch.ingest.greenhouse import normalize_job, run_sync, SourceReadError, source_network_enabled
+from campusmatch.ingest.board_config import public_boards
+from campusmatch.ingest.greenhouse import normalize_job, run_sync, SourceReadError, SyncBusy, source_network_enabled
 from campusmatch.ingest.store import upsert_job
 
 IDENTIFIER = re.compile(r"[A-Za-z0-9_.-]{1,64}")
@@ -66,15 +67,16 @@ def import_postings(engine, provider, source, board, items):
 def fetch_corpus(engine, settings):
     if not source_network_enabled():
         raise ValueError("Set CAMPUSMATCH_PUBLIC_SOURCE_NETWORK=1 and CAMPUSMATCH_PUBLIC_SOURCE_MAX_USD=0 for public downloads.")
-    if not (settings.boards or settings.lever_boards):
-        raise ValueError("Set GREENHOUSE_BOARDS or LEVER_BOARDS before fetching.")
+    boards_by_provider = public_boards(settings)
+    if not any(boards for _, boards in boards_by_provider):
+        raise ValueError("Set GREENHOUSE_BOARDS, LEVER_BOARDS or ASHBY_BOARDS before fetching.")
     errors = []
-    for provider, boards in (("greenhouse", settings.boards), ("lever", settings.lever_boards)):
+    for provider, boards in boards_by_provider:
         for board in dict.fromkeys(boards):
             try:
                 report = run_sync(engine, settings, board, provider_name=provider)
                 print(f"Imported {report['postings']} live postings from {provider}/{board}.")
-            except SourceReadError as error:
+            except (SourceReadError, SyncBusy) as error:
                 errors.append(f"{provider}/{board}: {error}")
     return errors
 

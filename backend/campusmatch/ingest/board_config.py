@@ -11,6 +11,14 @@ REVIEWED_COMPANY_NAMES = {
 }
 
 
+def public_boards(settings):
+    return (
+        ("greenhouse", settings.boards),
+        ("lever", settings.lever_boards),
+        ("ashby", settings.ashby_boards),
+    )
+
+
 def company_display_name(provider, board, source_name=None):
     reviewed = REVIEWED_COMPANY_NAMES.get((provider, board))
     return reviewed or source_name or "Employer"

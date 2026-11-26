@@ -26,6 +26,7 @@ BASE = "https://boards-api.greenhouse.io/v1/boards"
 TOKEN = re.compile(r"[a-zA-Z0-9_-]{1,70}")
 MAX_PAGES = 100
 MAX_POSTINGS = 50_000
+FAILED_SYNC_RETRY_SECONDS = 1800
 logger = logging.getLogger("campusmatch.ingest")
 fallback_lock = Lock()
 
@@ -217,6 +218,7 @@ AMOUNT = re.compile(
 YEAR_PATTERN = r"(?:20\d{2})(?:\s*(?:,|and|or|&)\s*(?:20\d{2}))*"
 YEARS = re.compile(
     rf"\b(?:students|applicants|candidates) graduating in (?P<years>{YEAR_PATTERN})\s+(?:can apply|are eligible|may apply)\b"
+    rf"|\bwe accept (?:students|applicants|candidates) graduating in {YEAR_PATTERN}\b"
     rf"|\b(?:open to|only) (?:the )?(?:class|batch) of (?P<batch>{YEAR_PATTERN})\b"
     rf"|\bfinal[ -]year\s*\(graduating (?P<final>{YEAR_PATTERN})\)",
     FLAGS,
@@ -283,7 +285,11 @@ def normalize_job(board, item, provider="greenhouse"):
     identifier = str(item["id"])
     title = " ".join(item["title"].split())
     raw_location = " ".join((item.get("location") or {}).get("name", "").split())
-    body = normalize_html(item.get("content") or "")
+    content = item.get("content")
+    body = normalize_html(content) if content else "\n".join(
+        line for part in (item.get("plain_content") or "").splitlines()
+        if (line := " ".join(part.split()))
+    )
     # Keep searchable text employer-authored; board fields and classifications stay separate.
     canonical = body
     link = safe_url(item["absolute_url"])
@@ -503,11 +509,13 @@ def run_sync(
     engine, settings, board, *, provider=None, now=None, nightly=False,
     provider_name="greenhouse",
 ):
+    from campusmatch.ingest.ashby import Ashby
     from campusmatch.ingest.lever import Lever
 
     adapter, prefix, allowed, env_name = {
         "greenhouse": (Greenhouse, "gh", settings.boards, "GREENHOUSE_BOARDS"),
         "lever": (Lever, "lever", settings.lever_boards, "LEVER_BOARDS"),
+        "ashby": (Ashby, "ashby", settings.ashby_boards, "ASHBY_BOARDS"),
     }[provider_name]
     if board not in allowed or not TOKEN.fullmatch(board):
         raise SourceReadError(f"Board is outside {env_name}")
@@ -542,6 +550,7 @@ def run_sync(
                 )
                 .where(
                     jobs.c.source_id == source,
+                    jobs.c.active.is_(True),
                     revisions.c.normalizer_version != NORMALIZER_VERSION,
                 )
                 .limit(1)
@@ -554,6 +563,19 @@ def run_sync(
                 and outdated_revision is None
             ):
                 return None
+            if nightly and current:
+                previous = connection.execute(
+                    select(sync_runs.c.outcome, sync_runs.c.finished_at)
+                    .where(sync_runs.c.source_id == source)
+                    .order_by(sync_runs.c.started_at.desc(), sync_runs.c.finished_at.desc())
+                    .limit(1)
+                ).one_or_none()
+                if (
+                    previous and previous.outcome == "failed"
+                    and previous.finished_at is not None
+                    and start < previous.finished_at + FAILED_SYNC_RETRY_SECONDS
+                ):
+                    return None
             if not current:
                 connection.execute(
                     insert(sources).values(
