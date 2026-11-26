@@ -26,7 +26,10 @@ const searchableStages = [
 
 function removeFilter(criteria: Criteria, label: string): Criteria {
   const updated = { ...criteria, locations: [...criteria.locations], preferred_skills: [...criteria.preferred_skills], required_skills: [...criteria.required_skills] };
-  if (label === criteria.role) updated.role = null;
+  if (label === criteria.role) {
+    updated.role = null;
+    if (criteria.query === label) updated.query = "";
+  }
   else if (label === criteria.query) updated.query = "";
   else if (criteria.graduation_year && label === `Class of ${criteria.graduation_year}`) {
     updated.graduation_year = null;
@@ -72,6 +75,12 @@ export default function SearchPage() {
   const [evidence, setEvidence] = useState<Card | null>(null);
   const [explanation, setExplanation] = useState<EligibilityExplanation>();
   const [detailLoading, setDetailLoading] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const [detailAttempt, setDetailAttempt] = useState(0);
+  const detailRef = useRef<HTMLElement>(null);
+  const detailOpener = useRef<HTMLElement | null>(null);
+  const detailScroll = useRef<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [hide, setHide] = useState<Card | null>(null);
@@ -163,6 +172,31 @@ export default function SearchPage() {
     return () => window.removeEventListener("popstate", readSelection);
   }, []);
 
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 55.999rem)");
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (selectedId && compact) detailRef.current?.focus({ preventScroll: true });
+    if (!selectedId) {
+      const scrollTop = detailScroll.current;
+      detailOpener.current?.focus({ preventScroll: true });
+      detailOpener.current = null;
+      detailScroll.current = null;
+      if (scrollTop !== null) {
+        const restoreScroll = () => {
+          if (resultsRef.current) resultsRef.current.scrollTop = scrollTop;
+        };
+        restoreScroll();
+        const frame = requestAnimationFrame(restoreScroll);
+        return () => cancelAnimationFrame(frame);
+      }
+    }
+  }, [selectedId, compact]);
+
   const criteria = conversation?.filter_chips ?? emptyCriteria;
   const active = criteriaChips(criteria);
   const stage = criteria.career_stage ?? "internship";
@@ -171,7 +205,6 @@ export default function SearchPage() {
     criteria.locations[0].mode === "remote" && criteria.locations[0].country === "WORLD";
   const remoteOnly = (!criteria.placement || globalRemote) && criteria.locations.length === 1 &&
     criteria.locations[0].mode === "remote" && criteria.locations[0].country === "IN";
-  const paidOnly = criteria.pay_policy === "confirmed_paid" || !!criteria.minimum_pay;
   const browseDefaults: Criteria = mode?.data_mode === "live"
     ? { ...emptyCriteria, career_stage: "any" }
     : emptyCriteria;
@@ -179,12 +212,13 @@ export default function SearchPage() {
   const visibleCards = cards.filter((card) => card.feedback !== "hidden");
   const display = visibleCards.slice(0, visibleCount);
   const selectedCard = evidence?.id === selectedId ? evidence : cards.find((card) => card.id === selectedId) ?? null;
+  const selectedSaved = saved.some((card) => card.id === selectedId && card.feedback === "saved");
 
   useEffect(() => {
     if (!selectedId) return;
     let activeRequest = true;
     setDetailLoading(true);
-    setError("");
+    setDetailError("");
     api<Card>(`/jobs/${encodeURIComponent(selectedId)}`).then(async (card) => {
       if (!activeRequest) return;
       const listed = cardsRef.current.find((item) => item.id === selectedId);
@@ -199,21 +233,28 @@ export default function SearchPage() {
         if (activeRequest) setExplanation(match);
       }
     }).catch((failure) => {
-      if (activeRequest) setError(failure instanceof Error ? failure.message : "Could not load role details.");
+      if (activeRequest) setDetailError(failure instanceof Error ? failure.message : "Could not load role details.");
     }).finally(() => { if (activeRequest) setDetailLoading(false); });
     return () => { activeRequest = false; };
-  }, [selectedId, conversation]);
+  }, [selectedId, conversation, detailAttempt]);
 
   function selectCard(card: Card) {
+    if (!selectedId) {
+      detailScroll.current = resultsRef.current?.scrollTop ?? null;
+      const resultButton = resultsRef.current?.querySelector<HTMLElement>(`[data-job-id="${CSS.escape(card.id)}"] .job-title-button`);
+      detailOpener.current = resultButton ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    }
     const url = new URL(window.location.href);
     if (url.searchParams.get("job") !== card.id) {
       url.searchParams.set("job", card.id);
-      window.history.pushState({ campusmatchJob: true }, "", url);
+      if (selectedId) window.history.replaceState(window.history.state, "", url);
+      else window.history.pushState({ ...window.history.state, campusmatchJob: true }, "", url);
     }
     setSelectedId(card.id);
   }
 
   function closeDetail() {
+    if (window.history.state?.campusmatchJob) { window.history.back(); return; }
     const url = new URL(window.location.href);
     url.searchParams.delete("job");
     window.history.replaceState(window.history.state, "", url);
@@ -362,20 +403,18 @@ export default function SearchPage() {
 
   const turnCount = conversation?.turns.length ?? 0;
   const last = conversation?.turns.at(-1)?.response;
-  const savedCount = saved.filter((card) => card.feedback === "saved").length;
   const hasSearch = conversation?.turns.some((turn) => turn.response.operation === "search_jobs");
   const earlierCards = conversation?.turns.filter(({ response }) => response.operation === "search_jobs")
     .slice(0, -1).reverse().find(({ response }) => response.cards.length > 0)?.response.cards ?? [];
   const rejectedEarlier = earlierCards.filter((card) => !cards.some((current) => current.id === card.id)
     && !saved.some((decision) => decision.id === card.id && decision.feedback === "hidden")).slice(0, 3);
 
-  return <AppShell workspace active="search" signedIn={mode ? signedIn : undefined}>
-    <main className={`search-workspace${selectedId ? " has-selection" : ""}${refining ? " has-refine" : ""}`}>
-      <header className="board-head">
+  return <AppShell workspace active="search" signedIn={mode ? signedIn : undefined} modalOpen={compact && !!selectedId}>
+    <main id="main-content" className={`search-workspace${selectedId ? " has-selection" : ""}${refining ? " has-refine" : ""}`}>
+      <header className="board-head" inert={compact && !!selectedId}>
         <div className="board-intro">
           <div>
             <h1>{globalRemote ? "Find your next remote job" : "Find your next tech job"}</h1>
-            <p>{globalRemote ? "Check where each employer hires." : "Browse remote, hybrid, and on-site roles around the world."}</p>
           </div>
           <button className="secondary board-alerts" type="button" disabled={disabled} onClick={() => setDialog("alerts")}>
             <Bell size={16}/> Get alerts
@@ -389,7 +428,7 @@ export default function SearchPage() {
           }}>
             <label className="sr-only" htmlFor="keyword">Direct keyword search</label>
             <Search size={18} aria-hidden="true"/>
-            <input id="keyword" ref={keywordRef} value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={200} placeholder="Role or skill"/>
+            <input id="keyword" ref={keywordRef} value={keyword} onChange={(event) => setKeyword(event.target.value)} name="query" autoComplete="off" enterKeyHint="search" maxLength={200} placeholder="Role, company, or skill…"/>
             <button type="submit" className="primary" disabled={disabled} aria-label="Run keyword search">Search</button>
           </form>
           <button className="secondary filter-button" type="button" onClick={() => setDialog("filters")} disabled={disabled} aria-label="Filters" aria-haspopup="dialog">
@@ -400,36 +439,33 @@ export default function SearchPage() {
           </button>
         </div>
         <div className="board-shortcuts">
-          {(mode?.data_mode === "live" || globalRemote) && <div className="stage-filters" role="group" aria-label="Career stage">
-            {searchableStages.map(([value, label]) => <button key={value} type="button" aria-pressed={stage === value}
-              disabled={disabled} onClick={() => stage !== value && send("Apply search filters", { ...criteria, career_stage: value })}>{label}</button>)}
-          </div>}
-          <div className="quick-filters" role="group" aria-label="Quick filters">
-            <button type="button" aria-pressed={globalRemote} disabled={disabled} onClick={() =>
-              send("Apply search filters", globalRemote
-                ? { ...criteria, career_stage: browseDefaults.career_stage ?? "internship", placement: browseDefaults.placement ?? null, locations: [] }
-                : { ...criteria, career_stage: "any", placement: "remote", locations: [] })}>
-              Global remote jobs
-            </button>
-            {mode?.data_mode === "live" && (["hybrid", "onsite"] as const).map((placement) =>
-              <button key={placement} type="button" aria-pressed={criteria.placement === placement} disabled={disabled}
-                onClick={() => send("Apply search filters", { ...criteria, locations: [],
-                  placement: criteria.placement === placement ? null : placement })}>
-                {placements[placement]}
-              </button>)}
-            {globalRemote && <button type="button" aria-pressed={worldwideOnly} disabled={disabled} onClick={() =>
-              send("Apply search filters", { ...criteria, locations: worldwideOnly ? [] : [{ mode: "remote", country: "WORLD" }] })}>
-              Worldwide only
-            </button>}
-            <button type="button" aria-pressed={remoteOnly} disabled={disabled} onClick={() =>
-              send("Apply search filters", { ...criteria, placement: globalRemote ? "remote" : null, locations: remoteOnly ? [] : [{ mode: "remote", country: "IN" }] })}>
-              Remote from India
-            </button>
-            <button type="button" aria-pressed={paidOnly} disabled={disabled} onClick={() =>
-              send("Apply search filters", { ...criteria, pay_policy: paidOnly ? "any" : "confirmed_paid", minimum_pay: null })}>
-              Paid only
-            </button>
-          </div>
+          <label className="stage-select"><span className="sr-only">Career stage</span>
+            <select value={stage} disabled={disabled}
+              onChange={(event) => send("Apply search filters", { ...criteria, career_stage: event.target.value as Criteria["career_stage"] })}>
+              {searchableStages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <option value="all">Early career</option>
+            </select>
+          </label>
+          <label className="geography-select"><span className="sr-only">Hiring geography</span>
+            <select disabled={disabled}
+              value={worldwideOnly ? "world" : remoteOnly ? "india" : globalRemote && !criteria.locations.length ? "remote" : criteria.locations.length || criteria.placement ? "custom" : ""}
+              onChange={(event) => {
+                const choice = event.target.value;
+                if (choice === "custom") { setDialog("filters"); return; }
+                send("Apply search filters", {
+                  ...criteria,
+                  career_stage: choice === "remote" || choice === "world" ? "any" : stage,
+                  placement: choice === "remote" || choice === "world" ? "remote" : null,
+                  locations: choice === "india" || choice === "world" ? [{ mode: "remote", country: choice === "world" ? "WORLD" : "IN" }] : [],
+                });
+              }}>
+              <option value="">Any location</option>
+              <option value="remote">Global remote jobs</option>
+              <option value="world">Worldwide only</option>
+              <option value="india">Remote from India</option>
+              <option value="custom">{criteria.locations.length || criteria.placement ? "Custom geography" : "Other locations…"}</option>
+            </select>
+          </label>
         </div>
         {active.length > 0 && <div className="active-filters" aria-label="Active filters">
           {active.map((item, index) => <button key={`${item}-${index}`} type="button" onClick={() => send(`Remove filter: ${item}`, removeFilter(criteria, String(item)))}
@@ -437,17 +473,21 @@ export default function SearchPage() {
           <button type="button" className="clear-filters" onClick={() => send("Apply search filters", browseDefaults)} disabled={disabled}>Clear all</button>
         </div>}
       </header>
-      <section ref={resultsRef} className="results-pane" aria-label="Search results" aria-busy={booting || !!pending}>
+      <section ref={resultsRef} className="results-pane" inert={compact && !!selectedId} aria-label="Search results" aria-busy={booting || !!pending}>
         <div className="result-list-head">
           <div>
-            <h2>{hasSearch ? "Matches" : "Open roles"}</h2>
-            <p>{booting ? "Loading roles" : `Showing ${display.length.toLocaleString("en-IN")}`}</p>
+            <h2 aria-live="polite">{booting ? "Loading roles…" : `${display.length.toLocaleString("en-IN")} ${display.length === 1 ? "role" : "roles"}`}</h2>
           </div>
-          <button className="secondary refine-toggle" type="button" aria-expanded={refining} aria-controls="refine-search"
-            disabled={booting} onClick={() => {
-              setRefining(!refining);
-              if (!refining) requestAnimationFrame(() => refineRef.current?.focus());
-            }}><MessageSquare size={16}/> Refine in chat</button>
+          <div className="result-tools">
+            {!!compare.length && <button type="button" className="secondary compare-selection" onClick={() => void openCompare()} disabled={compare.length < 2}>
+              <GitCompareArrows size={16} aria-hidden="true"/> Compare {compare.length}
+            </button>}
+            <button className="text-button refine-toggle" type="button" aria-expanded={refining} aria-controls="refine-search"
+              disabled={booting} onClick={() => {
+                setRefining(!refining);
+                if (!refining) requestAnimationFrame(() => refineRef.current?.focus());
+              }}><MessageSquare size={15} aria-hidden="true"/> Refine this search</button>
+          </div>
         </div>
         {error && <div className="inline-error" role="alert">{error}
           {retry && <button className="text-button" type="button" onClick={() => void submit(retry)}>Retry request</button>}
@@ -466,7 +506,7 @@ export default function SearchPage() {
         {suggestions.length > 0 && !booting && <section className="suggestion-list" aria-label="Try one filter change">
           <h2>Try one filter change</h2>
           {suggestions.map((suggestion) => <button key={suggestion.id} className="suggestion-row" type="button"
-            disabled={disabled} onClick={() => send(suggestion.label, suggestion.criteria)}>
+            disabled={disabled} onClick={() => send(`Apply search filters: ${suggestion.label}`, suggestion.criteria)}>
             <span>{suggestion.label}</span><small>{suggestion.eligible_count.toLocaleString("en-IN")} {suggestion.count_basis === "keyword" ? "matches" : "eligible before ranking"}</small>
           </button>)}
         </section>}
@@ -475,7 +515,7 @@ export default function SearchPage() {
           {rejectedEarlier.map((card) => <button key={card.id} type="button" onClick={() => selectCard(card)}>{card.title}</button>)}
         </details>}
         <div className="role-list">
-          {display.map((card, index) => <JobCard key={card.id} card={card} number={index + 1} busy={feedbackPending === card.id}
+          {display.map((card, index) => <JobCard key={card.id} card={card} criteria={criteria} number={index + 1} busy={feedbackPending === card.id}
             selected={selectedId === card.id} onEvidence={() => selectCard(card)}
             onSave={() => void feedback(card, card.feedback === "saved" ? "clear" : "saved")}
             onHide={() => { if (card.feedback === "hidden") void feedback(card, "clear"); else { setHide(card); setReason(""); setDialog("hide"); } }}
@@ -485,13 +525,6 @@ export default function SearchPage() {
         </div>
         {(visibleCards.length > visibleCount || nextCursor) && <button className="load-more" type="button" disabled={disabled}
           onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>}
-        {compare.length > 0 && <div className="compare-bar" role="region" aria-label="Role comparison">
-          <span>{compare.length} {compare.length === 1 ? "role" : "roles"} selected</span>
-          <button type="button" className="text-button" onClick={() => setCompare([])}>Clear</button>
-          <button type="button" className="primary" onClick={() => void openCompare()} disabled={compare.length < 2}>
-            <GitCompareArrows size={16}/> Compare{compare.length >= 2 ? ` ${compare.length}` : ""}
-          </button>
-        </div>}
         <footer className="board-footer">
           {!signedIn && <p className="guest-retention">Guest data is kept for 7 days. <a href="/signup/">Create an account to keep it.</a></p>}
           <nav aria-label="Information">
@@ -504,7 +537,7 @@ export default function SearchPage() {
             .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load tool trace."));
         }}><summary>Tool trace</summary>{trace ? <pre>{JSON.stringify(trace, null, 2)}</pre> : <p role="status">Loading trace…</p>}</details>}
       </section>
-      <section className="refine-pane" id="refine-search" aria-label="Refine search" hidden={!refining}>
+      <section className="refine-pane" inert={compact && !!selectedId} id="refine-search" aria-label="Refine search" hidden={!refining}>
         <div className="refine-pane-head"><div><h2>Refine in a sentence</h2>
           {mode?.agent_mode === "fixture" && <p>Scripted requests follow the examples below.</p>}
           {mode?.agent_mode === "openai" && <p>Request text is sent to the configured model provider.</p>}</div>
@@ -544,16 +577,17 @@ export default function SearchPage() {
         {pending && <p className="refine-pending" role="status">Checking your request…</p>}
         <form className="refine-composer" onSubmit={(event) => { event.preventDefault(); if (!disabled) send(message); }}>
           <label className="sr-only" htmlFor="refine-message">Refine your role search</label>
-          <textarea id="refine-message" ref={refineRef} value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={2000}
+          <textarea id="refine-message" ref={refineRef} value={message} onChange={(event) => setMessage(event.target.value)} name="refinement" rows={2} maxLength={2000}
             placeholder="Describe what to change…" onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled) send(message); }
             }}/>
           <button type="submit" className="primary" disabled={disabled || !message.trim()}><ArrowUp size={17}/> Send</button>
         </form>
       </section>
-      <section className={`detail-pane${selectedId ? " is-open" : ""}`} aria-label="Role details">
+      <section ref={detailRef} tabIndex={-1} className={`detail-pane${selectedId ? " is-open" : ""}`} aria-label="Role details">
+        {detailError && <p className="inline-error" role="alert">{detailError} <button type="button" className="text-button" onClick={() => setDetailAttempt((value) => value + 1)}>Retry details</button></p>}
         {selectedCard ? <Evidence key={selectedCard.id} card={selectedCard} explanation={explanation} close={closeDetail} loading={detailLoading}
-          saved={selectedCard.feedback === "saved"} onSave={() => void feedback(selectedCard, selectedCard.feedback === "saved" ? "clear" : "saved")}/> :
+          saved={selectedSaved} saveBusy={feedbackPending === selectedCard.id} onSave={() => void feedback(selectedCard, selectedSaved ? "clear" : "saved")}/> :
           selectedId && <div className="detail-placeholder">
             <h2>{detailLoading || booting ? "Loading role" : "Role unavailable"}</h2>
             <button type="button" className="secondary" onClick={closeDetail}>Back to results</button>

@@ -73,7 +73,7 @@ export default function HistoryPage() {
       <ol className="history-list">
         {items.map((item) => <li key={item.id}>
           <div className="history-record">
-            <Link href={`/search/?conversation=${encodeURIComponent(item.id)}`}>{item.label}</Link>
+            <Link href={`/search/?conversation=${encodeURIComponent(item.id)}`} title="Resume search">{item.label}</Link>
             <time dateTime={item.created_at}>{verified(item.created_at)}</time>
           </div>
           <form className="history-rename" onSubmit={(event) => void rename(event, item)}>

@@ -13,11 +13,12 @@ const navigation = [
   { href: "/history/", label: "History", icon: History },
 ];
 
-export function AppShell({ children, workspace = false, active, signedIn }: {
+export function AppShell({ children, workspace = false, active, signedIn, modalOpen = false }: {
   children: ReactNode;
   workspace?: boolean;
   active?: string;
   signedIn?: boolean;
+  modalOpen?: boolean;
 }) {
   const pathname = usePathname();
   const current = active ?? (pathname === "/settings/" ? "settings" : navigation.find((item) => item.href === pathname)?.label.toLowerCase() ?? "search");
@@ -46,7 +47,8 @@ export function AppShell({ children, workspace = false, active, signedIn }: {
   const accountItem = { href: "/settings/", label: "Account", icon: UserRound };
 
   return <div className={`app-shell${workspace ? " app-shell-workspace" : ""}`}>
-    <header className="app-topbar">
+    <a className="skip-link" href="#main-content" inert={modalOpen}>Skip to content</a>
+    <header className="app-topbar" inert={modalOpen}>
       <div className="app-topbar-inner">
         <Link className="app-wordmark" href="/" aria-label="CampusMatch home">
           <Compass size={22} strokeWidth={1.75}/><span>CampusMatch</span>
@@ -65,10 +67,10 @@ export function AppShell({ children, workspace = false, active, signedIn }: {
       {modeError && <p className="app-shell-error" role="alert">
         {modeError}<button type="button" className="text-button" onClick={() => void readMode()}>Retry</button>
       </p>}
-      <div className={`app-main${workspace ? " app-main-workspace" : ""}`}>{children}</div>
+      <div id={workspace ? undefined : "main-content"} className={`app-main${workspace ? " app-main-workspace" : ""}`}>{children}</div>
     </div>
-    <nav className="mobile-nav" aria-label="Primary">
-      {navigation.slice(0, 3).map(link)}
+    <nav inert={modalOpen} className="mobile-nav" aria-label="Primary">
+      {navigation.map(link)}
       {link(accountItem)}
     </nav>
   </div>;

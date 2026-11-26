@@ -33,7 +33,7 @@ test("legacy account preferences and saved roles reopen on another browser", asy
   await page.getByRole("link", { name: "New search" }).click();
   await expect(page.getByRole("button", { name: "Run keyword search" })).toBeEnabled();
   await expect(page.getByText("Class of 2028", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Refine in chat" }).click();
+  await page.getByRole("button", { name: "Refine this search" }).click();
   await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
   await page.getByRole("article", { name: "Backend Engineering Intern" }).getByRole("button", { name: "Save internship" }).click();
   await expect(page.getByText("Internship saved.", { exact: true })).toBeVisible();

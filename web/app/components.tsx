@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowUpRight, Bookmark, Check, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
-import { api, type Card, type Criteria, type MinimumPay, careerStages, placements, fieldLabel, placeName, timestamp, verified, emptyCriteria } from "./types";
+import { ArrowLeft, ArrowUpRight, Bookmark, Check, EyeOff, GitCompareArrows, MapPin, X } from "lucide-react";
+import { api, type Card, type Criteria, type MinimumPay, careerStages, placements, compareFields, fieldLabel, hiringLocation, careerStage, compensation, graduation, timestamp, emptyCriteria } from "./types";
 
 function boardValue(value: unknown) {
   return Array.isArray(value) ? value.join(", ") :
@@ -40,52 +40,40 @@ export function Dialog({ title, children, close, wide = false }: { title: string
   </dialog>;
 }
 
-export function JobCard({ card, number, onEvidence, onSave, onHide, onCompare, compared, busy, selected }: {
-  card: Card; number: number; onEvidence: () => void; onSave: () => void; onHide: () => void;
-  selected: boolean;
-  onCompare: () => void; compared: boolean; busy: boolean;
+export function JobCard({ card, criteria, number, onEvidence, onSave, onHide, onCompare, compared, busy, selected }: {
+  card: Card; criteria: Criteria; number: number; onEvidence: () => void; onSave: () => void; onHide: () => void;
+  selected: boolean; onCompare: () => void; compared: boolean; busy: boolean;
 }) {
   const internship = card.career_stage === "internship" || (!card.career_stage && card.source_mode === "fixture");
-  const locations = card.locations.map(placeName).join(", ");
   const saved = card.feedback === "saved";
-  const hidden = card.feedback === "hidden";
-  const title = card.title;
-  const roleWord = internship ? "internship" : "role";
-  return <article className={`job-row${selected ? " is-selected" : ""}`} aria-label={title} tabIndex={0} data-index={number - 1} data-job-id={card.id}>
-    <div className="job-row-main">
-      <div className="company-initial" aria-hidden="true">{card.company.trim().charAt(0).toUpperCase()}</div>
-      <div className="job-row-copy">
-        <button className="job-title-button" type="button" onClick={onEvidence} aria-current={selected ? "true" : undefined}>{title}</button>
-        <p className="job-company">{card.company}</p>
-        <div className="job-row-facts">
-          <span><MapPin size={14}/>{locations || "Location not stated"}</span>
-          <span>{card.unknowns.includes("pay") ? "Pay not stated" : card.pay}</span>
-          <span>{card.unknowns.includes("eligibility") ? "Eligibility not stated" : card.eligibility}</span>
-
-        </div>
+  const decision = criteria.graduation_year
+    ? card.evidence.find(({ field }) => field === "eligibility")?.quote ?? graduation(card)
+    : criteria.pay_policy !== "any" || criteria.minimum_pay ? compensation(card) : careerStage(card);
+  return <article className={`job-row${selected ? " is-selected" : ""}`} aria-label={card.title} data-index={number - 1} data-job-id={card.id}>
+    <div className="job-row-copy">
+      <h3><button className="job-title-button" type="button" onClick={onEvidence} aria-current={selected ? "true" : undefined}>{card.title}</button></h3>
+      <p className="job-company">{card.company}</p>
+      <p className="job-location"><MapPin size={14} aria-hidden="true"/>{hiringLocation(card)}</p>
+      <p className="job-decision">{decision}</p>
+      {card.status !== "open" || card.verification_status && card.verification_status !== "verified" ?
         <p className={`job-verification${card.status !== "open" ? " is-warning" : ""}`}>
-          {card.status !== "open" ? card.status === "closed" ? "Closed" : "Verification overdue" :
-            card.verification_status && card.verification_status !== "verified" ? "Unverified" : null}
-          <span>Source checked {verified(card.last_verified)}</span>
-        </p>
-      </div>
-      <button className={`icon-button save-button${saved ? " is-selected" : ""}`} title={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"}
-        aria-label={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"} aria-pressed={saved} onClick={onSave}
-        disabled={busy || hidden}><Bookmark size={18} fill={saved ? "currentColor" : "none"}/></button>
+          {card.status === "closed" ? "Closed" : card.status === "unverified" ? "Verification overdue" : card.verification_status === "suspect" ? "Check listing" : "Unverified"}
+        </p> : null}
     </div>
     <div className="job-row-actions">
-      <button className="row-action" type="button" onClick={onCompare} aria-pressed={compared}
-        aria-label={compared ? "Remove from comparison" : "Add to comparison"}><GitCompareArrows size={15}/>{compared ? "Compared" : "Compare"}</button>
-      <button className="row-action" type="button" onClick={onHide} disabled={busy}
-        aria-label={hidden ? `Unhide ${roleWord}` : `Hide ${roleWord}`}><EyeOff size={15}/>{hidden ? "Unhide" : "Hide"}</button>
-      {card.verification_status === "suspect" && <span className="row-warning">Check listing</span>}
+      <button className="icon-button" type="button" title={saved ? "Remove bookmark" : "Save"} aria-label={saved ? "Remove bookmark" : internship ? "Save internship" : "Save role"}
+        aria-pressed={saved} onClick={onSave} disabled={busy}><Bookmark size={17} aria-hidden="true" fill={saved ? "currentColor" : "none"}/></button>
+      <button className="icon-button" type="button" title={compared ? "Remove from comparison" : "Add to comparison"} onClick={onCompare}
+        aria-pressed={compared} aria-label={compared ? "Remove from comparison" : "Add to comparison"}><GitCompareArrows size={17} aria-hidden="true"/></button>
+      <button className="icon-button hide-row" type="button" title="Hide" onClick={onHide} disabled={busy}
+        aria-label={internship ? "Hide internship" : "Hide role"}><EyeOff size={16} aria-hidden="true"/></button>
     </div>
   </article>;
 }
 
-export function Evidence({ card, close, explanation, loading = false, saved = false, onSave }: {
+export function Evidence({ card, close, explanation, loading = false, saved = false, saveBusy = false, onSave }: {
   card: Card; close: () => void; explanation?: import("./types").EligibilityExplanation;
-  loading?: boolean; saved?: boolean; onSave?: () => void;
+  loading?: boolean; saved?: boolean; saveBusy?: boolean; onSave?: () => void;
 }) {
   const [current, setCurrent] = useState(card);
   const [revisionCheckFailed, setRevisionCheckFailed] = useState(false);
@@ -135,41 +123,43 @@ export function Evidence({ card, close, explanation, loading = false, saved = fa
     };
   }, [current.id]);
   const facts = [
-    ["Location", current.locations.map(placeName).join(", ") || "Location not stated"],
-    ["Pay", current.unknowns.includes("pay") ? "Pay not stated" : current.pay],
-    ["Eligibility", current.unknowns.includes("eligibility") ? "Eligibility not stated" : current.eligibility],
-    ["Skills", current.skills.length ? current.skills.join(", ") : "Skills not stated"],
+    { field: "location", label: "Hiring location", value: hiringLocation(current) },
+    { field: "experience", label: "Career stage", value: careerStage(current), note: "CampusMatch classification" },
+    { field: "eligibility", label: "Graduation year", value: current.unknowns.includes("eligibility") ? "Not specified" : current.eligibility },
+    { field: "pay", label: "Compensation", value: compensation(current) },
   ];
+  const supporting = current.evidence.filter(({ field }) => !facts.some((fact) => fact.field === field));
   return <section className="evidence-detail" aria-label="Employer evidence">
+    <button className="text-button detail-back" type="button" onClick={close}><ArrowLeft size={17} aria-hidden="true"/> Back to results</button>
     <header className="detail-header">
       <div>
-        <p className="detail-company">{current.company}</p>
         <h2>{current.title}</h2>
-        <p className={`detail-status${current.status !== "open" ? " is-warning" : ""}`}>
-          {current.status === "open" ? current.verification_status && current.verification_status !== "verified" ? "Unverified" : "Open" :
-            current.status === "closed" ? "Closed" : "Verification overdue"}
-          <span>Revision {current.revision} · Source checked {verified(current.last_verified)}</span>
-        </p>
+        <p className="detail-company">{current.company}</p>
+        <p className="detail-location"><MapPin size={16} aria-hidden="true"/>{hiringLocation(current)}</p>
       </div>
-      <button className="icon-button detail-close" type="button" onClick={close} aria-label="Close role details"><X size={19}/></button>
     </header>
     <div className="detail-actions">
-      {current.url && <a className="primary" href={current.url} target="_blank" rel="noopener noreferrer">Apply <ArrowUpRight size={15}/></a>}
-      {onSave && <button className="secondary" type="button" aria-pressed={saved} onClick={onSave}>
-        <Bookmark size={16} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}
+      {current.url && <a className="primary" href={current.url} target="_blank" rel="noopener noreferrer">Apply on employer site <ArrowUpRight size={16} aria-hidden="true"/></a>}
+      {onSave && <button className="secondary" type="button" aria-pressed={saved} disabled={saveBusy} onClick={onSave}>
+        <Bookmark size={16} aria-hidden="true" fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}
       </button>}
     </div>
     {current.revision_changed && <p className="notice" role="status">This posting changed after these results were generated. You are viewing the latest revision.</p>}
     {revisionCheckFailed && <p className="notice" role="status">CampusMatch could not check for posting updates.</p>}
     {loading && <p className="detail-loading" role="status">Loading source details…</p>}
-    <dl className="detail-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {!!current.board_fields.length && <section className="employer-board-fields">
-      <h3>Employer board fields</h3>
-      {current.board_fields.map((field, index) => <p key={`${field.field}/${index}`}>
-        <strong>{field.label}:</strong> {boardValue(field.value)}
-        {field.message && <span className="muted"> {field.message}</span>}
-      </p>)}
-    </section>}
+    {current.status !== "open" && <p className="detail-status is-warning">{current.status === "closed" ? "This role is closed." : "Verification overdue."}</p>}
+    <section className="confirmation" aria-labelledby="employer-confirmation">
+      <h3 id="employer-confirmation">What the employer confirms</h3>
+      <dl className="detail-facts">{facts.map(({ field, label, value, note }) => {
+        const quote = current.evidence.find((span) => span.field === field)?.quote;
+        return <div key={field}>
+          <dt>{label}</dt>
+          <dd><strong>{value}</strong>{note && <small>{note}</small>}
+            {quote && <blockquote className="decision-quote">“{quote}”</blockquote>}
+          </dd>
+        </div>;
+      })}</dl>
+    </section>
     {current.description !== undefined && <section className="employer-description-section">
       <h3>Employer description</h3>
       <div className="employer-description">{current.description === null
@@ -183,13 +173,13 @@ export function Evidence({ card, close, explanation, loading = false, saved = fa
       <p>Last checked: {timestamp(current.last_checked)}</p>
     </section>}
     {current.old_posting_warning && <p className="notice" role="note">{current.old_posting_warning.message}</p>}
-    <section className="employer-evidence" aria-labelledby="employer-writing">
-      <h3 id="employer-writing">What the employer wrote</h3>
-      {current.evidence.length > 0 ? current.evidence.map((span) => <blockquote className="employer-quote" key={`${span.field}/${span.start}`}>
+    {!!supporting.length && <details className="employer-evidence">
+      <summary>More employer excerpts</summary>
+      {supporting.map((span) => <blockquote className="employer-quote" key={`${span.field}/${span.start}`}>
         <h4>{fieldLabel[span.field] ?? span.field}</h4>
-        <p>“<mark>{span.quote}</mark>”</p>
-      </blockquote>) : <p className="muted">No source excerpts are available for this role.</p>}
-    </section>
+        <p>“{span.quote}”</p>
+      </blockquote>)}
+    </details>}
     {!!current.stated_requirements?.length && <section className="stated-requirements">
       <h3>Requirements stated by employer</h3>
       {current.stated_requirements.map((requirement, index) => <p key={`${index}/${requirement.text}`}>
@@ -220,6 +210,15 @@ export function Evidence({ card, close, explanation, loading = false, saved = fa
     <details className="source-details">
       <summary>Source details</summary>
       <p>Revision {current.revision}</p>
+      {current.url && <p><a href={current.url} target="_blank" rel="noopener noreferrer">View original listing</a></p>}
+    {!!current.board_fields.length && <section className="employer-board-fields">
+      <h3>Employer board fields</h3>
+      {current.board_fields.map((field, index) => <p key={`${field.field}/${index}`}>
+        <strong>{field.label}:</strong> {boardValue(field.value)}
+        {field.message && <span className="muted"> {field.message}</span>}
+      </p>)}
+    </section>}
+
       {current.evidence.map((span) => <p key={`${span.field}-${span.start}`}>{fieldLabel[span.field] ?? span.field}: characters {span.start}–{span.end}</p>)}
     </details>
   </section>;
@@ -227,18 +226,19 @@ export function Evidence({ card, close, explanation, loading = false, saved = fa
 
 export function Compare({ cards, fields, close }: { cards: Card[]; fields: string[]; close: () => void }) {
   function value(card: Card, field: string) {
-    if (field === "pay") return card.pay;
-    if (field === "eligibility") return card.eligibility;
-    if (field === "location") return card.locations.map(placeName).join(", ") || "Location not stated";
+    if (field === "pay") return compensation(card);
+    if (field === "eligibility") return graduation(card);
+    if (field === "location") return hiringLocation(card);
+    if (field === "career_stage") return careerStage(card);
     return card.skills.join(", ") || "Skills not stated";
   }
   return <Dialog title="Compare roles" close={close} wide>
-    <div className="comparison-scroll">
+    <div className="comparison-scroll" tabIndex={0} role="region" aria-label="Role comparison table">
       <table className="comparison-table">
         <thead><tr><th scope="col">Field</th>{cards.map((card) => <th key={card.id} scope="col">
           <strong>{card.title}</strong><span>{card.company}</span>
         </th>)}</tr></thead>
-        <tbody>{fields.map((field) => <tr key={field}><th scope="row">{fieldLabel[field] ?? field}</th>{cards.map((card) => <td key={card.id}>
+        <tbody>{[...new Set([...compareFields, ...fields])].map((field) => <tr key={field}><th scope="row">{field === "career_stage" ? "Career stage" : field === "location" ? "Hiring geography" : fieldLabel[field] ?? field}</th>{cards.map((card) => <td key={card.id}>
           <p>{value(card, field)}</p>
           {card.evidence.filter((span) => span.field === field).map((span) => <blockquote key={span.start}>“<mark>{span.quote}</mark>”</blockquote>)}
         </td>)}</tr>)}</tbody>

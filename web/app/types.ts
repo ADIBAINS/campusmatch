@@ -73,7 +73,47 @@ export type ServiceDiagnostics = {
   };
 };
 export const fieldLabel: Record<string, string> = { location: "Location", pay: "Compensation", eligibility: "Graduation", skills: "Skills", discipline: "Technical discipline", experience: "Experience", relocation: "Visa and relocation" };
-export const compareFields = ["pay", "location", "eligibility", "skills"];
+export const compareFields = ["location", "career_stage", "eligibility", "pay", "skills"];
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+export function hiringLocation(card: Card) {
+  const workplace = String(card.board_fields.find(({ field }) => field === "workplace_type")?.value ?? "").toLowerCase();
+  const raw = card.board_fields.find(({ field }) => field === "location")?.value;
+  const offices = card.locations.filter(({ mode }) => mode === "office").map(({ place }) => place);
+  const remote = card.locations.filter(({ mode }) => mode === "remote").map(({ place }) =>
+    place === "WORLD" ? "Worldwide" : /^[A-Z]{2}$/.test(place) ? regionNames.of(place) ?? place : place);
+  const location = typeof raw === "string" ? raw.trim() : "";
+  if (workplace === "hybrid" || ["onsite", "on-site"].includes(workplace)) {
+    const arrangement = workplace === "hybrid" ? "Hybrid" : "On-site";
+    return `${arrangement} · ${location || offices.join(", ") || "location not stated"}`;
+  }
+  if (remote.length) {
+    const label = `Remote · ${remote.join(", ")}`;
+    return offices.length ? `${label}; office · ${offices.join(", ")}` : label;
+  }
+  if (workplace === "remote" || /^remote(?:$|\s*[-,:·(])/i.test(location) || /^work from home$/i.test(location)) {
+    if (/^remote\s*[-,:·]\s*\S/i.test(location)) return `Remote · ${location.replace(/^remote\s*[-,:·]\s*/i, "")}`;
+    return "Remote · hiring region unspecified";
+  }
+  return location || (offices.length ? `Office · ${offices.join(", ")}` : "Location not stated");
+}
+
+export function careerStage(card: Card) {
+  return ({
+    internship: "Internship", graduate: "New graduate", junior: "Junior",
+    advanced: "Experienced", unknown: "Career stage unclear",
+  } as const)[card.career_stage ?? "unknown"];
+}
+
+export function compensation(card: Card) {
+  return card.unknowns.includes("pay") ? "Pay not stated" : card.pay;
+}
+
+export function graduation(card: Card) {
+  return card.unknowns.includes("eligibility") ? "Eligibility not stated" : card.eligibility;
+}
+
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public retryable = false) { super(message); }
@@ -115,7 +155,7 @@ export function timestamp(value: string) {
 
 export function criteriaChips(criteria: Criteria) {
   return [
-    criteria.career_stage && criteria.career_stage !== "internship" ? careerStages[criteria.career_stage] : null,
+    criteria.career_stage && criteria.career_stage !== "internship" && criteria.career_stage !== "any" ? careerStages[criteria.career_stage] : null,
     criteria.placement ? placements[criteria.placement] : null,
     criteria.role, criteria.query !== criteria.role ? criteria.query : null,
     ...criteria.locations.map((p) => p.mode === "office" ? p.city : p.country === "IN" ? "Remote within India" : p.country === "WORLD" ? "Remote worldwide" : `Remote · ${p.country}`),

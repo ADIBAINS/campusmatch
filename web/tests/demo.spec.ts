@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 async function openRefine(page: Page) {
-  const toggle = page.getByRole("button", { name: "Refine in chat" });
+  const toggle = page.getByRole("button", { name: "Refine this search" });
   if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
 }
 
@@ -33,11 +33,11 @@ test("chat, evidence, refresh, comparison and owner decisions", async ({ page })
   await expect(pebble.locator(".job-verification")).toContainText("Unverified");
   await pebble.getByRole("button", { name: "Backend Engineering Intern" }).click();
   const evidence = page.getByRole("region", { name: "Employer evidence" });
-  await expect(evidence.locator(".detail-facts").getByText("₹20,000", { exact: false })).toBeVisible();
+  await expect(evidence.locator(".detail-facts").getByText("₹20,000 / month", { exact: true })).toBeVisible();
   await expect(evidence.getByRole("heading", { name: "Employer description" })).toBeVisible();
   await expect(evidence.locator(".employer-description")).toContainText("₹20,000 per month");
   await expect(evidence.getByText("Build internal APIs and improve PostgreSQL queries", { exact: false })).toBeVisible();
-  await expect(evidence.getByRole("link", { name: "Apply" })).toHaveAttribute("href", /example.org/);
+  await expect(evidence.getByRole("link", { name: "Apply on employer site" })).toHaveAttribute("href", /example.org/);
   await expect(evidence.getByText("No conclusive link check in the last seven days.")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
@@ -190,7 +190,8 @@ test("open role details detect a changed revision", async ({ page }) => {
   const evidence = page.getByRole("region", { name: "Employer evidence" });
   await expect(evidence.getByText("Loading source details…")).toBeHidden();
   await expect(evidence.getByText("This posting changed after these results", { exact: false })).toBeVisible();
-  await expect(evidence.locator(".detail-status")).toContainText("Revision 2");
+  await evidence.getByText("Source details", { exact: true }).click();
+  await expect(evidence.getByText("Revision 2", { exact: true })).toBeVisible();
 });
 
 
@@ -199,12 +200,12 @@ test("home opens the board, applies quick filters and saves its criteria for ale
   await expect(page.getByRole("heading", { name: "Find your next tech job" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Refine search" })).toBeHidden();
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("instrument");
-  const remote = page.getByRole("button", { name: "Remote from India" });
-  const paid = page.getByRole("button", { name: "Paid only" });
-  await remote.click();
-  await expect(remote).toHaveAttribute("aria-pressed", "true");
-  await paid.click();
-  await expect(paid).toHaveAttribute("aria-pressed", "true");
+  const geography = page.getByRole("combobox", { name: "Hiring geography" });
+  await geography.selectOption("india");
+  await expect(geography).toHaveValue("india");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByLabel("Pay status").selectOption("confirmed_paid");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
   await page.getByRole("button", { name: "Get alerts" }).click();
   const saved = page.waitForResponse((response) => response.url().endsWith("/me/profile") && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Save and open alerts" }).click();
@@ -246,14 +247,91 @@ test("larger boards reveal more results without reordering the visible roles", a
 
 test("global remote browse preserves country restrictions and offers worldwide-only search", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Global remote jobs" }).click();
+  const geography = page.getByRole("combobox", { name: "Hiring geography" });
+  await geography.selectOption("remote");
   await expect(page.getByRole("heading", { name: "Find your next remote job" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Search results" }).getByText(/US only/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Search results" }).getByText("Remote · United States", { exact: true }).first()).toBeVisible();
   const turn = page.waitForResponse((response) =>
     response.url().endsWith("/turns") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Worldwide only" }).click();
+  await geography.selectOption("world");
   expect((await turn).request().postDataJSON().criteria).toMatchObject({
     career_stage: "any", placement: "remote", locations: [{ mode: "remote", country: "WORLD" }],
   });
-  await expect(page.getByRole("button", { name: "Worldwide only" })).toHaveAttribute("aria-pressed", "true");
+  await expect(geography).toHaveValue("world");
+});
+
+for (const width of [390, 768, 1440]) {
+  test(`2028 search, evidence, shortlist and application at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const filters = page.getByRole("dialog", { name: "Edit search filters" });
+    await filters.getByLabel("Keywords").fill("backend");
+    await filters.getByLabel("Office cities").fill("Delhi NCR");
+    await filters.getByLabel("India", { exact: true }).check();
+    await filters.getByLabel("Graduation year").fill("2028");
+    await filters.getByRole("button", { name: "Apply", exact: true }).click();
+    const row = page.getByRole("article", { name: "Backend Engineering Intern" });
+    const title = row.getByRole("button", { name: "Backend Engineering Intern" });
+    await expect(row.getByText("Students graduating in 2028 can apply.")).toBeVisible();
+    const list = page.getByRole("region", { name: "Search results" });
+    const scrollTop = await list.evaluate((element) => {
+      if (element.clientWidth < 400) element.scrollTop = 35;
+      return element.scrollTop;
+    });
+    await title.evaluate((element) => element.focus({ preventScroll: true }));
+    await page.keyboard.press("Enter");
+    const evidence = page.getByRole("region", { name: "Employer evidence" });
+    await expect(evidence.getByRole("heading", { name: "What the employer confirms" })).toBeVisible();
+    await expect(evidence.getByText("“Students graduating in 2028 can apply.”")).toBeVisible();
+    await evidence.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(evidence.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+    const link = evidence.getByRole("link", { name: "Apply on employer site" });
+    await context.route("https://example.org/pebble/backend-intern", (route) => route.fulfill({ body: "Fixture employer destination" }));
+    const opened = page.waitForEvent("popup");
+    await link.click();
+    const employer = await opened;
+    await expect(employer).toHaveURL("https://example.org/pebble/backend-intern");
+    await employer.close();
+    await evidence.getByRole("button", { name: "Back to results" }).click();
+    await expect(title).toBeFocused();
+    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(scrollTop);
+    await expect(page.getByRole("textbox", { name: "Direct keyword search" })).toHaveValue("backend");
+    await expect(page.getByRole("button", { name: "Remove Class of 2028 filter" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+    await row.getByRole("button", { name: "Add to comparison" }).click();
+    await page.getByRole("article", { name: "API Developer Intern" }).getByRole("button", { name: "Add to comparison" }).click();
+    await page.getByRole("button", { name: "Compare 2" }).click();
+    const compare = page.getByRole("dialog", { name: "Compare roles" });
+    await expect(compare.getByRole("rowheader", { name: "Hiring geography" })).toBeVisible();
+    await expect(compare.getByRole("rowheader", { name: "Career stage" })).toBeVisible();
+    await expect(compare.getByText("₹20,000 / month", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Compare 2" })).toBeFocused();
+  });
+}
+
+test("long hiring geography and unknown facts fit a narrow detail", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const title = "Senior Platform Infrastructure Engineer, Observability and Distributed Production Systems";
+  await page.route(/\/v1\/(search$|jobs\/[^/]+$)/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const stress = (card: Record<string, unknown>) => ({
+      ...card, title, company: "Internationale Forschungsinfrastrukturdienste",
+      career_stage: "advanced", classification: { role: "backend", seniority: "advanced", technical_discipline: "software" },
+      description: "Maintain distributed services and improve production observability across regions.",
+      locations: ["CA", "GB", "DE", "FR", "NZ", "IN", "SG", "AU", "ES"].map((place) => ({ mode: "remote", place })),
+      board_fields: [], unknowns: ["pay", "eligibility"], evidence: [],
+    });
+    await route.fulfill({ response, json: Array.isArray(body.cards) ? { ...body, cards: body.cards.slice(0, 1).map(stress) } : stress(body) });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: title }).click();
+  const panel = page.getByRole("region", { name: "Employer evidence" });
+  await expect(panel.getByText("Pay not stated", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Not specified", { exact: true })).toBeVisible();
+  expect(await panel.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320);
+  await panel.getByRole("button", { name: "Back to results" }).click();
+  await expect(page.getByRole("button", { name: title })).toBeFocused();
 });
