@@ -163,13 +163,17 @@ test("a shared role URL selects the detail and browser Back closes the mobile vi
 
 test("open role details detect a changed revision", async ({ page }) => {
   let detailReads = 0;
+  let releaseOlder: () => void = () => {};
+  const newerDelivered = new Promise<void>((resolve) => { releaseOlder = resolve; });
   await page.route("**/v1/jobs/**", async (route) => {
+    const details = !route.request().url().includes("/why-not");
+    const first = details && detailReads++ === 0;
     const response = await route.fetch();
     const data = await response.json();
-    if (!route.request().url().includes("/why-not") && detailReads++ > 0) {
-      data.revision += 1;
-    }
+    if (first) await newerDelivered;
+    else if (details) data.revision += 1;
     await route.fulfill({ response, json: data });
+    if (details && !first) releaseOlder();
   });
   await page.goto("/search/");
   await openRefine(page);
@@ -178,9 +182,13 @@ test("open role details detect a changed revision", async ({ page }) => {
   await expect(page.getByText(/Worker: (unknown|healthy|stale)/)).toBeVisible();
   await page.getByRole("button", { name: "Backend internships in Delhi NCR" }).click();
   await expectLatestResponse(page, "Found 3 matching internships.");
+  const older = page.waitForResponse((response) => response.url().includes("/v1/jobs/A") &&
+    !response.url().includes("/why-not") && !response.url().includes("/traces"));
   await page.getByRole("article", { name: "Backend Engineering Intern" })
     .getByRole("button", { name: "Backend Engineering Intern" }).click();
+  await older;
   const evidence = page.getByRole("region", { name: "Employer evidence" });
+  await expect(evidence.getByText("Loading source details…")).toBeHidden();
   await expect(evidence.getByText("This posting changed after these results", { exact: false })).toBeVisible();
   await expect(evidence.locator(".detail-status")).toContainText("Revision 2");
 });

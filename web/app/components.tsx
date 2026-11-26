@@ -90,8 +90,18 @@ export function Evidence({ card, close, explanation, loading = false, saved = fa
   const [current, setCurrent] = useState(card);
   const [revisionCheckFailed, setRevisionCheckFailed] = useState(false);
   const latest = useRef(card);
-  useEffect(() => { setCurrent(card); latest.current = card; }, [card]);
-  useEffect(() => { latest.current = current; }, [current]);
+  useEffect(() => {
+    const previous = latest.current;
+    const sameJob = previous.id === card.id;
+    if (sameJob && card.revision < previous.revision) return;
+    const next = {
+      ...card,
+      revision_changed: card.revision_changed || (sameJob &&
+        (previous.revision_changed || card.revision > previous.revision)),
+    };
+    latest.current = next;
+    setCurrent(next);
+  }, [card]);
   useEffect(() => {
     let active = true;
     let checking = false;
@@ -100,9 +110,9 @@ export function Evidence({ card, close, explanation, loading = false, saved = fa
       checking = true;
       try {
         const fetched = await api<Card>(`/jobs/${encodeURIComponent(latest.current.id)}`);
-        if (!active) return;
+        if (!active || fetched.id !== latest.current.id) return;
         setRevisionCheckFailed(false);
-        if (fetched.revision !== latest.current.revision) {
+        if (fetched.revision > latest.current.revision) {
           latest.current = { ...fetched, revision_changed: true };
           setCurrent(latest.current);
         }
