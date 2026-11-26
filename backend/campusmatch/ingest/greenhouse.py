@@ -260,7 +260,10 @@ COMPUTING = re.compile(
     r"\b(?:software|sde|(?:back|front|full)[ -]?end|data (?:scientist|science|engineer|analyst)"
     r"|machine learning|gen(?:erative)? ai|ai engineer|android|ios|devops|cloud engineer"
     r"|platform engineer|security engineer|cybersecurity|quality assurance engineer"
-    r"|qa automation|site reliability|web developer|computer science)\b", FLAGS,
+    r"|qa automation|site reliability|web developer|computer science"
+    r"|quality assurance engineering(?=\s*\(QAE\))"
+    r"|(?:IC|ASIC|FPGA|RTL|VLSI) (?:design|verification|validation)"
+    r"(?=\s+(?:engineer(?:ing)?|intern(?:ship)?)\b))\b", FLAGS,
 )
 MOVE = re.compile(
     r"\b(?:(?:we (?:offer|provide)|we can provide)\s+(?:visa sponsorship|relocation (?:assistance|support))"

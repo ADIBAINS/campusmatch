@@ -250,3 +250,34 @@ def test_search_matches_employer_board_labeled_delhi_ncr(database, settings):
     criteria = Criteria(locations=[{"mode": "office", "city": "Delhi NCR"}])
     with database.connect() as connection:
         assert eligible_count(connection, settings, None, criteria) == 1
+
+
+def test_technical_browse_includes_explicit_hardware_and_qa_title_terms(database, settings):
+    from campusmatch.search.contracts import Criteria
+    from campusmatch.search.repository import eligible, j
+
+    expected = {
+        "hardware": "Analog/Mixed-Signal IC Design Engineering Intern",
+        "verification": "Digital/RTL IC Verification Intern",
+        "qa": "Quality Assurance Engineering (QAE) - Intern",
+    }
+    rejected = {
+        "sales": "Sales Engineering Intern",
+        "recruiting": "Technical Recruiter Intern",
+        "marketing": "Product Marketing Intern - IC Design",
+    }
+    now = epoch(settings.search_time())
+    for index, (key, title) in enumerate((expected | rejected).items()):
+        payload = lever_posting(key)
+        payload["text"] = title
+        job = normalize_lever(BOARD, payload)
+        if index == 0:
+            source = add_source_job(database, job, now)
+        else:
+            with database.begin() as connection:
+                upsert_job(connection, source, job, now)
+
+    criteria = Criteria(career_stage="all", placement="accessible")
+    with database.connect() as connection:
+        ids = connection.scalars(eligible(settings, None, criteria).with_only_columns(j.id)).all()
+    assert {identifier.rsplit(":", 1)[1] for identifier in ids} == set(expected)
