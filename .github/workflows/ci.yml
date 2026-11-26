@@ -84,7 +84,6 @@ jobs:
           name: campusmatch-verification
           include-hidden-files: true
           path: |
-            docs/query-plan.md
             .state/postgres-query-plan.md
             .state/ci-eval
             .state/ci-main

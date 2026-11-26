@@ -1,8 +1,23 @@
 .env
+.env.*
+!.env.example
+
+# Local tools and credentials
+/.agents/
+/.aws/
+/.codex/
+/.hallmark/
+/.impeccable/
+/skills-lock.json
+
+# Python and fixture state
 .venv/
 .state/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
+
+# Web dependencies and build output
 web/node_modules/
 web/.next/
 web/playwright-report/
@@ -10,5 +25,3 @@ web/test-results/
 *.tsbuildinfo
 web/out/
 web/next-env.d.ts
-
-.ruff_cache/

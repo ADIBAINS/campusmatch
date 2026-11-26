@@ -1,7 +1,15 @@
 .git
 .env*
+.agents
+.aws
+.codex
+.hallmark
+.impeccable
+skills-lock.json
 .venv
 .state
+.pytest_cache
+.ruff_cache
 web
 __pycache__
 **/__pycache__

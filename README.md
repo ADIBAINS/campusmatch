@@ -64,3 +64,14 @@ Apply migrations before rolling out a matching API and worker. Use `/v1/health/l
 - [Employer-board configuration](docs/SOURCES.md)
 - [Email configuration](docs/RESEND_SETUP.md)
 - [Telegram configuration](docs/telegram.md)
+
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [`web/`](web/) | Next.js app and Playwright browser tests |
+| [`backend/`](backend/) | FastAPI, employer ingestion, search, workers, database migrations, and Python tests |
+| [`evals/`](evals/) | Evaluation runners, fixtures, and benchmark data |
+| [`deploy/`](deploy/) | Compose overrides and Caddy configuration |
+| [`scripts/`](scripts/) | Local setup and verification scripts |
+| [`docs/`](docs/) | Architecture, operations, and evaluation notes |
