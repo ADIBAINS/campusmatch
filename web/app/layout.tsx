@@ -37,7 +37,14 @@ export const metadata: Metadata = {
   other: {
     "campusmatch-build-revision": process.env.NEXT_PUBLIC_BUILD_REVISION ?? "unknown",
   },
-  icons: { icon: "/favicon.svg" },
+  icons: {
+    icon: [
+      { url: "/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.svg?v=keycap", type: "image/svg+xml", sizes: "any" },
+    ],
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
+  },
   openGraph: {
     title: "CampusMatch — Search roles",
     description: "Find engineering roles and check what employers actually wrote.",

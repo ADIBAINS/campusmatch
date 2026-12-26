@@ -91,7 +91,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { transition: none;
   width: 26px;
   height: 26px;
   flex-shrink: 0;
-  background: url("/favicon.svg") center / contain no-repeat;
+  background: url("/favicon.svg?v=keycap") center / contain no-repeat;
 }
 .app-nav-link {
   position: relative;
