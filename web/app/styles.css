@@ -86,7 +86,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible { transition: none;
   font-weight: 600;
   white-space: nowrap;
 }
-.app-wordmark svg { color: var(--accent); }
+.app-wordmark::before, .public-wordmark::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  background: url("/favicon.svg") center / contain no-repeat;
+}
 .app-nav-link {
   position: relative;
   display: flex;
@@ -530,7 +536,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { transition: none;
 
 .landing-page { min-height: 100svh; padding-inline: max(var(--space-4), calc((100vw - 1184px) / 2)); background: var(--canvas); }
 .public-nav { display: flex; height: 72px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
-.public-wordmark { color: var(--ink); font-size: var(--text-md); font-weight: 600; text-decoration: none; }
+.public-wordmark { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink); font-size: var(--text-md); font-weight: 600; text-decoration: none; }
 .public-signin { color: var(--ink-2); font-size: var(--text-sm); text-decoration: none; }
 .public-footer { display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: var(--space-4); border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-xs); }
 .public-footer nav { display: flex; flex-wrap: wrap; gap: var(--space-4); }

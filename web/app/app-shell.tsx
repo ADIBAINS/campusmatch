@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Bookmark, Compass, History, Search, Settings, UserRound } from "lucide-react";
+import { Bell, Bookmark, History, Search, Settings, UserRound } from "lucide-react";
 import { api, type Mode } from "./types";
 
 const navigation = [
@@ -51,7 +51,7 @@ export function AppShell({ children, workspace = false, active, signedIn, modalO
     <header className="app-topbar" inert={modalOpen}>
       <div className="app-topbar-inner">
         <Link className="app-wordmark" href="/" aria-label="CampusMatch home">
-          <Compass size={22} strokeWidth={1.75}/><span>CampusMatch</span>
+          <span>CampusMatch</span>
         </Link>
         <nav className="app-top-nav" aria-label="Primary">
           {navigation.map(link)}
